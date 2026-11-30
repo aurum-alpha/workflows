@@ -143,7 +143,7 @@ jobs:
         working-directory: ${{ inputs.workdir }}
         run: echo "STORE_PATH=$(pnpm store path --silent)" >> "$GITHUB_ENV"
       - id: pnpm-store
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: aurum-alpha/cache/restore@bcc2a220e9a14bd57e853f04eaeadb4df4041586 # v6.1.0-aurum.1
         with:
           path: ${{ env.STORE_PATH }}
           key: ${{ runner.os }}-pnpm-store-${{ hashFiles('**/pnpm-lock.yaml') }}
@@ -155,7 +155,7 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Save the pnpm store
         if: github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && steps.pnpm-store.outputs.cache-hit != 'true'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        uses: aurum-alpha/cache/save@bcc2a220e9a14bd57e853f04eaeadb4df4041586 # v6.1.0-aurum.1
         with:
           path: ${{ env.STORE_PATH }}
           key: ${{ steps.pnpm-store.outputs.cache-primary-key }}

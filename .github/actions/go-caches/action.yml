@@ -2,7 +2,7 @@
 # runs this before actions/setup-go.
 #
 # Both caches go under runner.temp. On a runner the controller has put behind a
-# LAN Go module proxy (GHR_GOPROXY=1), the job skips actions/cache for the
+# LAN Go module proxy (GHR_GOPROXY=1), the job skips aurum-alpha/cache for the
 # module cache; the go-caches script beside this file says why.
 #
 # A composite action rather than a step copied into seven jobs, for the reason
@@ -24,7 +24,7 @@ outputs:
   skip-mod-cache:
     description: >-
       "true" when the runner fetches modules through a LAN Go proxy. Callers
-      skip actions/cache for the module cache then, restore and save alike:
+      skip aurum-alpha/cache for the module cache then, restore and save alike:
       the proxy serves only the modules a job needs, faster than the whole
       cache restores.
     value: ${{ steps.caches.outputs.skip-mod-cache }}

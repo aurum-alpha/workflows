@@ -1,5 +1,5 @@
 {
-  "$comment": "What each persona IS in the application, keyed by the username realm-template.json gives it. The realm says who the seventeen people are at the provider; this says what a product's seed writes for each of them, so 'tenant-a-admin' means the same rows in every product. tools/render-devkit joins the two into dev/personas.json and refuses a username named in one file and not the other. `user` is whether the application holds a row for the identity at all (AU6: the provider admitting a person and the application knowing them are different facts). `grants` are {tenant, role_class}: tenant is the symbolic label a product maps to its own tenant id, or null for the global scope; role_class is admin, operator or member, and a product maps each onto its own role names (070 RB3). A product without tenants reads only the global grants and ignores the rest.",
+  "$comment": "What each persona IS in the application, keyed by the username realm-template.json gives it. The realm says who the twenty-one people are at the provider; this says what a product's seed writes for each of them, so 'tenant-a-admin' means the same rows in every product. tools/render-devkit joins the two into dev/personas.json and refuses a username named in one file and not the other. `user` is whether the application holds a row for the identity at all (AU6: the provider admitting a person and the application knowing them are different facts). `grants` are {tenant, role_class}: tenant is the symbolic label a product maps to its own tenant id, or null for the global scope; role_class is admin, operator or member, and a product maps each onto its own role names (070 RB3). The labels are a and b, one kind of tenant, and c and d, a second kind for a product with two: tenant-c-admin, tenant-c-member, tenant-d-admin and tenant-d-member. A product maps the labels it has and writes nothing for the rest, so one with a single kind of tenant never knows the c and d personas, and a product without tenants reads only the global grants and ignores the rest.",
   "personas": {
     "platform-admin": {
       "application": { "user": true, "grants": [ { "tenant": null, "role_class": "admin" } ] },
@@ -68,6 +68,22 @@
     "user-four": {
       "application": { "user": true, "grants": [ { "tenant": null, "role_class": "member" } ] },
       "exercises": "A fourth plain account, for a product whose end-user journeys need a person who has done nothing yet beside three who have."
+    },
+    "tenant-c-admin": {
+      "application": { "user": true, "grants": [ { "tenant": "c", "role_class": "admin" } ] },
+      "exercises": "Administration inside tenant C, the first of a second pair of tenants, for a product with two kinds of tenant: a and b are one kind, c and d the other."
+    },
+    "tenant-c-member": {
+      "application": { "user": true, "grants": [ { "tenant": "c", "role_class": "member" } ] },
+      "exercises": "The ordinary member of tenant C."
+    },
+    "tenant-d-admin": {
+      "application": { "user": true, "grants": [ { "tenant": "d", "role_class": "admin" } ] },
+      "exercises": "The same administration in tenant D, so isolation has two sides for the second kind of tenant too."
+    },
+    "tenant-d-member": {
+      "application": { "user": true, "grants": [ { "tenant": "d", "role_class": "member" } ] },
+      "exercises": "The ordinary member of tenant D, so a member of one tenant of the second kind can be shown reaching nothing in the other."
     }
   }
 }

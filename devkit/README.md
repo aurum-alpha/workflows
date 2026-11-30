@@ -180,7 +180,7 @@ here, and not to the renderer, fails at the render rather than at the first
 
 | File | What it is |
 |---|---|
-| `keycloak/realm-template.json` | The realm import document: three clients, the access gate, and seventeen personas |
+| `keycloak/realm-template.json` | The realm import document: three clients, the access gate, and twenty-one personas |
 | `keycloak/personas.json` | What each persona is in the application, keyed by username; joined with the realm into the rendered `dev/personas.json` |
 | `nginx/edge.conf` | The edge at offset +0, and the only routing table |
 | `oauth2-proxy/oauth2-proxy.cfg` | The relying party behind `auth_request`. Cookie name and `Secure` come from the profile overlay |
@@ -297,7 +297,7 @@ idles out after 28800, and it ends absolutely at 604800. `duplicateEmailsAllowed
 is false and `verifyEmail` is true, because AU3 keys provisioning on an address
 that is unique and verified.
 
-## The seventeen personas
+## The twenty-one personas
 
 Subject ids are fixed in the file. A test that logs in as a persona and asserts
 on a subject cannot have that subject change per machine. Every persona
@@ -326,14 +326,27 @@ product. A persona named in one file and not the other refuses to render.
 | `user-two` | `aa000015-…-000000000015` | yes | member at global | A second plain account, so one person's data can be shown to be nobody else's |
 | `user-three` | `aa000016-…-000000000016` | yes | member at global | A third plain account, so a journey that writes data never shares a person with one that asserts an empty start |
 | `user-four` | `aa000017-…-000000000017` | yes | member at global | A fourth plain account, a person who has done nothing yet beside three who have |
+| `tenant-c-admin` | `aa000018-…-000000000018` | yes | admin in tenant c | Administration inside a tenant of a second kind, for a product with two kinds of tenant |
+| `tenant-c-member` | `aa000019-…-000000000019` | yes | member in c | The ordinary member of tenant c |
+| `tenant-d-admin` | `aa000020-…-000000000020` | yes | admin in tenant d | The same, in a second tenant of that kind, so isolation has two sides for each kind |
+| `tenant-d-member` | `aa000021-…-000000000021` | yes | member in d | The ordinary member of tenant d, reaching nothing in c |
 
 Personas 7 and 8 hold the role so that each trips its own refusal and not the
 gate's. `admin`, `operator` and `member` are role classes, and a product maps
-each onto its own role names (070 RB3); `a` and `b` are tenant labels a product
-maps onto its own tenant ids, and `global` is `global`. A product with no
-tenants reads the global grants and ignores the rest: its people are
-`user-one` to `user-four` and `platform-admin`, and the tenant personas are
-identities it never knows.
+each onto its own role names (070 RB3). `a`, `b`, `c` and `d` are tenant
+labels a product maps onto its own tenant ids, and `global` is `global`.
+
+`a` and `b` are one kind of tenant, and `c` and `d` are a second kind. A
+product with two kinds of tenant has two tenants of each kind, each with an
+administrator and an ordinary member. Isolation between two tenants can then
+be shown for both kinds.
+
+A product maps the labels it has and writes nothing for the rest. A product
+with one kind of tenant maps `a` and `b`. To it, `tenant-c-admin` to
+`tenant-d-member` are identities it never knows. A product with no tenants
+reads the global grants and ignores the rest. Its people are `user-one` to
+`user-four` and `platform-admin`, and the tenant personas are identities it
+never knows.
 
 ## Browser-facing against container-facing
 
@@ -540,6 +553,15 @@ and a grant for each entry of its `application.grants`, with the product's own
 role name for the role class and its own tenant id for the label. Both are
 idempotent, both exit, and `docker compose up` runs them in order before
 anything serves.
+
+**A label the product has no tenant for writes nothing.** A persona whose
+grants all name such a label is an identity the product never knows. The seed
+writes neither its row nor its grants. Some seeds write every persona in the
+manifest and turn each label into a scope by themselves. When such a seed's
+product moves its pin to a devkit carrying `c` and `d`, the seed adds
+`tenant-c-admin`, `tenant-c-member`, `tenant-d-admin` and `tenant-d-member`.
+Each arrives as a user with a grant in a tenant the product does not have. That
+seed maps `c` and `d` onto tenants of its own, or skips them.
 
 **`tools/migrate` is a wrapper, never the runner.** The runner is the
 product's own image's `migrate` subcommand, shipped beside the server with

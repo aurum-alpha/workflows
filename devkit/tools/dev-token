@@ -19,6 +19,7 @@ if [ -z "$persona" ]; then
   echo "personas: platform-admin tenant-a-admin tenant-b-admin two-tenant-member" >&2
   echo "          single-tenant-member no-application-access deactivated-member" >&2
   echo "          unverified-email-member no-provider-access" >&2
+  echo "          tenant-c-admin tenant-c-member tenant-d-admin tenant-d-member" >&2
   exit 2
 fi
 

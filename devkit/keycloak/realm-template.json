@@ -664,6 +664,82 @@
       }
     },
     {
+      "id": "aa000018-0000-4000-8000-000000000018",
+      "username": "tenant-c-admin",
+      "email": "tenant-c-admin@__REPO__.test",
+      "firstName": "Tenant C",
+      "lastName": "Administrator",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "devkit-local-only",
+          "temporary": false
+        }
+      ],
+      "clientRoles": {
+        "__REPO__": ["access"]
+      }
+    },
+    {
+      "id": "aa000019-0000-4000-8000-000000000019",
+      "username": "tenant-c-member",
+      "email": "tenant-c-member@__REPO__.test",
+      "firstName": "Tenant C",
+      "lastName": "Member",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "devkit-local-only",
+          "temporary": false
+        }
+      ],
+      "clientRoles": {
+        "__REPO__": ["access"]
+      }
+    },
+    {
+      "id": "aa000020-0000-4000-8000-000000000020",
+      "username": "tenant-d-admin",
+      "email": "tenant-d-admin@__REPO__.test",
+      "firstName": "Tenant D",
+      "lastName": "Administrator",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "devkit-local-only",
+          "temporary": false
+        }
+      ],
+      "clientRoles": {
+        "__REPO__": ["access"]
+      }
+    },
+    {
+      "id": "aa000021-0000-4000-8000-000000000021",
+      "username": "tenant-d-member",
+      "email": "tenant-d-member@__REPO__.test",
+      "firstName": "Tenant D",
+      "lastName": "Member",
+      "enabled": true,
+      "emailVerified": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "devkit-local-only",
+          "temporary": false
+        }
+      ],
+      "clientRoles": {
+        "__REPO__": ["access"]
+      }
+    },
+    {
       "username": "service-account-__REPO__-admin",
       "enabled": true,
       "emailVerified": true,

@@ -42,8 +42,9 @@ principle needed enforcing:
   WD  workdir is a real path  a shared job's workdir input is relative, stays
                           inside the repo, and holds the manifest that job's
                           language reads: package.json for a JS or TS job,
-                          composer.json for a PHP one, read off the callee's
-                          `language=` declaration
+                          composer.json for a PHP one, Package.swift for a
+                          Swift one, read off the callee's `language=`
+                          declaration
   D8  needs.<id> resolves    every ${{ needs.X.* }} expression names a job that
                           exists and that this job declares in needs:. A rename
                           that updates job ids and needs: lists still leaves
@@ -1005,9 +1006,20 @@ def check(repo: pathlib.Path) -> tuple[list[str], str | None]:
             # package.json failed platform-reference's PHP service for holding
             # a composer.json instead.
             d_wd = catalog_declaration(uses)
+            # The catalog calls its own jobs by local path, which
+            # catalog_declaration() deliberately does not resolve. The callee
+            # is in this tree, so its language is read off it here; no role is.
+            local_wf = re.fullmatch(r"\./(\.github/workflows/[\w.-]+\.ya?ml)", uses.strip())
+            if d_wd is None and local_wf and (repo / local_wf.group(1)).is_file():
+                head = (repo / local_wf.group(1)).read_text().splitlines()[:1]
+                d_wd = next((m.groupdict() for m in map(DECL_RE.match, head) if m), None)
             wd_lang = d_wd["language"] if isinstance(d_wd, dict) else None
             if wd_lang == "php":
                 manifest, version_file = "composer.json", ".php-version"
+            elif wd_lang == "swift":
+                # No pin file beside it: the toolchain is the runner's, and
+                # Package.swift's swift-tools-version is the floor it states.
+                manifest, version_file = "Package.swift", None
             else:
                 manifest, version_file = "package.json", ".node-version"
             takes_workdir = (
@@ -1025,9 +1037,10 @@ def check(repo: pathlib.Path) -> tuple[list[str], str | None]:
                         bad("WD", f"'{job}' passes workdir: {wd} — it must be relative to "
                                   "the repo root and must not escape it")
                     elif not (repo / wd / manifest).is_file():
+                        holds = f"{manifest} and {version_file}" if version_file else manifest
                         bad("WD", f"'{job}' passes workdir: {wd}, which holds no "
                                   f"{manifest} — the input names the directory holding "
-                                  f"{manifest} and {version_file}")
+                                  f"{holds}")
 
             # --- D8: needs.<id> expressions resolve ------------------------
             # A rename moves job ids and needs: lists; ${{ needs.X.outputs.Y }}

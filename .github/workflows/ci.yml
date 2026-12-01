@@ -369,6 +369,16 @@ jobs:
       digest: ${{ needs.workflows-canary.outputs.digest }}
     secrets: inherit
 
+  # The real job-build-swift-spm, called the way a Swift repo calls it, on a
+  # fixture package. RUNNER_MACOS is unset here, so it runs on GitHub-hosted
+  # macos-26: the path every caller without the self-hosted Macs takes.
+  swift-spm-canary:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/job-build-swift-spm.yml
+    with:
+      workdir: tools/testdata/swift-spm-canary
+
   contract-conformance:
     uses: ./.github/workflows/job-contract-conformance.yml
 
@@ -542,7 +552,7 @@ jobs:
     # version_changed, and the release that did not happen would be reported
     # as fine (rule D6). version-release is in here so a failed tag on the
     # default branch turns this check red. A pull request does not count it.
-    needs: [lint, conformance, setup-builder-farm, workflows-canary, workflows-canary-starts, contract-conformance, secret-scan, version-gate, version-read, publish-npm, version-release]
+    needs: [lint, conformance, setup-builder-farm, workflows-canary, workflows-canary-starts, swift-spm-canary, contract-conformance, secret-scan, version-gate, version-read, publish-npm, version-release]
     if: always()
     runs-on: ${{ vars.RUNNER || 'ubuntu-26.04' }}
     steps:

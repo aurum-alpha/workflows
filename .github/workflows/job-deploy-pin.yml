@@ -51,6 +51,12 @@
 # repository, and each one pins the environments it has. A release skips
 # production where the target has none, and the summary says so.
 #
+# A LAN STACK GETS A RELEASE PULL REQUEST, AND NOTHING ELSE. The LAN runs
+# releases of our images, so a merge to main moves nothing there. A release
+# opens one more pull request, on pin/lan-<stack>-v<version>, wherever
+# environments/lan/<stack>/ exists, through the deploy repository's
+# `tools/pin lan`. hostlight is one: its console runs on the LAN alone.
+#
 # WHAT A PRODUCT'S OWN PULL REQUEST GETS. The images it would pin and the tag
 # it would pin them at, printed. Nothing is pushed (Principle 17, rule D5).
 #
@@ -179,7 +185,7 @@ jobs:
               exit 1
             fi
             release=true
-            echo "- production: \`v${VERSION}\`, by digest, as a pull request where the stack has a production environment" >> "$GITHUB_STEP_SUMMARY"
+            echo "- production and lan: \`v${VERSION}\`, by digest, as a pull request in each environment the stack has" >> "$GITHUB_STEP_SUMMARY"
           fi
 
           main=false
@@ -263,8 +269,8 @@ jobs:
             shift 4
             git fetch --quiet origin main
             git checkout --quiet -B "$branch" origin/main
-            if [ "$env" = "production" ]; then
-              python3 tools/pin production "$STACK" --version "$VERSION" "$@"
+            if [ "$env" = "production" ] || [ "$env" = "lan" ]; then
+              python3 tools/pin "$env" "$STACK" --version "$VERSION" "$@"
             else
               python3 tools/pin staging "$STACK" "$@"
             fi
@@ -334,9 +340,9 @@ jobs:
               "Built from ${commit} and published as sha-${SHORT}. Merging this deploys it to staging." \
               "${staging[@]}"
           else
-            # A production-only stack: nothing to pin until a release.
+            # A stack with no staging twin: nothing to pin until a release.
             echo "::notice::${STACK} has no staging environment (environments/staging/${STACK} does not exist in ${OWNER}/${NAME}), so no staging pull request was opened."
-            echo "- staging: none; ${STACK} is production-only, and a release pins production" >> "$GITHUB_STEP_SUMMARY"
+            echo "- staging: none; ${STACK} has no staging environment, and a release pins the ones it has" >> "$GITHUB_STEP_SUMMARY"
           fi
 
           if [ "$RELEASE" = "true" ] && [ ! -d "environments/production/${STACK}" ]; then
@@ -349,5 +355,13 @@ jobs:
             open_pin_pr production "pin/${STACK}-v${VERSION}" \
               "Pin ${STACK} production to v${VERSION}" \
               "Release ${release_url}, pinned by digest. Merge the staging pull request first, so production takes what staging ran. Merging this deploys it to production." \
+              "${production[@]}"
+          fi
+
+          if [ "$RELEASE" = "true" ] && [ -d "environments/lan/${STACK}" ]; then
+            release_url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/releases/tag/v${VERSION}"
+            open_pin_pr lan "pin/lan-${STACK}-v${VERSION}" \
+              "Pin ${STACK} on the LAN to v${VERSION}" \
+              "Release ${release_url}, pinned by digest. Merging this deploys it to the LAN." \
               "${production[@]}"
           fi

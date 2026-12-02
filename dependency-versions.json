@@ -98,11 +98,11 @@
     "repos do not pass yet -- roughly 870 errors and 3,700 warnings of existing",
     "debt -- which is a fact about the code, not about the linter.",
     "",
-    "eslint-plugin-react-hooks and eslint-plugin-react-refresh STAY, and their",
-    "names are misleading about why: oxlint consumes both through its JS plugin",
-    "bridge, so they are oxlint dependencies now whatever their prefix says.",
-    "Removing them because they read as eslint packages would delete 14 of the",
-    "16 react-hooks rules the portfolio actually lints with.",
+    "eslint-plugin-react-hooks and eslint-plugin-react-refresh are gone, and",
+    "eslint with them (workflows#857). oxlint 1.96 implements the React",
+    "Compiler rules and only-export-components natively as react/*, so the",
+    "shared config loads no JS plugin. oxlint 1.96 peers oxlint-tsgolint",
+    "at >=7.0.2008, which is the floor below.",
     "",
     "typescript-eslint leaving is what unblocks TypeScript 7. It was the only",
     "thing in the portfolio importing the typescript package as a LIBRARY, and TS 7",
@@ -449,20 +449,12 @@
       "min": "0.28.2",
       "max": "0.28"
     },
-    "eslint-plugin-react-hooks": {
-      "min": "7.1.1",
-      "max": "7"
-    },
-    "eslint-plugin-react-refresh": {
-      "min": "0.5.7",
-      "max": "0.5"
-    },
     "oxlint": {
-      "min": "1.89.0",
-      "max": "1.95"
+      "min": "1.96.0",
+      "max": "1.96"
     },
     "oxlint-tsgolint": {
-      "min": "7.0.2005",
+      "min": "7.0.2008",
       "max": "7.0"
     },
     "postcss": {

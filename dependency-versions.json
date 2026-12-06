@@ -553,10 +553,15 @@
     "in the change that completes its wave, or in the one that starts it, never",
     "ahead of the repositories that would then fail (aurum-alpha/workflows#692).",
     "",
-    "While a wave moves a runtime, its value is the precision the old and the",
-    "new version share, so a repository passes on either side of the move.",
-    "The change that completes the wave sets it to the patch every repository",
-    "then carries.",
+    "While a wave moves a runtime, its value is a {min, max} interval naming",
+    "the old and the new version, so a repository passes on either side of the",
+    "move and on nothing else. `php: {min: 8.5, max: 8.6}` admits `8.5`, `8.5.3`",
+    "and `8.6.1`, and refuses `8.4`, `8.7` and a bare `8`. The ends are read as",
+    "a precision is: `min` on the components it names, `max` as every release",
+    "at or below it, and a pin file names as many components as the longer end. The",
+    "precision the two versions share, `8`, would admit every PHP 8 and is not",
+    "used. The change that completes the wave sets the value back to a string,",
+    "the precision every repository then carries.",
     "",
     "`go` names the minor alone, `1.27`, and stays there between minors. Go",
     "ships a patch for a security fix every few weeks, and a repository moves",
@@ -570,7 +575,10 @@
   "runtimes": {
     "go": "1.27",
     "node": "26",
-    "php": "8",
+    "php": {
+      "min": "8.5",
+      "max": "8.6"
+    },
     "python": "3.13"
   },
   "$images_comment": [

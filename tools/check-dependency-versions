@@ -209,18 +209,53 @@ RUNTIME_FILES = {
 }
 
 
-def agrees(got: str, want: str) -> bool:
-    """`got` names every component of `want`, and each one is equal.
+def agrees(got: str, want: "str | dict") -> bool:
+    """`got` satisfies a runtime entry. A leading `v` is dropped, because
+    .node-version admits `v26`.
 
-    A leading `v` is dropped, because .node-version admits `v26`.
+    A string entry is a precision: `got` names every component of it, and
+    each one is equal. A {min, max} entry is an interval: `got` names as many
+    components as the longer end, is at or above `min` on the components
+    `min` names, and is at or below `max` on the components `max` names.
+    `{"min": "8.5", "max": "8.6"}` admits 8.5, 8.5.3 and 8.6.1, and refuses
+    8.4, 8.7 and a bare 8.
     """
-    g = got.lstrip("v").split(".")
-    w = want.split(".")
-    return len(g) >= len(w) and g[:len(w)] == w
+    got = got.lstrip("v")
+    if isinstance(want, str):
+        g = got.split(".")
+        w = want.split(".")
+        return len(g) >= len(w) and g[:len(w)] == w
+    if not VERSION.match(got):
+        return False
+    lo, hi, g = (version_key(want["min"]), version_key(want["max"]),
+                 version_key(got))
+    return (len(g) >= max(len(lo), len(hi))
+            and g[:len(lo)] >= lo
+            and within_max(got, want["max"]))
+
+
+def describe_runtime(want: "str | dict") -> str:
+    return want if isinstance(want, str) else describe(want)
+
+
+def validate_runtimes(runtimes: dict) -> None:
+    """Refuse a runtime entry this checker would read wrongly."""
+    for name, spec in runtimes.items():
+        where = f"dependency-versions.json runtimes.{name}"
+        if isinstance(spec, str):
+            continue
+        if not isinstance(spec, dict) or set(spec) != {"min", "max"} \
+                or not all(isinstance(v, str) and VERSION.match(v)
+                           for v in spec.values()):
+            raise SystemExit(f"{where}: an entry is a version, or {{min, max}} "
+                             f"of versions")
+        if not within_max(spec["min"], spec["max"]):
+            raise SystemExit(f"{where}: min {spec['min']} is above max "
+                             f"{spec['max']}")
 
 
 def check_runtimes(
-    root: pathlib.Path, repo: str, want: dict[str, str]
+    root: pathlib.Path, repo: str, want: "dict[str, str | dict]"
 ) -> tuple[int, int]:
     """Returns (failures, pin files checked)."""
     failures = 0
@@ -232,11 +267,11 @@ def check_runtimes(
             got = read(root / repo / rel)
             if got is None:
                 print(f"{repo}/{rel}: names no {runtime} version, "
-                      f"Aurum Alpha standard is {version}")
+                      f"Aurum Alpha standard is {describe_runtime(version)}")
                 failures += 1
             elif not agrees(got, version):
                 print(f"{repo}/{rel}: {runtime} is {got}, "
-                      f"Aurum Alpha standard is {version}")
+                      f"Aurum Alpha standard is {describe_runtime(version)}")
                 failures += 1
             else:
                 print(f"{repo}/{rel}: {runtime} {got}")
@@ -505,7 +540,7 @@ def load_expected(
 
 def load_fleet_pins(
     versions: pathlib.Path,
-) -> tuple[dict[str, str], dict[str, str]]:
+) -> "tuple[dict[str, str | dict], dict[str, str | dict]]":
     data = json.loads(versions.read_text())
     runtimes = data.get("runtimes", {})
     unknown = set(runtimes) - set(RUNTIME_FILES)
@@ -515,6 +550,7 @@ def load_fleet_pins(
             f"dependency-versions.json names runtime(s) this checker does not "
             f"read: {', '.join(sorted(unknown))}"
         )
+    validate_runtimes(runtimes)
     images = data.get("images", {})
     validate_images(images)
     return runtimes, images
@@ -686,7 +722,8 @@ def main() -> int:
         # that is where the jobs look (010 Principle 1).
         if not (pkg.parent / ".node-version").is_file():
             print(f"{repo}: no .node-version beside package.json — must "
-                  f"name Node {want_runtimes.get('node', '(unset)')}")
+                  f"name Node "
+                  f"{describe_runtime(want_runtimes.get('node', '(unset)'))}")
             failures += 1
 
         failures += check_npmrc(repo, pkg.parent, manifest)

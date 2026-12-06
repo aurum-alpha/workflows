@@ -227,6 +227,72 @@ image_case("a minor max refuses the next minor of its variant",
 image_case("a major max admits every release of that major", "17.14-alpine",
            0, "PASS", {"min": "17.11-alpine", "max": "17-alpine"})
 
+
+def runtime_case(name, pin, want_rc, want_text, spec):
+    """One repository pinning PHP, held to a runtimes.php entry."""
+    global failures
+    with tempfile.TemporaryDirectory() as t:
+        tmp = pathlib.Path(t)
+        root = tmp / "fleet"
+        (root / "a").mkdir(parents=True)
+        (root / "a" / ".php-version").write_text(f"{pin}\n")
+        rc, out = run(CHECK, "--root", root, "--versions",
+                      record(tmp, {**RECORD, "runtimes": {"php": spec}}))
+    if rc == want_rc and want_text in out:
+        print(f"  ok  {name}")
+    else:
+        print(f"FAIL  {name}: exit {rc}, wanted {want_rc} with {want_text!r}")
+        print("      " + out.replace("\n", "\n      "))
+        failures += 1
+
+
+# A string entry is a precision, and a pin file agrees on every component it
+# names. A {min, max} entry is an interval, for a wave that admits two
+# versions without admitting the whole major.
+runtime_case("a pin at the precision passes", "8.5", 0, "PASS", "8.5")
+runtime_case("a patch of the precision passes", "8.5.3", 0, "PASS", "8.5")
+runtime_case("a pin past the precision fails", "8.6", 1,
+             "php is 8.6, Aurum Alpha standard is 8.5", "8.5")
+runtime_case("a pin less precise than the record fails", "8", 1,
+             "Aurum Alpha standard is 8.5", "8.5")
+
+WAVE = {"min": "8.5", "max": "8.6"}
+runtime_case("an interval admits its floor", "8.5", 0, "PASS", WAVE)
+runtime_case("an interval admits a patch of its floor", "8.5.3", 0, "PASS",
+             WAVE)
+runtime_case("an interval admits its max", "8.6", 0, "PASS", WAVE)
+runtime_case("an interval admits a patch of its max", "8.6.1", 0, "PASS",
+             WAVE)
+runtime_case("a pin below the interval fails", "8.4", 1,
+             "php is 8.4, Aurum Alpha standard is [8.5, 8.6]", WAVE)
+runtime_case("a pin past the interval fails", "8.7", 1,
+             "php is 8.7, Aurum Alpha standard is [8.5, 8.6]", WAVE)
+runtime_case("a pin less precise than the interval fails", "8", 1,
+             "php is 8, Aurum Alpha standard is [8.5, 8.6]", WAVE)
+runtime_case("a next major fails", "9.0", 1,
+             "Aurum Alpha standard is [8.5, 8.6]", WAVE)
+runtime_case("a pin that is not a version fails", "8.5-dev", 1,
+             "Aurum Alpha standard is [8.5, 8.6]", WAVE)
+
+PATCH = {"min": "8.5.3", "max": "8.6"}
+runtime_case("a pin less precise than the longer end fails", "8.5", 1,
+             "php is 8.5, Aurum Alpha standard is [8.5.3, 8.6]", PATCH)
+runtime_case("a patch below the floor fails", "8.5.2", 1,
+             "Aurum Alpha standard is [8.5.3, 8.6]", PATCH)
+runtime_case("the floor patch passes", "8.5.3", 0, "PASS", PATCH)
+runtime_case("a later minor at full precision passes", "8.6.0", 0, "PASS",
+             PATCH)
+runtime_case("a floor patch inside the max minor is not above it", "8.6.1", 0,
+             "PASS", {"min": "8.6.1", "max": "8.6"})
+runtime_case("an interval whose min is above its max is refused", "8.5", 1,
+             "is above max", {"min": "8.7", "max": "8.6"})
+runtime_case("an interval with an unknown key is refused", "8.5", 1,
+             "an entry is a version, or {min, max}",
+             {"min": "8.5", "max": "8.6", "same_as": "node"})
+runtime_case("an interval with a non-version end is refused", "8.5", 1,
+             "an entry is a version, or {min, max}",
+             {"min": "8.5", "max": "8.x"})
+
 REPO = TOOLS.parent
 
 # The catalog's CI checks devkit/ against this record, so a Dependabot bump

@@ -193,7 +193,7 @@ jobs:
         with:
           go-version-file: ${{ inputs.workdir }}/go.mod
           cache: false
-      - uses: aurum-alpha/cache/restore@de09e3e18b7d722d4a7a7409ae5aa0bc5d747a2d # v6.1.0-aurum.2
+      - uses: aurum-alpha/cache/restore@c31dce46be0fdd278bdec2f3fa0a72f6f4f67495 # v6.1.0-aurum.3
         if: steps.caches.outputs.skip-mod-cache != 'true'
         with:
           path: ${{ env.GOMODCACHE }}
@@ -201,7 +201,7 @@ jobs:
           restore-keys: |
             go-mod-${{ runner.os }}-
       - id: go-build-cache
-        uses: aurum-alpha/cache/restore@de09e3e18b7d722d4a7a7409ae5aa0bc5d747a2d # v6.1.0-aurum.2
+        uses: aurum-alpha/cache/restore@c31dce46be0fdd278bdec2f3fa0a72f6f4f67495 # v6.1.0-aurum.3
         with:
           path: ${{ env.GOCACHE }}
           # Scoped by target arch: the compiled objects in GOCACHE are for the
@@ -566,10 +566,10 @@ jobs:
                   check=True, env=env)
               os.chmod(out, 0o755)
 
-      # A pull request restores and never saves (010-ci.md Principle 21).
+      # Saved on a miss from any branch, and never to GitHub's cache (010-ci.md Principle 21).
       - name: Save the build cache
-        if: github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && steps.go-build-cache.outputs.cache-hit != 'true'
-        uses: aurum-alpha/cache/save@de09e3e18b7d722d4a7a7409ae5aa0bc5d747a2d # v6.1.0-aurum.2
+        if: steps.go-build-cache.outputs.cache-hit != 'true'
+        uses: aurum-alpha/cache/save@c31dce46be0fdd278bdec2f3fa0a72f6f4f67495 # v6.1.0-aurum.3
         with:
           path: ${{ env.GOCACHE }}
           key: ${{ steps.go-build-cache.outputs.cache-primary-key }}

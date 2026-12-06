@@ -66,7 +66,7 @@ jobs:
       # setup is ever worth it, it is worth it for all twelve at once.
       - name: Cache PlatformIO
         id: pio-cache
-        uses: aurum-alpha/cache/restore@de09e3e18b7d722d4a7a7409ae5aa0bc5d747a2d # v6.1.0-aurum.2
+        uses: aurum-alpha/cache/restore@c31dce46be0fdd278bdec2f3fa0a72f6f4f67495 # v6.1.0-aurum.3
         with:
           path: |
             ~/.platformio/.cache
@@ -82,10 +82,10 @@ jobs:
 
       - name: Compile-check tests (${{ inputs.env }})
         run: pio test -e ${{ inputs.env }} --without-uploading --without-testing
-      # A pull request restores and never saves (010-ci.md Principle 21).
+      # Saved on a miss from any branch, and never to GitHub's cache (010-ci.md Principle 21).
       - name: Save PlatformIO
-        if: github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && steps.pio-cache.outputs.cache-hit != 'true'
-        uses: aurum-alpha/cache/save@de09e3e18b7d722d4a7a7409ae5aa0bc5d747a2d # v6.1.0-aurum.2
+        if: steps.pio-cache.outputs.cache-hit != 'true'
+        uses: aurum-alpha/cache/save@c31dce46be0fdd278bdec2f3fa0a72f6f4f67495 # v6.1.0-aurum.3
         with:
           path: |
             ~/.platformio/.cache

@@ -94,7 +94,7 @@ jobs:
         working-directory: ${{ inputs.workdir }}
         run: echo "STORE_PATH=$(pnpm store path --silent)" >> "$GITHUB_ENV"
       - id: pnpm-store
-        uses: aurum-alpha/cache/restore@de09e3e18b7d722d4a7a7409ae5aa0bc5d747a2d # v6.1.0-aurum.2
+        uses: aurum-alpha/cache/restore@c31dce46be0fdd278bdec2f3fa0a72f6f4f67495 # v6.1.0-aurum.3
         with:
           path: ${{ env.STORE_PATH }}
           key: ${{ runner.os }}-pnpm-store-${{ hashFiles('**/pnpm-lock.yaml') }}
@@ -104,10 +104,10 @@ jobs:
         env:
           NODE_AUTH_TOKEN: ${{ github.token }}
         run: pnpm install --frozen-lockfile
-      # A pull request restores and never saves (010-ci.md Principle 21).
+      # Saved on a miss from any branch, and never to GitHub's cache (010-ci.md Principle 21).
       - name: Save the pnpm store
-        if: github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) && steps.pnpm-store.outputs.cache-hit != 'true'
-        uses: aurum-alpha/cache/save@de09e3e18b7d722d4a7a7409ae5aa0bc5d747a2d # v6.1.0-aurum.2
+        if: steps.pnpm-store.outputs.cache-hit != 'true'
+        uses: aurum-alpha/cache/save@c31dce46be0fdd278bdec2f3fa0a72f6f4f67495 # v6.1.0-aurum.3
         with:
           path: ${{ env.STORE_PATH }}
           key: ${{ steps.pnpm-store.outputs.cache-primary-key }}

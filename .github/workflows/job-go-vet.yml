@@ -52,14 +52,14 @@ jobs:
         with:
           go-version-file: ${{ inputs.workdir }}/go.mod
           cache: false
-      - uses: aurum-alpha/cache/restore@bcc2a220e9a14bd57e853f04eaeadb4df4041586 # v6.1.0-aurum.1
+      - uses: aurum-alpha/cache/restore@de09e3e18b7d722d4a7a7409ae5aa0bc5d747a2d # v6.1.0-aurum.2
         if: steps.caches.outputs.skip-mod-cache != 'true'
         with:
           path: ${{ env.GOMODCACHE }}
           key: go-mod-${{ runner.os }}-${{ hashFiles(format('{0}/go.sum', inputs.workdir)) }}
           restore-keys: |
             go-mod-${{ runner.os }}-
-      - uses: aurum-alpha/cache/restore@bcc2a220e9a14bd57e853f04eaeadb4df4041586 # v6.1.0-aurum.1
+      - uses: aurum-alpha/cache/restore@de09e3e18b7d722d4a7a7409ae5aa0bc5d747a2d # v6.1.0-aurum.2
         with:
           path: ${{ env.GOCACHE }}
           key: go-build-${{ runner.os }}-${{ hashFiles(format('{0}/go.sum', inputs.workdir)) }}

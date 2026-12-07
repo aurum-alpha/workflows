@@ -45,6 +45,18 @@ on:
         type: string
         required: false
         default: ""
+      upstream_workflows:
+        description: >-
+          A fork's inherited workflow files, by file name, separated by spaces,
+          commas or new lines. They are the upstream project's, so no rule
+          reads them and the fork never edits them; ci.yml is still held to
+          every rule. The checker reads this from the caller's ci.yml, so this
+          job does nothing with it. 010-ci.md, Forks, says what the fork still
+          owes each one: an inherited workflow that acts is disabled in the
+          repository's settings, and one that guards what the fork ships is a
+          required check.
+        type: string
+        default: ""
       warn_only:
         description: >-
           Report findings without failing the job. The stabilization window of

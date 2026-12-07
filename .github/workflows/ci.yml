@@ -127,6 +127,11 @@ jobs:
       - name: Test the go-caches script
         run: tools/test-go-caches
 
+      # The catalog runs check-ci-conformance on itself, which has no
+      # upstream_workflows, so the forks' exemption is tested here.
+      - name: Test the fork exemption in check-ci-conformance
+        run: tools/test-ci-conformance-forks
+
       # setup-builder runs inside every image job, and those jobs never build
       # here. Every decision it makes before creating a builder is held here,
       # each with a time bound; the farm half is setup-builder-farm below.

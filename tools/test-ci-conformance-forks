@@ -1,0 +1,119 @@
+#!/usr/bin/env python3
+"""Tests check-ci-conformance's reading of a fork's upstream_workflows.
+
+A fork lists the workflow files it inherits on its call to
+job-ci-conformance. No rule reads a listed file, and the list itself is held
+to the files that exist. Each case builds a repo in a temporary directory and
+reads the findings for the rules the list touches: P18, UP and RET.
+"""
+import importlib.machinery
+import importlib.util
+import pathlib
+import sys
+import tempfile
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+loader = importlib.machinery.SourceFileLoader(
+    "check_ci_conformance", str(ROOT / "tools" / "check-ci-conformance"))
+spec = importlib.util.spec_from_loader(loader.name, loader)
+checker = importlib.util.module_from_spec(spec)
+loader.exec_module(checker)
+
+CI = """name: CI
+on:
+  pull_request:
+concurrency:
+  group: ${{{{ github.workflow }}}}-${{{{ github.ref }}}}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  ci-conformance:
+    uses: aurum-alpha/workflows/.github/workflows/job-ci-conformance.yml@main
+{with_block}
+  ci-ok:
+    needs: [ci-conformance]
+    runs-on: ubuntu-latest
+    steps:
+      - run: true
+"""
+
+UPLOAD = """on: push
+jobs:
+  a:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/upload-artifact@v4
+        with:
+          name: x
+          path: x
+"""
+
+fails = 0
+
+
+def findings(with_block: str, others: dict[str, str]) -> list[str]:
+    with tempfile.TemporaryDirectory() as d:
+        repo = pathlib.Path(d) / "fork"
+        wf = repo / ".github" / "workflows"
+        wf.mkdir(parents=True)
+        (wf / "ci.yml").write_text(CI.format(with_block=with_block))
+        for name, body in others.items():
+            (wf / name).write_text(body)
+        out, _ = checker.check(repo)
+        return out
+
+
+def expect(name: str, ok: bool) -> None:
+    global fails
+    print(f"  {'ok' if ok else 'FAIL'}  {name}")
+    if not ok:
+        fails += 1
+
+
+def of(rule: str, out: list[str]) -> list[str]:
+    return [f for f in out if f.startswith(f"[{rule}]")]
+
+
+inherited = {"codeql.yml": "on: push\n", "check-dist.yml": "on: push\n"}
+
+out = findings("", inherited)
+expect("with no list, each inherited workflow is P18", len(of("P18", out)) == 2)
+
+block = """    with:
+      upstream_workflows: >-
+        codeql.yml
+        check-dist.yml"""
+out = findings(block, inherited)
+expect("a block list exempts both from P18", of("P18", out) == [])
+expect("a list of files that exist raises no UP", of("UP", out) == [])
+
+out = findings("    with:\n      upstream_workflows: codeql.yml, check-dist.yml",
+               inherited)
+expect("an inline list with commas exempts both", of("P18", out) == [])
+
+out = findings("    with:\n      upstream_workflows: codeql.yml",
+               {**inherited, "ours.yml": "on: push\n"})
+p18 = of("P18", out)
+expect("a workflow the list does not name is still P18",
+       len(p18) == 2 and any("ours.yml" in f for f in p18)
+       and any("check-dist.yml" in f for f in p18))
+
+out = findings("    with:\n      upstream_workflows: codeql.yml gone.yml", inherited)
+expect("a listed file that is not there is UP",
+       any("gone.yml" in f for f in of("UP", out)))
+
+out = findings("    with:\n      upstream_workflows: ci.yml", {})
+expect("listing ci.yml is UP", any("ci.yml" in f for f in of("UP", out)))
+
+out = findings("    with:\n      upstream_workflows: ../escape.yml", {})
+expect("a path, not a file name, is UP", len(of("UP", out)) == 1)
+
+out = findings("    with:\n      upstream_workflows: codeql.yml",
+               {"codeql.yml": UPLOAD, "ours.yml": UPLOAD})
+ret = of("RET", out)
+expect("RET skips an inherited upload and still reads ours",
+       len(ret) == 1 and "ours.yml" in ret[0])
+
+print("all cases passed" if not fails else f"{fails} case(s) failed")
+sys.exit(1 if fails else 0)

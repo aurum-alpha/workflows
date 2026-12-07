@@ -19,7 +19,10 @@ principle needed enforcing:
   P3  fail closed          continue-on-error only where the standard allows it
   P4  standard runner line runs-on goes through vars.RUNNER, or is declared
   P6  concurrency          cancel superseded PR runs, never main
-  P18 one workflow         ci.yml is the pipeline; dependabot is the exception
+  P18 one workflow         ci.yml is the pipeline; dependabot is the exception,
+                          and so is each workflow a fork declares as upstream's
+  UP  upstream is named    every file in upstream_workflows exists and is not
+                          ci.yml: a stale or wrong list exempts nothing real
   PIN sha pinning          every action at a 40-hex sha with a # vX.Y.Z comment
   D1  no orphan jobs       every job has needs:, except declared roots and the
                           conformance job, which reads no build output. Build
@@ -623,7 +626,25 @@ def check(repo: pathlib.Path) -> tuple[list[str], str | None]:
                       f"the bare capability, or it reads as the canonical one")
 
     # --- P18: ci.yml is the pipeline -------------------------------------
+    # A fork names the workflows it inherits from its upstream, and none of
+    # this file's rules reads them: the upstream maintains them for its own
+    # reasons, and editing them makes every upstream merge conflict. What the
+    # fork writes, ci.yml, is held to every rule. The standard says what the
+    # fork still owes for an inherited workflow (010-ci.md, Forks).
     wf_dir = repo / ".github" / "workflows"
+    upstream = upstream_workflows(text, jobs)
+    for name in upstream:
+        if "/" in name or not name.endswith((".yml", ".yaml")):
+            bad("UP", f"upstream_workflows names '{name}', which is not a workflow "
+                      "file name in .github/workflows")
+        elif name in CI_NAMES:
+            bad("UP", f"upstream_workflows names {name}: ci.yml is the fork's own "
+                      "pipeline, and every rule reads it")
+        elif not (wf_dir / name).is_file():
+            bad("UP", f"upstream_workflows names {name}, which is not in "
+                      ".github/workflows — remove it from the list, or the list "
+                      "exempts a file that is not there")
+    inherited = {n for n in upstream if n not in CI_NAMES}
     if wf_dir.is_dir():
         extra = sorted(
             p.name
@@ -631,6 +652,7 @@ def check(repo: pathlib.Path) -> tuple[list[str], str | None]:
             if p.suffix in (".yml", ".yaml")
             and p.name not in CI_NAMES
             and p.name not in ALLOWED_OTHER_WORKFLOWS
+            and p.name not in inherited
             and not is_library(p)
         )
         for name in extra:
@@ -722,6 +744,8 @@ def check(repo: pathlib.Path) -> tuple[list[str], str | None]:
     if wf_dir.is_dir():
         pins: dict[str, list[str]] = {}
         for wf in sorted(wf_dir.glob("*.yml")) + sorted(wf_dir.glob("*.yaml")):
+            if wf.name in inherited:
+                continue
             for m in re.finditer(
                 r"uses:\s*aurum-alpha/workflows/[^@\s]+@([0-9a-f]{40})", wf.read_text()
             ):
@@ -757,6 +781,8 @@ def check(repo: pathlib.Path) -> tuple[list[str], str | None]:
     # Same shape as the AGENTS.md rule, which tests the act rather than length.
     if wf_dir.is_dir():
         for wf in sorted(wf_dir.glob("*.yml")) + sorted(wf_dir.glob("*.yaml")):
+            if wf.name in inherited:
+                continue
             for step, line_no in upload_steps(wf.read_text()):
                 if not re.search(r"^\s*retention-days:", step, re.M):
                     bad(
@@ -1298,6 +1324,34 @@ def with_block(text: str, job: str) -> str:
 def with_keys(text: str, job: str) -> set[str]:
     """Input names a job passes under `with:`."""
     return set(re.findall(r"^      ([\w-]+):", with_block(text, job), re.M))
+
+
+def upstream_workflows(text: str, jobs: dict[str, dict[str, str]]) -> list[str]:
+    """The workflow files a fork declares as its upstream's.
+
+    Read from the `upstream_workflows` input of the job that calls
+    job-ci-conformance.yml, in the repo's own ci.yml, so a sweep across the
+    portfolio and the repo's own run see the same list. Names are separated
+    by whitespace or commas, inline or as a block scalar.
+    """
+    for job, props in jobs.items():
+        if "job-ci-conformance.yml" not in props.get("uses", ""):
+            continue
+        lines = with_block(text, job).splitlines()
+        for i, ln in enumerate(lines):
+            m = re.match(r"^      upstream_workflows:\s*(.*)$", ln)
+            if not m:
+                continue
+            value = m.group(1).split("#", 1)[0].strip()
+            if value in ("|", ">", "|-", ">-", ""):
+                body = []
+                for more in lines[i + 1:]:
+                    if more.strip() and not more.startswith("        "):
+                        break
+                    body.append(more.split("#", 1)[0])
+                value = " ".join(body)
+            return [n for n in re.split(r"[\s,]+", value.strip("'\" ")) if n]
+    return []
 
 
 CATALOG_OWNER = "aurum-alpha"

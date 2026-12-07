@@ -543,12 +543,13 @@ jobs:
       # the two would write the one scope in turn, and each would start every
       # run from the other platform's layers.
       #
-      # On the farm the layers stay on the farm, so the gha export is kept
-      # only on a push to the default branch: the cache-from below then stays
-      # warm for the day a job builds locally again, and no pull request pays
-      # for a mode=max export the farm does not read. cache-from is the same in
-      # both modes, a cheap safety net when the farm's own cache was wiped. A
-      # local build exports exactly as it always has.
+      # The farm uses no gha cache, in either direction (#875). With the
+      # remote driver it is buildkitd on the farm, not the runner, that calls
+      # GitHub's cache service, so every farm build would wait on an internet
+      # call for layers the farm already holds in its own cache. A wiped farm
+      # rebuilds each image once instead. A local build imports from and
+      # exports to the gha cache, which is what keeps that cache useful on the
+      # day the farm is down.
       - id: build
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
@@ -573,8 +574,8 @@ jobs:
             aurum_read_token=${{ secrets.AURUM_READ_TOKEN != '' && secrets.AURUM_READ_TOKEN || github.token }}
           labels: ${{ steps.meta.outputs.labels }}
           outputs: type=image,name=${{ steps.name.outputs.image }},push-by-digest=true,name-canonical=true,push=true
-          cache-from: ${{ matrix.leg.arch != '' && format('type=gha,scope={0}-{1}', steps.name.outputs.slug, matrix.leg.arch) || 'type=gha' }}
-          cache-to: ${{ (steps.builder.outputs.mode != 'remote' || (github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch))) && (matrix.leg.arch != '' && format('type=gha,mode=max,scope={0}-{1}', steps.name.outputs.slug, matrix.leg.arch) || 'type=gha,mode=max') || '' }}
+          cache-from: ${{ steps.builder.outputs.mode != 'remote' && (matrix.leg.arch != '' && format('type=gha,scope={0}-{1}', steps.name.outputs.slug, matrix.leg.arch) || 'type=gha') || '' }}
+          cache-to: ${{ steps.builder.outputs.mode != 'remote' && (matrix.leg.arch != '' && format('type=gha,mode=max,scope={0}-{1}', steps.name.outputs.slug, matrix.leg.arch) || 'type=gha,mode=max') || '' }}
 
       - name: Report the staged digest
         env:

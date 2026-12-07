@@ -46,6 +46,10 @@ can disagree eventually will.
 | 16 | A version is required where consumed, and allowed anywhere | — | **review only** |
 | 17 | Release is promotion, not production | `check-ci-conformance` D4, D5, REL | gated |
 | 18 | One workflow per repo | `check-ci-conformance` P18 | gated |
+| 18 | A fork names its inherited workflows, and the list names files that exist | `check-ci-conformance` UP | gated |
+| 18 | No rule reads a fork's inherited workflows | `check-ci-conformance` skips them in P18, LOCK and RET; `job-ci-conformance` leaves them out of actionlint | gated |
+| 18 | A fork disables the inherited workflows that act, requires the ones that test what it ships, and repeats none of them in `ci.yml` | — settings and duplication the checker cannot read. Review question: *is each listed workflow that acts disabled, is each that tests what ships required, and does any `ci.yml` job run what one of them runs* | **review only** |
+| 18 | A fork builds with its upstream's toolchain | `job-ci-conformance` skips `check-dependency-versions` and `check-exact-pins` when `upstream_workflows` is set | gated |
 | 19 | The catalog is the default; a local job is a claim | `check-ci-conformance` ADOPT (half) | mixed⁴ |
 | — | A job's kind is read off the workflow it calls | `check-ci-conformance` ROLE, DECL | gated |
 | — | A job id ends in the capability it calls | `check-ci-conformance` ID | gated |

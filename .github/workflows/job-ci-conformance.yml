@@ -45,6 +45,20 @@ on:
         type: string
         required: false
         default: ""
+      upstream_workflows:
+        description: >-
+          A fork's inherited workflow files, by file name, separated by spaces,
+          commas or new lines. They are the upstream project's, so no rule
+          reads them and the fork never edits them; ci.yml is still held to
+          every rule. The checker reads this from the caller's ci.yml, so this
+          job reads it only to know the caller is a fork: a fork builds with
+          its upstream's toolchain, so the dependency-version and exact-pin
+          checks are skipped. 010-ci.md, Forks, says what the fork still owes
+          each inherited workflow: one that acts is disabled in the
+          repository's settings, and one that guards what the fork ships is a
+          required check.
+        type: string
+        default: ""
       warn_only:
         description: >-
           Report findings without failing the job. The stabilization window of
@@ -179,15 +193,28 @@ jobs:
       # By digest with the version in band, as job-secret-scan pins gitleaks
       # (085 SB1). actionlint discovers the project from the working
       # directory, which needs the checkout's .git beside .github — it is
-      # there — so no path is passed and the tree is linted whole.
+      # there. With no path it lints the tree whole. A fork's inherited
+      # workflows are its upstream's (010-ci.md, Forks), so a fork passes
+      # every other file by name and actionlint reads only those.
       - name: Every workflow file is one GitHub will accept
         if: ${{ !cancelled() }}
         env:
           REPO: ${{ steps.repo.outputs.name }}
+          UPSTREAM: ${{ inputs.upstream_workflows }}
           ACTIONLINT_IMAGE: rhysd/actionlint@sha256:887a259a5a534f3c4f36cb02dca341673c6089431057242cdc931e9f133147e9 # v1.7.7
-        run: >
-          docker run --rm -v "$PWD/.ci-root/$REPO:/repo" --workdir /repo
-          "$ACTIONLINT_IMAGE" -color -pyflakes=
+        run: |
+          files=()
+          if [ -n "$UPSTREAM" ]; then
+            skip=" $(printf '%s' "$UPSTREAM" | tr ',\n\t' '   ') "
+            for f in ".ci-root/$REPO"/.github/workflows/*.yml ".ci-root/$REPO"/.github/workflows/*.yaml; do
+              [ -f "$f" ] || continue
+              name=$(basename "$f")
+              case "$skip" in *" $name "*) continue ;; esac
+              files+=(".github/workflows/$name")
+            done
+          fi
+          docker run --rm -v "$PWD/.ci-root/$REPO:/repo" --workdir /repo \
+            "$ACTIONLINT_IMAGE" -color -pyflakes= "${files[@]}"
         continue-on-error: ${{ inputs.warn_only }}
 
 
@@ -199,8 +226,10 @@ jobs:
         run: .aurum-catalog/tools/check-caller-permissions --root .ci-root --repo "$REPO"
         continue-on-error: ${{ inputs.warn_only }}
 
+      # A fork builds with its upstream's toolchain (010-ci.md, Forks), so
+      # this step does not read one.
       - name: Toolchain versions match the portfolio
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && inputs.upstream_workflows == '' }}
         env:
           REPO: ${{ steps.repo.outputs.name }}
           AURUM_CATALOG_ROOT: .aurum-catalog
@@ -218,8 +247,10 @@ jobs:
       # same registry and installed four different versions between them, one a
       # full minor ahead, with nothing red anywhere -- each repo was internally
       # consistent, and a lockfile cannot see across repositories.
+      # A fork builds with its upstream's toolchain (010-ci.md, Forks), so
+      # this step does not read one.
       - name: Every dependency is pinned exactly
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && inputs.upstream_workflows == '' }}
         env:
           REPO: ${{ steps.repo.outputs.name }}
           AURUM_CATALOG_ROOT: .aurum-catalog

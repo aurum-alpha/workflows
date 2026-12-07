@@ -193,15 +193,28 @@ jobs:
       # By digest with the version in band, as job-secret-scan pins gitleaks
       # (085 SB1). actionlint discovers the project from the working
       # directory, which needs the checkout's .git beside .github — it is
-      # there — so no path is passed and the tree is linted whole.
+      # there. With no path it lints the tree whole. A fork's inherited
+      # workflows are its upstream's (010-ci.md, Forks), so a fork passes
+      # every other file by name and actionlint reads only those.
       - name: Every workflow file is one GitHub will accept
         if: ${{ !cancelled() }}
         env:
           REPO: ${{ steps.repo.outputs.name }}
+          UPSTREAM: ${{ inputs.upstream_workflows }}
           ACTIONLINT_IMAGE: rhysd/actionlint@sha256:887a259a5a534f3c4f36cb02dca341673c6089431057242cdc931e9f133147e9 # v1.7.7
-        run: >
-          docker run --rm -v "$PWD/.ci-root/$REPO:/repo" --workdir /repo
-          "$ACTIONLINT_IMAGE" -color -pyflakes=
+        run: |
+          files=()
+          if [ -n "$UPSTREAM" ]; then
+            skip=" $(printf '%s' "$UPSTREAM" | tr ',\n\t' '   ') "
+            for f in ".ci-root/$REPO"/.github/workflows/*.yml ".ci-root/$REPO"/.github/workflows/*.yaml; do
+              [ -f "$f" ] || continue
+              name=$(basename "$f")
+              case "$skip" in *" $name "*) continue ;; esac
+              files+=(".github/workflows/$name")
+            done
+          fi
+          docker run --rm -v "$PWD/.ci-root/$REPO:/repo" --workdir /repo \
+            "$ACTIONLINT_IMAGE" -color -pyflakes= "${files[@]}"
         continue-on-error: ${{ inputs.warn_only }}
 
 

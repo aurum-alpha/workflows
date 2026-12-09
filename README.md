@@ -296,6 +296,7 @@ document, and still will after ten more standards land.
 | `035` | WK | [`035-workers.md`](standards/035-workers.md) | Workers: the pool and the one-shot, images cut on closure, the seven-verb runner contract | review, corpus written |
 | `038` | FF | [`038-feature-flags.md`](standards/038-feature-flags.md) | Feature flags: OpenFeature, a declared flag with a kind and a lifetime, never an authorization input | review, corpus written |
 | `040` | OC | [`040-observability.md`](standards/040-observability.md) | Observability transport and context propagation: W3C trace context, the id vocabulary, OTLP | review, corpus written |
+| `045` | PF | [`045-performance.md`](standards/045-performance.md) | Performance over time: production telemetry as the record, benchmarks on a quiet runner against committed baselines, e2e ceilings, profilers for diagnosis only | review only |
 | `050` | HA | [`050-http.md`](standards/050-http.md) | Service interfaces: protocol selection (HTTP, gRPC, SSE, WebSocket), OpenAPI, RFC 9457 errors, cursor pagination, versioning, idempotency, backpressure, snake_case wire naming | review, corpus written |
 | `055` | AM | [`055-messaging.md`](standards/055-messaging.md) | Async messaging: CloudEvents 1.0 as the envelope, at-least-once with inbox and outbox, workers not timers, Standard Webhooks signing in and out | review, corpus written |
 | `057` | JB | [`057-jobs.md`](standards/057-jobs.md) | Jobs: the unit of work, its key, three duplicate policies, the declaration, the run record | review, corpus written |

@@ -269,6 +269,19 @@ Rules from [`040-observability.md`](040-observability.md).
 | OC2 | One id vocabulary, the same named fields everywhere | corpus validity cases (same job, proposed) | **review only** |
 | OC3 | Telemetry leaves the process as OTLP, to an endpoint from config | env presence checkable; wire half proven where the corpus runs live; vendor-exporter half a review question | **review only** |
 | OC4 | The context block is required, not decorative | startup-line assertion in `job-image-starts` (proposed) + propagation corpus | **review only** |
+## Performance standard
+
+Rules from [`045-performance.md`](045-performance.md).
+
+| # | Rule | Enforced by | Status |
+|---|---|---|---|
+| PF1 | Production telemetry is the record of performance over time | — **not in any checker**. The metric's name and attributes could join the contract corpus; the retention floor is a property of the collector, which no repository holds. Review question: *does the service emit `http.server.request.duration` by route template, with `service.version` on every point* | **review only** |
+| PF2 | A product names its hot paths, and each one has a benchmark | — **resists a checker**: which paths are hot is the product's judgment. Review question: *does a change to a hot path keep its benchmark, and does a baseline move say why* | **review only** |
+| PF3 | Benchmarks run on a schedule, on a quiet runner | — **no catalog benchmark job yet**, so no job id for `check-ci-conformance` to resolve. Review question: *does the benchmark job run on `vars.RUNNER_BENCH`, on a schedule, and never on a pull request* | **review only** |
+| PF4 | A benchmark regression opens an issue, and does not block a merge | — the catalog benchmark job will carry it; until then, review | **review only** |
+| PF5 | The e2e stack catches gross regressions, against generous ceilings | — the product's e2e suite carries the ceilings and fails on them; no checker reads them. Review question: *does a moved ceiling say why* | **review only** |
+| PF6 | A profiler diagnoses one request and tracks nothing | the catalog half is [`016-local-development.md`](016-local-development.md) LD10's row: `tools/test-devtools-toggles`. Whether a product's CI image carries a profiler is LD10's review question | **review only** |
+
 ## Charter: document conventions
 
 Rules from [`../README.md`](../README.md)'s "How these documents are

@@ -274,3 +274,61 @@ Nothing here serves HTTPS.
 `dev/` is never deployed.
 `--profile prod` emits the production cookie.
 It writes to stdout, or to a path that is not `dev/`.
+
+### LD10. A debugger or profiler is opt-in in the development image and absent from every CI image
+
+A step debugger and a profiler hook every function call. Installed by
+default, they slow every request in the development stack. Every test run in
+CI pays the same cost, for a tool nobody there attaches to. CI measures
+coverage with a coverage driver, never with a debugger. So a CI image installs
+neither tool, and a development image installs them only for a developer who
+asks.
+
+**The developer asks through `./dx`.** `./dx debug on` and `./dx profile on`
+record the choice in `.dx.env` at the repository root, then rebuild the stack
+with `docker compose up --build --wait -d`. `off` reverses it. With no
+argument, the command prints whether the toggle is on and changes nothing.
+`.dx.env` is gitignored, because it records one developer's choice and nothing
+the repository promises.
+
+**Every compose call through `./dx` carries `DX_DEBUG` and `DX_PROFILE`.**
+Each is 0 or 1, read from `.dx.env`. The development compose file passes them to the
+image as build arguments, defaulting to off:
+
+```yaml
+build:
+  args:
+    INSTALL_XDEBUG: ${DX_DEBUG:-0}
+    INSTALL_SPX: ${DX_PROFILE:-0}
+```
+
+A plain `docker compose up` outside `./dx` therefore builds without either
+tool. The default is the fast image. `./dx` reads the two names from the file
+and ignores every other line. It never runs the file as shell.
+
+**A repository names each toggle it offers in `devtools.json`.** The value is
+the line a developer sees when the toggle turns on. For a debugger it is the
+port. For a profiler it is the URL of its interface.
+
+```json
+"toggles": {
+  "debug": "Xdebug listens on host.docker.internal:9003. Start your editor's PHP debug listener.",
+  "profile": "SPX: http://localhost:<base>/?SPX_UI_URI=/ (key: dev)"
+}
+```
+
+A toggle the file does not name is refused in one line, and nothing is
+written. A rebuild that fails puts `.dx.env` back as it was, so the file never
+claims a tool the running image lacks.
+
+**The image owns the tool, and the toggle stays generic.** The development
+Dockerfile chooses the debugger and the profiler for its language. It also
+knows whether the runtime has a stable release of each. Where it has none, the
+build stops with a message saying so. The rebuild fails, and the toggle stays
+off. The catalog scripts
+carry no language knowledge, which keeps them byte-identical across
+repositories (LD8).
+
+**A profiler is a diagnosis tool, run by a person on a local stack.** It does
+not track performance over time. A CI image does not carry one for that
+purpose either.

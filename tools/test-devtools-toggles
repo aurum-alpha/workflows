@@ -1,0 +1,108 @@
+#!/usr/bin/env bash
+# Tests ./dx debug and ./dx profile (devtools/debug, devtools/profile and
+# dx_toggle in devtools/lib.sh) against a scratch product that syncs the
+# catalog from this checkout. A stand-in docker on PATH records each call and
+# the DX_DEBUG and DX_PROFILE it saw. Needs sh, git and python3; no Docker.
+# 016-local-development.md LD10.
+set -euo pipefail
+
+root="$(cd "$(dirname "$0")/.." && pwd)"
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+
+fails=0
+pass() { echo "  ok  $1"; }
+fail() { echo "FAIL  $1"; fails=$((fails + 1)); }
+
+mkdir -p "$work/bin"
+cat >"$work/bin/docker" <<'STUB'
+#!/bin/sh
+printf '%s | DX_DEBUG=%s DX_PROFILE=%s\n' "$*" "${DX_DEBUG:-unset}" "${DX_PROFILE:-unset}" >>"$STUB_LOG"
+case "$*" in
+  *" up "*) [ -z "${STUB_FAIL_UP:-}" ] || exit 1 ;;
+esac
+exit 0
+STUB
+chmod +x "$work/bin/docker"
+
+# product NAME TOGGLES_JSON: a scratch repository beside a workflows link,
+# so ./dx sync copies this checkout's devtools/.
+product() {
+  local dir="$work/$1"
+  mkdir -p "$dir"
+  [ -e "$work/workflows" ] || ln -s "$root" "$work/workflows"
+  cp "$root/dx" "$dir/dx"
+  printf '{"compose":{"profiles":["app"]},"banner":"up",%s"commands":{}}\n' "$2" >"$dir/devtools.json"
+  printf '.dx.env\ntools/.dx/\n' >"$dir/.gitignore"
+  git -C "$dir" init -q
+  (cd "$dir" && STUB_LOG=/dev/null ./dx sync)
+  echo "$dir"
+}
+
+# dx DIR ARGS...: run ./dx there; output in $out, status in $rc.
+dx() {
+  local dir=$1; shift
+  : >"$work/log"
+  set +e
+  out=$(cd "$dir" && PATH="$work/bin:$PATH" STUB_LOG="$work/log" ./dx "$@" 2>&1)
+  rc=$?
+  set -e
+}
+
+p=$(product p '"toggles":{"debug":"Xdebug listens on 9003.","profile":"SPX UI at /?SPX_UI_URI=/"},')
+
+dx "$p"
+if grep -qx '  debug' <<<"$out" && grep -qx '  profile' <<<"$out"; then pass "./dx lists debug and profile"; else fail "./dx lists debug and profile: $out"; fi
+
+dx "$p" debug
+if [ "$rc" = 0 ] && [ "$out" = "debug is off" ] && [ ! -e "$p/.dx.env" ] && [ ! -s "$work/log" ]; then
+  pass "no argument says off, writes nothing, calls no docker"
+else fail "no argument, nothing on: rc=$rc out=$out"; fi
+
+dx "$p" debug on
+if [ "$rc" = 0 ] && grep -qx 'DX_DEBUG=1' "$p/.dx.env" && grep -qx 'DX_PROFILE=0' "$p/.dx.env"; then pass "on records DX_DEBUG=1"; else fail "on records: rc=$rc out=$out"; fi
+if grep -q -- '--profile app up --build --wait -d | DX_DEBUG=1 DX_PROFILE=0' "$work/log"; then pass "on rebuilds the stack with the choice in its environment"; else fail "on rebuild: $(cat "$work/log")"; fi
+if grep -qx 'Xdebug listens on 9003.' <<<"$out"; then pass "on prints what the toggle gives"; else fail "on prints description: $out"; fi
+if ! grep -q 'not gitignored' <<<"$out"; then pass "no warning when .dx.env is ignored"; else fail "spurious gitignore warning"; fi
+
+dx "$p" debug
+if [ "$out" = "debug is on" ] && [ ! -s "$work/log" ]; then pass "no argument says on"; else fail "no argument, on: $out"; fi
+
+dx "$p" profile on
+if grep -qx 'DX_DEBUG=1' "$p/.dx.env" && grep -qx 'DX_PROFILE=1' "$p/.dx.env"; then pass "profile on keeps debug"; else fail "profile on keeps debug: $(cat "$p/.dx.env")"; fi
+
+dx "$p" ps
+if grep -q -- 'ps | DX_DEBUG=1 DX_PROFILE=1' "$work/log"; then pass "every compose call reads .dx.env"; else fail "ps env: $(cat "$work/log")"; fi
+
+before=$(cat "$p/.dx.env")
+STUB_FAIL_UP=1 dx "$p" debug off
+if [ "$rc" = 1 ] && [ "$(cat "$p/.dx.env")" = "$before" ] && grep -q 'did not build' <<<"$out"; then
+  pass "a failed build leaves .dx.env as it was"
+else fail "failed build: rc=$rc out=$out env=$(cat "$p/.dx.env")"; fi
+
+dx "$p" debug off
+if [ "$rc" = 0 ] && grep -qx 'DX_DEBUG=0' "$p/.dx.env" && [ "$out" = "debug is off" ]; then pass "off records DX_DEBUG=0"; else fail "off: rc=$rc out=$out"; fi
+
+dx "$p" debug sideways
+if [ "$rc" = 2 ] && grep -q 'usage: ./dx debug \[on|off\]' <<<"$out" && [ ! -s "$work/log" ]; then pass "a bad argument is refused"; else fail "bad argument: rc=$rc out=$out"; fi
+
+printf 'DX_DEBUG=$(touch %s/pwned)\nDX_PROFILE=7\nOTHER=1\n' "$work" >"$p/.dx.env"
+dx "$p" ps
+if [ ! -e "$work/pwned" ] && grep -q -- 'ps | DX_DEBUG=0 DX_PROFILE=0' "$work/log"; then pass ".dx.env is parsed, never run"; else fail "parse: $(cat "$work/log")"; fi
+
+q=$(product q '')
+dx "$q" debug on
+if [ "$rc" = 1 ] && [ "$(wc -l <<<"$out")" = 1 ] && grep -q 'offers no ./dx debug' <<<"$out" && [ ! -e "$q/.dx.env" ] && [ ! -s "$work/log" ]; then
+  pass "an undeclared toggle is a one-line refusal, nothing written"
+else fail "undeclared: rc=$rc out=$out"; fi
+
+r=$(product r '"toggles":{"debug":"on"},')
+printf 'tools/.dx/\n' >"$r/.gitignore"
+dx "$r" debug on
+if [ "$rc" = 0 ] && grep -q '.dx.env is not gitignored' <<<"$out"; then pass "warns when .dx.env is not gitignored"; else fail "gitignore warning: rc=$rc out=$out"; fi
+
+if [ "$fails" -ne 0 ]; then
+  echo "$fails failed"
+  exit 1
+fi
+echo "all passed"

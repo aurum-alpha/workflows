@@ -149,6 +149,11 @@ jobs:
       - name: Test the devkit render check
         run: tools/test-devkit-render
 
+      # ./dx debug and ./dx profile run on developers' machines, never in a
+      # caller's CI, so their behaviour is held here. 016 LD10.
+      - name: Test the dx toggles
+        run: tools/test-devtools-toggles
+
       # The devkit's own pins are inside the record's intervals. Dependabot
       # bumps devkit/ here, and a bump past an image's max would ship in the
       # next package release and fail every product's ci-conformance when

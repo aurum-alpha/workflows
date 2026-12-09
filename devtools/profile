@@ -1,0 +1,12 @@
+#!/bin/sh
+# Turn the product's profiler on or off in the dev image, or say which it is.
+# 016-local-development.md LD10.
+set -eu
+if [ "${DX_INVOKED:-}" != 1 ]; then
+  echo "run ./dx profile" >&2
+  exit 1
+fi
+DX_LIB_SOURCE=1
+. "$DX_ROOT/tools/.dx/lib.sh"
+cd "$DX_ROOT"
+dx_toggle profile DX_PROFILE "$@"

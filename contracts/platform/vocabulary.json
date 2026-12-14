@@ -203,7 +203,7 @@
       }
     },
     "problem_slugs": {
-      "rule": "050 HA3 fixes the URI as https://errors.aurumalpha.dev/<service>/<slug>; 060 fixes these slugs.",
+      "rule": "050 HA3 fixes the URI as https://errors.aurumalpha.dev/<service>/<slug>; 060 fixes these slugs. contracts/http/problem-types.json carries each one's title and the URI reserved for it.",
       "values": {
         "not-authenticated": 401,
         "unknown-subject": 403,

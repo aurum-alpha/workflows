@@ -159,6 +159,20 @@ branch on one class, so that each does not invent a spelling. The first is
 `entitlement-required`, a `403` whose `errors` name the capability or metric
 the tenant's plan lacks, under the [billing standard](075-billing.md) BL4.
 
+**The pinned types are a register.**
+[`contracts/http/problem-types.json`](../contracts/http/problem-types.json)
+lists every slug a standard pins, with its status, its title and the rule that
+pins it. RFC 9457 section 4 asks a problem type to state those three, and the
+register is where this standard states them. A type that ends in a pinned slug
+carries the register's title and status, under every service segment. A slug
+absent from the register is the service's own.
+
+**The register reserves one URI for each pinned class.** The service segment
+makes one class a different URI in each service. A client of several services
+then compares the slug, and RFC 9457 section 3.1.1 makes the whole URI the
+identifier. Each entry's `uri` is the one URI that satisfies the RFC. Its
+`wire` member says whether a service writes that URI or its own segment.
+
 SC2's redaction rule applies.
 
 ### HA4. Collections are paginated by opaque cursor

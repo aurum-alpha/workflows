@@ -83,9 +83,17 @@ language libraries.
 the code against the standard and the RFC. `ok` conformant, `part` partial,
 `dev` deviates, `none` no implementation, `n/a` not applicable.
 
+"Gated" is read from the corpora. A corpus case names the RFC requirement it
+asserts in an `rfc` member (`standards/000-platform.md` PC3), and this
+command lists the cases by RFC and section:
+
+```sh
+tools/check-contract-conformance --rfc
+```
+
 | RFC | Cited by | Spec | go | ts | php | web | reference | Gated |
 |---|---|---|---|---|---|---|---|---|
-| 9457 problem details | 050 HA3 | ok | part | dev | part | dev | dev | review only |
+| 9457 problem details | 050 HA3 | ok | part | dev | part | dev | dev | envelope and register gated; behaviour cases await the libraries |
 | 9110 HTTP semantics | 075, 032 | ok | part | part | part | part | part | review only |
 | 6750 bearer usage | 060 AU2 | part | dev | dev | dev | n/a | dev | live cases, header only |
 | 9068 JWT access token | 060 AU2 | ok | part | part | part | n/a | via library | 4 live cases |

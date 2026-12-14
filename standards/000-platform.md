@@ -84,6 +84,13 @@ that drifted, by name. A capability standard without its artifacts is agreed
 in principle and unenforceable in fact. The ledger row says which state each
 is in.
 
+**A case names the RFC requirement it asserts.** It carries an `rfc` member,
+a list of labels such as `RFC 9457 §3.1.3`. A case written for one RFC starts
+its id with `rfc<number>-`. Each implementation names a case by its id, so its test names
+the RFC too. `check-contract-conformance --rfc` lists the labelled cases by
+RFC and section. That list is the measure of how much of an adopted RFC is
+gated, under PC2.
+
 ### PC4. Gates check the boundary, never the implementation
 
 A conformance gate runs the corpus against the implementation, hits the

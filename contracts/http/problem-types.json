@@ -1,0 +1,125 @@
+{
+  "contract": "http",
+  "schemaVersion": 1,
+  "description": "The register of problem types a standard pins (standards/050-http.md HA3). RFC 9457 section 4 asks a problem type to state its type URI, its title and the status it is used with; one entry here states the three. 'slug' is the last segment of the type URI and is what every implementation writes. 'status' and 'title' are the same in every implementation, for every instance (RFC 9457 section 3.1.3). 'rule' names the standard that pins the class. 'carries' lists the extension members the class adds to the envelope. 'uri' is the one URI reserved for the class. 'wire' says what the first path segment is on the wire: 'service' means a service writes its own name there and 'uri' is reserved, 'fixed' means 'uri' is written as it stands. A class absent from this file is a service's own and takes the service's segment.",
+  "base": "https://errors.aurumalpha.dev",
+  "types": [
+    {
+      "slug": "not-authenticated",
+      "status": 401,
+      "title": "Not authenticated",
+      "uri": "https://errors.aurumalpha.dev/auth/not-authenticated",
+      "wire": "service",
+      "rule": "060, the artifacts",
+      "carries": []
+    },
+    {
+      "slug": "unknown-subject",
+      "status": 403,
+      "title": "Unknown subject",
+      "uri": "https://errors.aurumalpha.dev/auth/unknown-subject",
+      "wire": "service",
+      "rule": "060, the artifacts",
+      "carries": ["end_session"]
+    },
+    {
+      "slug": "tenant-mismatch",
+      "status": 403,
+      "title": "Tenant mismatch",
+      "uri": "https://errors.aurumalpha.dev/auth/tenant-mismatch",
+      "wire": "service",
+      "rule": "060, the artifacts",
+      "carries": []
+    },
+    {
+      "slug": "tenant-not-found",
+      "status": 404,
+      "title": "Tenant not found",
+      "uri": "https://errors.aurumalpha.dev/auth/tenant-not-found",
+      "wire": "service",
+      "rule": "060, the artifacts",
+      "carries": []
+    },
+    {
+      "slug": "grant-not-chosen",
+      "status": 409,
+      "title": "No active grant chosen",
+      "uri": "https://errors.aurumalpha.dev/auth/grant-not-chosen",
+      "wire": "service",
+      "rule": "060, the artifacts",
+      "carries": []
+    },
+    {
+      "slug": "grant-not-held",
+      "status": 403,
+      "title": "Grant not held",
+      "uri": "https://errors.aurumalpha.dev/auth/grant-not-held",
+      "wire": "service",
+      "rule": "060, the artifacts",
+      "carries": ["outcome", "grant"]
+    },
+    {
+      "slug": "switch-not-permitted",
+      "status": 404,
+      "title": "Switching is not permitted",
+      "uri": "https://errors.aurumalpha.dev/auth/switch-not-permitted",
+      "wire": "service",
+      "rule": "060, the artifacts",
+      "carries": ["outcome", "grant"]
+    },
+    {
+      "slug": "malformed-body",
+      "status": 400,
+      "title": "Malformed body",
+      "uri": "https://errors.aurumalpha.dev/http/malformed-body",
+      "wire": "service",
+      "rule": "060, the artifacts",
+      "carries": []
+    },
+    {
+      "slug": "invalid-request",
+      "status": 422,
+      "title": "Invalid request",
+      "uri": "https://errors.aurumalpha.dev/http/invalid-request",
+      "wire": "service",
+      "rule": "060, the artifacts",
+      "carries": ["errors"]
+    },
+    {
+      "slug": "internal-error",
+      "status": 500,
+      "title": "Internal error",
+      "uri": "https://errors.aurumalpha.dev/http/internal-error",
+      "wire": "service",
+      "rule": "060, the artifacts",
+      "carries": []
+    },
+    {
+      "slug": "forbidden",
+      "status": 403,
+      "title": "Forbidden",
+      "uri": "https://errors.aurumalpha.dev/authz/forbidden",
+      "wire": "fixed",
+      "rule": "070 RB8",
+      "carries": []
+    },
+    {
+      "slug": "audit-failed",
+      "status": 500,
+      "title": "Internal Server Error",
+      "uri": "https://errors.aurumalpha.dev/authz/audit-failed",
+      "wire": "fixed",
+      "rule": "080 AE8",
+      "carries": []
+    },
+    {
+      "slug": "entitlement-required",
+      "status": 403,
+      "title": "Entitlement required",
+      "uri": "https://errors.aurumalpha.dev/billing/entitlement-required",
+      "wire": "service",
+      "rule": "075 BL4",
+      "carries": ["entitlement", "plan"]
+    }
+  ]
+}

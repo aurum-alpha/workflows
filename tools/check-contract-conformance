@@ -35,6 +35,19 @@ tool proves each fixture is loadable and every case is well-formed, and that
 every declared permission in the RBAC fixture is `resource.action` (070 RB2),
 so a truncated copy fails here rather than silently covering a different set.
 
+contracts/http/problem-types.json is the register of problem types a standard
+pins (050 HA3). This tool proves each entry is well-formed, each slug and each
+reserved URI is listed once, and every slug the platform vocabulary carries is
+in the register with the same status. The runner check
+problem_type_agrees_with_register then holds an envelope whose type ends in a
+pinned slug to the register's title and status.
+
+A case names the RFC requirement it asserts in `rfc`: a list of "RFC <number>"
+or "RFC <number> §<section>". A malformed label is a finding, and so is an id
+that starts rfc<number>- with no label for that RFC. --rfc lists the labelled
+cases by RFC and section, and says which this gate judges and which are judged
+by running an implementation.
+
 A schema that judges a file a repository carries says so in an
 `x-repository-file` annotation: the file's name, where it lives, and whether
 the file is one instance or an array of them. Every file by that name in the
@@ -55,7 +68,9 @@ Exit: 0 judged or nothing to run, 1 findings, 2 could not ask
 from __future__ import annotations
 
 import argparse
+import contextlib
 import datetime as dt
+import io
 import json
 import os
 import pathlib
@@ -86,6 +101,15 @@ ENTITLEMENTS_OPS = {
 CATALOG_SCHEMA_ID = "https://contracts.aurumalpha.dev/billing/catalog.schema.json"
 SUBSCRIPTION_SCHEMA_ID = "https://contracts.aurumalpha.dev/billing/subscription.schema.json"
 ADMISSION_SCHEMA_ID = "https://contracts.aurumalpha.dev/json-document-storage/admission.schema.json"
+
+PROBLEM_REGISTER = pathlib.Path("http") / "problem-types.json"
+VOCABULARY = pathlib.Path("platform") / "vocabulary.json"
+PROBLEM_SLUG = re.compile(r"^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$")
+PROBLEM_MEMBER = re.compile(r"^[a-z][a-z0-9_]{2,}$")
+PROBLEM_WIRE = ("service", "fixed")
+# "RFC 9457" or "RFC 9457 §3.1.3"; an appendix is a letter, as in "§A.1".
+RFC_LABEL = re.compile(r"^RFC ([1-9][0-9]{0,4})(?: §([0-9A-Z]+(?:\.[0-9]+)*))?$")
+RFC_ID = re.compile(r"^rfc([1-9][0-9]{0,4})-")
 
 PERMISSION = re.compile(r"^[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$")
 ACCESS_GRANTING = {"password", "api_key", "token", "connection_string"}
@@ -365,6 +389,19 @@ class Context:
     def direct(self, message: str) -> None:
         self.findings.append(f"{self.capability}.{self.part}: {message}")
 
+    def problem_types(self) -> tuple[str, dict] | None:
+        """The register's base and its entries by slug, or None where the
+        contracts tree carries no register."""
+        if "problem_types" not in self.cache:
+            path = self.contracts / PROBLEM_REGISTER
+            data = load_json(path) if path.is_file() else None
+            loaded = None
+            if isinstance(data, dict) and isinstance(data.get("types"), list):
+                by_slug = {e["slug"]: e for e in data["types"] if isinstance(e, dict) and isinstance(e.get("slug"), str)}
+                loaded = (str(data.get("base", "")), by_slug)
+            self.cache["problem_types"] = loaded
+        return self.cache["problem_types"]
+
     def profiles(self) -> dict:
         if "profiles" not in self.cache:
             path = self.contracts / "json-document-storage" / "storage-profiles.json"
@@ -562,6 +599,32 @@ def error_message_adds_to_msg(ctx: Context, case: dict, line) -> None:
         ctx.reject("error.message repeats msg and adds no reason")
 
 
+def problem_type_agrees_with_register(ctx: Context, case: dict, problem) -> None:
+    """050 HA3, RFC 9457 sections 3.1.3 and 4: a type has one title and is
+    used with one status. A slug the register pins is one class under every
+    service segment, so an envelope that ends in it carries the register's
+    title and status. A slug the register does not carry is a service's own."""
+    register = ctx.problem_types()
+    if register is None:
+        if not ctx.cache.get("register_missing_reported"):
+            ctx.cache["register_missing_reported"] = True
+            ctx.direct(f"names problem_type_agrees_with_register, and {PROBLEM_REGISTER} is not in the contracts tree")
+        return
+    base, by_slug = register
+    if not isinstance(problem, dict):
+        return
+    type_uri = problem.get("type")
+    if not isinstance(type_uri, str) or not type_uri.startswith(base + "/"):
+        return
+    entry = by_slug.get(type_uri.rsplit("/", 1)[-1])
+    if entry is None:
+        return
+    if problem.get("title") != entry.get("title"):
+        ctx.reject(f"type ends in the pinned slug {entry['slug']!r} and its title is {problem.get('title')!r}, not {entry.get('title')!r}")
+    if problem.get("status") != entry.get("status"):
+        ctx.reject(f"type ends in the pinned slug {entry['slug']!r} and its status is {problem.get('status')!r}, not {entry.get('status')!r}")
+
+
 def engine_enum_equals_profile_engines(ctx: Context) -> None:
     schema = ctx.schemas.get(ADMISSION_SCHEMA_ID) or {}
     enum = sorted(((schema.get("properties") or {}).get("engine") or {}).get("enum") or [])
@@ -586,6 +649,7 @@ CHECKS = {
     "envelope_within_ceiling": envelope_within_ceiling,
     "acceptance_calendar": acceptance_calendar,
     "error_message_adds_to_msg": error_message_adds_to_msg,
+    "problem_type_agrees_with_register": problem_type_agrees_with_register,
 }
 PART_CHECKS = {
     "engine_enum_equals_profile_keys": engine_enum_equals_profile_engines,
@@ -693,6 +757,155 @@ def judge_corpus(ctx_base: dict, capability: str, corpus_path: pathlib.Path) -> 
             judged += 1
         findings.extend(ctx.findings)
     return findings, judged, skipped, parts
+
+
+# ---------------------------------------------------------------------------
+# The problem type register (050 HA3).
+
+
+def run_problem_register(contracts: pathlib.Path) -> list[str]:
+    """http/problem-types.json is well-formed, names each slug and each URI
+    once, and agrees with the slugs the platform vocabulary carries. Both
+    files state a status for a slug; this is what keeps them one answer."""
+    path = contracts / PROBLEM_REGISTER
+    if not path.is_file():
+        return []
+    rel = rel_to(contracts, path)
+    data = load_json(path)
+    if not isinstance(data, dict):
+        return [f"{rel}: the register is not an object"]
+    findings: list[str] = []
+    base = data.get("base")
+    if not isinstance(base, str) or not base.startswith("https://") or base.endswith("/"):
+        return [f"{rel}: base is not an https URI without a trailing slash"]
+    types = data.get("types")
+    if not isinstance(types, list) or not types:
+        return [f"{rel}: types[] is missing or empty"]
+    statuses: dict[str, object] = {}
+    uris: set[str] = set()
+    for i, entry in enumerate(types):
+        if not isinstance(entry, dict):
+            findings.append(f"{rel}: types[{i}] is not an object")
+            continue
+        slug = entry.get("slug")
+        if not isinstance(slug, str) or not PROBLEM_SLUG.match(slug):
+            findings.append(f"{rel}: types[{i}].slug {slug!r} is not a lower-case, hyphenated slug")
+            continue
+        if slug in statuses:
+            findings.append(f"{rel}: slug {slug} is listed twice")
+        status = entry.get("status")
+        statuses[slug] = status
+        if isinstance(status, bool) or not isinstance(status, int) or not 400 <= status <= 599:
+            findings.append(f"{rel}: {slug}: status {status!r} is not an error status")
+        title = entry.get("title")
+        if not isinstance(title, str) or not title.strip():
+            findings.append(f"{rel}: {slug}: title is missing")
+        rule = entry.get("rule")
+        if not isinstance(rule, str) or not rule.strip():
+            findings.append(f"{rel}: {slug}: rule does not name the standard that pins it")
+        if entry.get("wire") not in PROBLEM_WIRE:
+            findings.append(f"{rel}: {slug}: wire is not one of {', '.join(PROBLEM_WIRE)}")
+        uri = entry.get("uri")
+        if not isinstance(uri, str) or not re.fullmatch(re.escape(base) + r"/[a-z][a-z0-9-]*/" + re.escape(slug), uri):
+            findings.append(f"{rel}: {slug}: uri {uri!r} is not {base}/<namespace>/{slug}")
+        elif uri in uris:
+            findings.append(f"{rel}: uri {uri} is listed twice")
+        else:
+            uris.add(uri)
+        carries = entry.get("carries")
+        if not isinstance(carries, list) or not all(isinstance(m, str) and PROBLEM_MEMBER.match(m) for m in carries):
+            findings.append(f"{rel}: {slug}: carries is not a list of extension member names")
+    vocabulary = contracts / VOCABULARY
+    if vocabulary.is_file():
+        vocab = load_json(vocabulary)
+        wire = vocab.get("wire") if isinstance(vocab, dict) else None
+        slugs = wire.get("problem_slugs") if isinstance(wire, dict) else None
+        values = slugs.get("values") if isinstance(slugs, dict) else None
+        for slug, status in (values or {}).items():
+            if slug not in statuses:
+                findings.append(f"{rel}: {VOCABULARY} pins the slug {slug}, and the register does not carry it")
+            elif statuses[slug] != status:
+                findings.append(f"{rel}: {slug} is {statuses[slug]!r} here and {status!r} in {VOCABULARY}")
+    return findings
+
+
+# ---------------------------------------------------------------------------
+# The RFC a case asserts.
+
+
+def labelled_cases(contracts: pathlib.Path):
+    """Every case in every non-schema JSON file, as (file, part, id, case,
+    judged here). A case is judged here where its part is named in the
+    file's judged_by map and the case carries the instance that map names;
+    any other case is judged by running an implementation."""
+    for path in sorted(contracts.rglob("*.json")):
+        if path.name.endswith(".schema.json"):
+            continue
+        try:
+            data = load_json(path)
+        except json.JSONDecodeError:
+            continue
+        if not isinstance(data, dict):
+            continue
+        rules = data.get("judged_by") if isinstance(data.get("judged_by"), dict) else {}
+        for part, cases in data.items():
+            if not isinstance(cases, list):
+                continue
+            rule = rules.get(part)
+            for case in cases:
+                cid = case_name(case)
+                if cid is None:
+                    continue
+                here = isinstance(rule, dict) and instance_of(rule, case)[2]
+                yield rel_to(contracts, path), part, cid, case, here
+
+
+def run_rfc_labels(contracts: pathlib.Path) -> list[str]:
+    """A case names the RFC requirement it asserts in `rfc`, a list of
+    "RFC <number>" or "RFC <number> §<section>". A malformed label is a
+    finding, because a label nobody can read back is a claim nobody can
+    check. A case whose id starts rfc<number>- carries a label for that RFC,
+    so the id and the label cannot name two documents."""
+    findings: list[str] = []
+    for rel, part, cid, case, _ in labelled_cases(contracts):
+        labels = case.get("rfc")
+        numbers: set[str] = set()
+        if labels is not None:
+            if not isinstance(labels, list) or not labels:
+                findings.append(f"{rel}: {cid}: rfc is not a non-empty list")
+                continue
+            for label in labels:
+                match = RFC_LABEL.match(label) if isinstance(label, str) else None
+                if match is None:
+                    findings.append(f"{rel}: {cid}: rfc label {label!r} is not 'RFC <number>' or 'RFC <number> §<section>'")
+                else:
+                    numbers.add(match.group(1))
+        named = RFC_ID.match(cid)
+        if named and named.group(1) not in numbers:
+            findings.append(f"{rel}: {cid}: the id names RFC {named.group(1)}, and no rfc label does")
+    return findings
+
+
+def list_rfc(contracts: pathlib.Path) -> None:
+    """The cases that assert each RFC, and what judges each one."""
+    by_rfc: dict[int, list[tuple[str, str, str, str, bool]]] = {}
+    for rel, part, cid, case, here in labelled_cases(contracts):
+        labels = case.get("rfc")
+        for label in labels if isinstance(labels, list) else []:
+            match = RFC_LABEL.match(label) if isinstance(label, str) else None
+            if match:
+                by_rfc.setdefault(int(match.group(1)), []).append((match.group(2) or "", rel, part, cid, here))
+    if not by_rfc:
+        print("no case names an RFC")
+        return
+    for number in sorted(by_rfc):
+        rows = sorted(by_rfc[number], key=lambda row: ([int(n) if n.isdigit() else n for n in row[0].split(".")] if row[0] else [], row[1:4]))
+        cases = {(row[1], row[3]): row[4] for row in rows}
+        gate = sum(1 for here in cases.values() if here)
+        print(f"RFC {number}: {len(cases)} case(s), {gate} judged by this gate, {len(cases) - gate} judged by running an implementation")
+        for section, rel, part, cid, here in rows:
+            mark = "gate          " if here else "implementation"
+            print(f"  {('§' + section) if section else '':<8} {mark}  {rel} {part}  {cid}")
 
 
 # ---------------------------------------------------------------------------
@@ -938,7 +1151,8 @@ def judge_all(contracts: pathlib.Path, registry, schemas: dict) -> tuple[list[st
 def run_all(contracts: pathlib.Path, root: pathlib.Path | None = None) -> tuple[list[str], str]:
     """Everything the checker proves about one contracts tree, and the ok line."""
     registry, schemas = registry_for(contracts)
-    findings = run_schemas(contracts) + run_corpus_ids(contracts)
+    findings = run_schemas(contracts) + run_corpus_ids(contracts) + run_rfc_labels(contracts)
+    findings.extend(run_problem_register(contracts))
     judged_findings, lines, total = judge_all(contracts, registry, schemas)
     findings.extend(judged_findings)
     for line in lines:
@@ -1014,6 +1228,33 @@ def self_test() -> int:
             f"(got {dups or ['no findings']})"
         )
 
+    label, _ = run_all(contracts_of("bad-rfc-label"))
+    if not any("rfc label '9457'" in finding for finding in label):
+        failures.append(f"bad-rfc-label fixture did not refuse the bare number (got {label or ['no findings']})")
+    if not any("the id names RFC 9110" in finding for finding in label):
+        failures.append(f"bad-rfc-label fixture did not refuse the id with no label for its RFC (got {label or ['no findings']})")
+
+    register, _ = run_all(contracts_of("register-disagrees"))
+    for expected in (
+        "not-authenticated is 401 here and 403 in",
+        "pins the slug tenant-mismatch, and the register does not carry it",
+        "is not https://errors.aurumalpha.dev/<namespace>/internal-error",
+        "slug not-authenticated is listed twice",
+    ):
+        if not any(expected in finding for finding in register):
+            failures.append(f"register-disagrees fixture did not report {expected!r} (got {register or ['no findings']})")
+
+    with contextlib.redirect_stdout(io.StringIO()):
+        title, _ = run_all(contracts_of("pinned-title"))
+    for expected in (
+        "wrong-title-claimed-valid: expected valid, got type ends in the pinned slug 'not-authenticated' and its title is",
+        "wrong-status-claimed-valid: expected valid, got type ends in the pinned slug 'not-authenticated' and its status is",
+    ):
+        if not any(expected in finding for finding in title):
+            failures.append(f"pinned-title fixture did not report {expected!r} (got {title or ['no findings']})")
+    if any("right-title-and-status" in finding or "a-service-s-own-slug" in finding for finding in title):
+        failures.append(f"pinned-title fixture refused a case the register admits (got {title})")
+
     if failures:
         for failure in failures:
             print(f"fail  {failure}", file=sys.stderr)
@@ -1031,6 +1272,11 @@ def main() -> int:
         action="store_true",
         help="run against tools/testdata/contract-conformance and expect the known findings",
     )
+    parser.add_argument(
+        "--rfc",
+        action="store_true",
+        help="list the cases that name an RFC in `rfc`, by RFC and section, and what judges each one",
+    )
     args = parser.parse_args()
     try:
         from jsonschema import Draft202012Validator  # noqa: F401
@@ -1045,6 +1291,9 @@ def main() -> int:
     if contracts is None:
         print("no contracts in this repository; nothing to run")
         return 0
+    if args.rfc:
+        list_rfc(contracts)
+        return report(run_rfc_labels(contracts), "ok  every rfc label reads back")
     findings, summary = run_all(contracts, root)
     return report(findings, summary)
 

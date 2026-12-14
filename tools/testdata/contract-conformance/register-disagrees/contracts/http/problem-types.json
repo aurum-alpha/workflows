@@ -1,0 +1,8 @@
+{
+  "base": "https://errors.aurumalpha.dev",
+  "types": [
+    { "slug": "not-authenticated", "status": 401, "title": "Not authenticated", "uri": "https://errors.aurumalpha.dev/auth/not-authenticated", "wire": "service", "rule": "060", "carries": [] },
+    { "slug": "not-authenticated", "status": 401, "title": "Not authenticated", "uri": "https://errors.aurumalpha.dev/authn/not-authenticated", "wire": "service", "rule": "060", "carries": [] },
+    { "slug": "internal-error", "status": 500, "title": "Internal error", "uri": "https://example.com/http/internal-error", "wire": "service", "rule": "060", "carries": [] }
+  ]
+}

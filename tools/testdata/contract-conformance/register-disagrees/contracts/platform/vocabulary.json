@@ -1,0 +1,7 @@
+{
+  "wire": {
+    "problem_slugs": {
+      "values": { "not-authenticated": 403, "tenant-mismatch": 403, "internal-error": 500 }
+    }
+  }
+}

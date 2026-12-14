@@ -2,13 +2,18 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://contracts.aurumalpha.dev/http/problem.schema.json",
   "title": "Aurum Alpha problem+json error envelope",
-  "description": "The RFC 9457 problem details envelope, profiled. Governed by standards/050-http.md HA2. Every error response from every endpoint uses this shape, served as application/problem+json. schemaVersion 1 — evolves additively per PC6.",
+  "description": "The RFC 9457 problem details envelope, profiled. Governed by standards/050-http.md HA3. Every error response from every endpoint uses this shape, served as application/problem+json. schemaVersion 1 — evolves additively per PC6.",
   "type": "object",
+  "propertyNames": {
+    "pattern": "^[a-z][a-z0-9_]{2,}$",
+    "description": "RFC 9457 section 3.2: a member name starts with a letter, is three characters or more, and holds letters, digits and underscores. HA8 makes the letters lower case."
+  },
   "properties": {
     "type": {
       "type": "string",
       "format": "uri",
-      "description": "A stable URI identifying the error CLASS — clients branch on this, so changing what one means is a breaking change and gets a new type rather than an edit (HA2). Portfolio form: https://errors.aurumalpha.dev/<service>/<slug>. RFC 9457 does not require it to resolve; the form is pinned so it can become dereferenceable later without changing a client. 'about:blank' only where the status code is the whole story.",
+      "pattern": "^(about:blank|https://errors\\.aurumalpha\\.dev/[a-z][a-z0-9-]*/[a-z][a-z0-9-]*)$",
+      "description": "A stable URI identifying the error CLASS — clients branch on this, so changing what one means is a breaking change and gets a new type rather than an edit (HA3). Portfolio form: https://errors.aurumalpha.dev/<service>/<slug>. RFC 9457 does not require it to resolve; the form is pinned so it can become dereferenceable later without changing a client. 'about:blank' only where the status code is the whole story. A slug a standard pins is in problem-types.json, with its title and status.",
       "minLength": 1
     },
     "title": {
@@ -36,7 +41,7 @@
     },
     "errors": {
       "type": "array",
-      "description": "One entry per rejected field, on validation failures (HA2). A client highlighting three bad inputs cannot do it from prose.",
+      "description": "One entry per rejected field, on validation failures (HA3). A client highlighting three bad inputs cannot do it from prose.",
       "minItems": 1,
       "items": {
         "type": "object",

@@ -1,0 +1,7 @@
+{
+  "validity": [
+    { "id": "a-bare-number", "rfc": ["9457"], "valid": true },
+    { "id": "rfc9110-id-with-another-rfc-in-the-label", "rfc": ["RFC 9457 §3.1.2"], "valid": true },
+    { "id": "a-good-label", "rfc": ["RFC 9457 §3.1.2", "RFC 9110"], "valid": true }
+  ]
+}

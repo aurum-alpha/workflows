@@ -10,12 +10,16 @@
       "schemas": {
         "problem": "https://contracts.aurumalpha.dev/http/problem.schema.json",
         "collection": "https://contracts.aurumalpha.dev/http/pagination.schema.json#/$defs/collection"
-      }
+      },
+      "checks": [
+        "problem_type_agrees_with_register"
+      ]
     }
   },
   "validity": [
     {
       "id": "problem-minimal-ok",
+      "rfc": ["RFC 9457 §3.1"],
       "def": "problem",
       "value": {
         "type": "https://errors.aurumalpha.dev/billing/subscription-not-found",
@@ -29,6 +33,7 @@
     },
     {
       "id": "problem-validation-with-field-errors",
+      "rfc": ["RFC 9457 §3.2"],
       "def": "problem",
       "value": {
         "type": "https://errors.aurumalpha.dev/billing/invalid-request",
@@ -47,6 +52,7 @@
     },
     {
       "id": "problem-about-blank-ok",
+      "rfc": ["RFC 9457 §4.2.1"],
       "def": "problem",
       "value": {
         "type": "about:blank",
@@ -84,6 +90,7 @@
     },
     {
       "id": "problem-rejects-status-out-of-range",
+      "rfc": ["RFC 9457 §3.1.2"],
       "def": "problem",
       "value": {
         "type": "about:blank",
@@ -137,17 +144,121 @@
       "value": { "data": [] },
       "valid": false,
       "note": "an absent next_cursor makes the end of a list a guess (HA4)"
+    },
+    {
+      "id": "rfc9457-pinned-type-with-the-register-title-and-status-is-accepted",
+      "rfc": ["RFC 9457 §3.1.3", "RFC 9457 §4"],
+      "def": "problem",
+      "value": {
+        "type": "https://errors.aurumalpha.dev/billing/unknown-subject",
+        "title": "Unknown subject",
+        "status": 403,
+        "detail": "the identity that signed in has no user in this application",
+        "request_id": "01923e8a-7f4e-7cc3-9a2b-3f8d2c1b0a99",
+        "end_session": "/oauth2/sign_out"
+      },
+      "valid": true,
+      "note": "a pinned slug is one class in every service, so it carries the title and status problem-types.json states, whatever the service segment (HA3)"
+    },
+    {
+      "id": "rfc9457-pinned-type-with-another-title-is-rejected",
+      "rfc": ["RFC 9457 §3.1.3"],
+      "def": "problem",
+      "value": {
+        "type": "https://errors.aurumalpha.dev/billing/unknown-subject",
+        "title": "Refused",
+        "status": 403,
+        "detail": "the identity that signed in has no user in this application",
+        "request_id": "01923e8a-7f4e-7cc3-9a2b-3f8d2c1b0a99"
+      },
+      "valid": false,
+      "schemaCannotCatch": true,
+      "note": "a title that differs between two implementations of one type stops errors grouping, and a client that shows it shows two names for one thing (HA3)"
+    },
+    {
+      "id": "rfc9457-pinned-type-with-another-status-is-rejected",
+      "rfc": ["RFC 9457 §4"],
+      "def": "problem",
+      "value": {
+        "type": "https://errors.aurumalpha.dev/billing/invalid-request",
+        "title": "Invalid request",
+        "status": 400,
+        "detail": "the body carries no field named text",
+        "request_id": "01923e8a-7f4e-7cc3-9a2b-3f8d2c1b0a99"
+      },
+      "valid": false,
+      "schemaCannotCatch": true,
+      "note": "a type is used with one status; one type answered with 400 here and 422 there is two classes under one name (HA3)"
+    },
+    {
+      "id": "rfc9457-extension-member-shorter-than-three-characters-is-rejected",
+      "rfc": ["RFC 9457 §3.2"],
+      "def": "problem",
+      "value": {
+        "type": "https://errors.aurumalpha.dev/billing/subscription-not-found",
+        "title": "Subscription not found",
+        "status": 404,
+        "detail": "no subscription with public id sub_8fK2mQ7xW3pLzR exists for this tenant",
+        "request_id": "01923e8a-7f4e-7cc3-9a2b-3f8d2c1b0a99",
+        "id": "sub_8fK2mQ7xW3pLzR"
+      },
+      "valid": false,
+      "note": "RFC 9457 asks an extension name to be three characters or more, so it survives serialization formats other than JSON (HA3)"
+    },
+    {
+      "id": "rfc9457-extension-member-with-a-hyphen-is-rejected",
+      "rfc": ["RFC 9457 §3.2"],
+      "def": "problem",
+      "value": {
+        "type": "https://errors.aurumalpha.dev/billing/unknown-subject",
+        "title": "Unknown subject",
+        "status": 403,
+        "detail": "the identity that signed in has no user in this application",
+        "request_id": "01923e8a-7f4e-7cc3-9a2b-3f8d2c1b0a99",
+        "end-session": "/oauth2/sign_out"
+      },
+      "valid": false,
+      "note": "an extension name is a letter, then letters, digits and underscores; HA8 makes the letters lower case"
+    },
+    {
+      "id": "rfc9457-type-that-is-a-relative-reference-is-rejected",
+      "rfc": ["RFC 9457 §3.1.1"],
+      "def": "problem",
+      "value": {
+        "type": "/errors/subscription-not-found",
+        "title": "Subscription not found",
+        "status": 404,
+        "detail": "no subscription with public id sub_8fK2mQ7xW3pLzR exists for this tenant",
+        "request_id": "01923e8a-7f4e-7cc3-9a2b-3f8d2c1b0a99"
+      },
+      "valid": false,
+      "note": "a relative type resolves against whatever URL the client happened to fetch, so one class reads as a different identifier on every route (HA3)"
+    },
+    {
+      "id": "problem-rejects-type-outside-the-portfolio-form",
+      "def": "problem",
+      "value": {
+        "type": "https://example.com/probs/out-of-credit",
+        "title": "Out of credit",
+        "status": 403,
+        "detail": "the account balance is 30 and the charge is 50",
+        "request_id": "01923e8a-7f4e-7cc3-9a2b-3f8d2c1b0a99"
+      },
+      "valid": false,
+      "note": "HA3 pins the form https://errors.aurumalpha.dev/<service>/<slug>, so the host can serve the documentation without a client changing"
     }
   ],
   "behaviour": [
     {
       "id": "unrouted-path-answers-problem-json",
+      "rfc": ["RFC 9457 §3"],
       "stimulus": "GET a path no route matches",
       "expect": { "status_code": 404, "headers.content-type": "application/problem+json", "body": "validates against problem.schema.json" },
       "note": "a framework's default HTML error page escaping to clients from the one path nobody wrote a handler for (HA3)"
     },
     {
       "id": "validation-failure-answers-field-errors",
+      "rfc": ["RFC 9457 §3.2"],
       "stimulus": "POST a body with two fields violating the OpenAPI schema",
       "expect": { "status_code": 422, "headers.content-type": "application/problem+json", "body.errors": "one entry per rejected field, each with field, rule and message" }
     },
@@ -165,6 +276,7 @@
     },
     {
       "id": "throttling-carries-retry-after",
+      "rfc": ["RFC 6585 §4", "RFC 9110 §10.2.3"],
       "stimulus": "exceed the endpoint's rate limit",
       "expect": { "status_code": 429, "headers.retry-after": "present", "body": "validates against problem.schema.json" },
       "note": "a 429 without Retry-After tells a client to back off by an amount it must guess, and every client guesses differently and wrongly (HA7)"
@@ -186,6 +298,48 @@
       "stimulus": "GET any authenticated API route, including /api/v1/me, and read Cache-Control",
       "expect": { "headers.cache-control": "no-store" },
       "note": "an authenticated API response is one person's data and never enters a shared cache (085, response headers)"
+    },
+    {
+      "id": "rfc9457-status-member-equals-the-status-code",
+      "rfc": ["RFC 9457 §3.1.2"],
+      "stimulus": "draw every error answer the implementation writes",
+      "expect": { "body.status": "equal to the response's status code" },
+      "note": "the member is there so a logged or forwarded envelope stays complete; one that disagrees with the response makes the envelope a second, wrong answer (HA3)"
+    },
+    {
+      "id": "rfc9457-pinned-type-carries-the-register-title-and-status",
+      "rfc": ["RFC 9457 §3.1.3", "RFC 9457 §4"],
+      "stimulus": "draw every answer the implementation writes whose type ends in a slug problem-types.json pins",
+      "expect": { "body.title": "the register's title for that slug", "body.status": "the register's status for that slug" },
+      "note": "three implementations of one class with three titles is three classes to anyone grouping errors by title (HA3)"
+    },
+    {
+      "id": "rfc9457-every-error-answer-validates-against-the-schema",
+      "rfc": ["RFC 9457 §3"],
+      "stimulus": "draw every answer the implementation writes with a status of 400 or above, a refusal by a default guard included",
+      "expect": { "headers.content-type": "application/problem+json", "body": "validates against problem.schema.json" },
+      "note": "the envelope is only a contract if no path answers outside it; a default handler nobody configured is the path that does (HA3)"
+    },
+    {
+      "id": "rfc9457-unhandled-failure-answers-problem-json",
+      "rfc": ["RFC 9457 §3", "RFC 9457 §5"],
+      "stimulus": "call a route whose handler fails with an error nothing catches",
+      "expect": { "status_code": 500, "headers.content-type": "application/problem+json", "body": "validates against problem.schema.json", "body.detail": "carries no error text, stack trace or file path of the failure" },
+      "note": "the last-resort handler is the one path every product reaches and nobody writes; an empty 500 leaves the caller no request id to quote (HA3, SC2)"
+    },
+    {
+      "id": "rfc9457-method-not-allowed-answers-problem-json",
+      "rfc": ["RFC 9457 §3", "RFC 9110 §15.5.6"],
+      "stimulus": "call a routed path with a method it does not serve",
+      "expect": { "status_code": 405, "headers.allow": "present", "headers.content-type": "application/problem+json", "body": "validates against problem.schema.json" },
+      "note": "a router's own 405 is plain text, and RFC 9110 requires Allow on it (HA3)"
+    },
+    {
+      "id": "rfc9457-malformed-body-answers-problem-json",
+      "rfc": ["RFC 9457 §3"],
+      "stimulus": "POST a body that is not JSON to an endpoint that reads a JSON body",
+      "expect": { "status_code": 400, "headers.content-type": "application/problem+json", "body": "validates against problem.schema.json" },
+      "note": "a body parser that fails before the handler runs answers in the framework's own shape unless someone caught it (HA3)"
     }
   ]
 }

@@ -1,0 +1,15 @@
+{
+  "judged_by": {
+    "validity": {
+      "instance": "value",
+      "schema": "https://contracts.aurumalpha.dev/http/problem.schema.json",
+      "checks": ["problem_type_agrees_with_register"]
+    }
+  },
+  "validity": [
+    { "id": "right-title-and-status", "value": { "type": "https://errors.aurumalpha.dev/billing/not-authenticated", "title": "Not authenticated", "status": 401 }, "valid": true },
+    { "id": "a-service-s-own-slug", "value": { "type": "https://errors.aurumalpha.dev/billing/out-of-credit", "title": "Out of credit", "status": 403 }, "valid": true },
+    { "id": "wrong-title-claimed-valid", "value": { "type": "https://errors.aurumalpha.dev/billing/not-authenticated", "title": "Refused", "status": 401 }, "valid": true },
+    { "id": "wrong-status-claimed-valid", "value": { "type": "https://errors.aurumalpha.dev/billing/not-authenticated", "title": "Not authenticated", "status": 403 }, "valid": true }
+  ]
+}

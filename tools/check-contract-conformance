@@ -40,7 +40,9 @@ pins (050 HA3). This tool proves each entry is well-formed, each slug and each
 reserved URI is listed once, and every slug the platform vocabulary carries is
 in the register with the same status. The runner check
 problem_type_agrees_with_register then holds an envelope whose type ends in a
-pinned slug to the register's title and status.
+pinned slug to the register's title and status. The register's about_blank
+list names the statuses answered with the type about:blank and the title of
+each; about_blank_is_a_listed_status_with_its_title holds an envelope to it.
 
 A case names the RFC requirement it asserts in `rfc`: a list of "RFC <number>"
 or "RFC <number> §<section>". A malformed label is a finding, and so is an id
@@ -625,6 +627,29 @@ def problem_type_agrees_with_register(ctx: Context, case: dict, problem) -> None
         ctx.reject(f"type ends in the pinned slug {entry['slug']!r} and its status is {problem.get('status')!r}, not {entry.get('status')!r}")
 
 
+def about_blank_is_a_listed_status_with_its_title(ctx: Context, case: dict, problem) -> None:
+    """050 HA3, RFC 9457 section 4.2.1: about:blank says the status code is
+    the whole story, and its title is the status phrase. The register lists
+    the statuses answered that way and the phrase for each. A contracts tree
+    whose register carries no such list has not adopted the rule."""
+    if not isinstance(problem, dict) or problem.get("type") != "about:blank":
+        return
+    path = ctx.contracts / PROBLEM_REGISTER
+    data = load_json(path) if path.is_file() else None
+    listed = data.get("about_blank") if isinstance(data, dict) else None
+    if not isinstance(listed, list):
+        if not ctx.cache.get("about_blank_missing_reported"):
+            ctx.cache["about_blank_missing_reported"] = True
+            ctx.direct(f"names about_blank_is_a_listed_status_with_its_title, and {PROBLEM_REGISTER} carries no about_blank list")
+        return
+    titles = {e.get("status"): e.get("title") for e in listed if isinstance(e, dict)}
+    status = problem.get("status")
+    if status not in titles:
+        ctx.reject(f"type is about:blank and status {status!r} is not one the register lists under about_blank")
+    elif problem.get("title") != titles[status]:
+        ctx.reject(f"type is about:blank with status {status} and its title is {problem.get('title')!r}, not {titles[status]!r}")
+
+
 def engine_enum_equals_profile_engines(ctx: Context) -> None:
     schema = ctx.schemas.get(ADMISSION_SCHEMA_ID) or {}
     enum = sorted(((schema.get("properties") or {}).get("engine") or {}).get("enum") or [])
@@ -650,6 +675,7 @@ CHECKS = {
     "acceptance_calendar": acceptance_calendar,
     "error_message_adds_to_msg": error_message_adds_to_msg,
     "problem_type_agrees_with_register": problem_type_agrees_with_register,
+    "about_blank_is_a_listed_status_with_its_title": about_blank_is_a_listed_status_with_its_title,
 }
 PART_CHECKS = {
     "engine_enum_equals_profile_keys": engine_enum_equals_profile_engines,
@@ -815,6 +841,20 @@ def run_problem_register(contracts: pathlib.Path) -> list[str]:
         carries = entry.get("carries")
         if not isinstance(carries, list) or not all(isinstance(m, str) and PROBLEM_MEMBER.match(m) for m in carries):
             findings.append(f"{rel}: {slug}: carries is not a list of extension member names")
+    listed = data.get("about_blank")
+    if listed is not None:
+        seen_status: set[int] = set()
+        for i, entry in enumerate(listed if isinstance(listed, list) else [None]):
+            status = entry.get("status") if isinstance(entry, dict) else None
+            title = entry.get("title") if isinstance(entry, dict) else None
+            if isinstance(status, bool) or not isinstance(status, int) or not 400 <= status <= 599:
+                findings.append(f"{rel}: about_blank[{i}] has no error status")
+            elif status in seen_status:
+                findings.append(f"{rel}: about_blank lists status {status} twice")
+            elif not isinstance(title, str) or not title.strip():
+                findings.append(f"{rel}: about_blank status {status} has no title")
+            else:
+                seen_status.add(status)
     vocabulary = contracts / VOCABULARY
     if vocabulary.is_file():
         vocab = load_json(vocabulary)
@@ -1252,6 +1292,14 @@ def self_test() -> int:
     ):
         if not any(expected in finding for finding in title):
             failures.append(f"pinned-title fixture did not report {expected!r} (got {title or ['no findings']})")
+    for expected in (
+        "about-blank-old-phrase-claimed-valid: expected valid, got type is about:blank with status 413 and its title is",
+        "about-blank-unlisted-status-claimed-valid: expected valid, got type is about:blank and status 500 is not one",
+    ):
+        if not any(expected in finding for finding in title):
+            failures.append(f"pinned-title fixture did not report {expected!r} (got {title or ['no findings']})")
+    if any("about-blank-listed" in finding for finding in title):
+        failures.append(f"pinned-title fixture refused an about:blank the register lists (got {title})")
     if any("right-title-and-status" in finding or "a-service-s-own-slug" in finding for finding in title):
         failures.append(f"pinned-title fixture refused a case the register admits (got {title})")
 

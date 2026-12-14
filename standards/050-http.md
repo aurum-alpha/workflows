@@ -173,6 +173,14 @@ then compares the slug, and RFC 9457 section 3.1.1 makes the whole URI the
 identifier. Each entry's `uri` is the one URI that satisfies the RFC. Its
 `wire` member says whether a service writes that URI or its own segment.
 
+**The statuses answered `about:blank` are in the register too.** Its
+`about_blank` list names each status where the code is the whole story. They
+are an unrouted path, an unserved method, a body or a query over the bound, an
+undeclared media type and a rate limit. A binding or an edge answers one of them as
+`about:blank`, with the status phrase as the title, per RFC 9457 section
+4.2.1. No service invents a slug for one. A class of a service's own with one
+of those statuses, such as a resource that does not exist, keeps its own type.
+
 SC2's redaction rule applies.
 
 ### HA4. Collections are paginated by opaque cursor

@@ -1,8 +1,16 @@
 {
   "contract": "http",
   "schemaVersion": 1,
-  "description": "The register of problem types a standard pins (standards/050-http.md HA3). RFC 9457 section 4 asks a problem type to state its type URI, its title and the status it is used with; one entry here states the three. 'slug' is the last segment of the type URI and is what every implementation writes. 'status' and 'title' are the same in every implementation, for every instance (RFC 9457 section 3.1.3). 'rule' names the standard that pins the class. 'carries' lists the extension members the class adds to the envelope. 'uri' is the one URI reserved for the class. 'wire' says what the first path segment is on the wire: 'service' means a service writes its own name there and 'uri' is reserved, 'fixed' means 'uri' is written as it stands. A class absent from this file is a service's own and takes the service's segment.",
+  "description": "The register of problem types a standard pins (standards/050-http.md HA3). RFC 9457 section 4 asks a problem type to state its type URI, its title and the status it is used with; one entry here states the three. 'slug' is the last segment of the type URI and is what every implementation writes. 'status' and 'title' are the same in every implementation, for every instance (RFC 9457 section 3.1.3). 'rule' names the standard that pins the class. 'carries' lists the extension members the class adds to the envelope. 'uri' is the one URI reserved for the class. 'wire' says what the first path segment is on the wire: 'service' means a service writes its own name there and 'uri' is reserved, 'fixed' means 'uri' is written as it stands. A class absent from this file is a service's own and takes the service's segment. 'about_blank' lists the statuses answered with the type about:blank: a binding or an edge writes one of them where the status code is the whole story and no class of its own applies. Each carries the title RFC 9457 section 4.2.1 asks for, the status phrase of RFC 9110 section 15.5 and RFC 6585 section 4. A class of a service's own with one of these statuses keeps its own type.",
   "base": "https://errors.aurumalpha.dev",
+  "about_blank": [
+    { "status": 404, "title": "Not Found", "when": "no route matches the path" },
+    { "status": 405, "title": "Method Not Allowed", "when": "the path is routed and does not serve the method" },
+    { "status": 413, "title": "Content Too Large", "when": "the body is over the bound (085 SB6)" },
+    { "status": 414, "title": "URI Too Long", "when": "the query string is over the bound (085 SB6)" },
+    { "status": 415, "title": "Unsupported Media Type", "when": "the Content-Type is not one the endpoint declares (085 SB6)" },
+    { "status": 429, "title": "Too Many Requests", "when": "the caller is over a rate limit (050 HA7)" }
+  ],
   "types": [
     {
       "slug": "not-authenticated",

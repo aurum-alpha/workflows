@@ -12,7 +12,8 @@
         "collection": "https://contracts.aurumalpha.dev/http/pagination.schema.json#/$defs/collection"
       },
       "checks": [
-        "problem_type_agrees_with_register"
+        "problem_type_agrees_with_register",
+        "about_blank_is_a_listed_status_with_its_title"
       ]
     }
   },
@@ -246,6 +247,50 @@
       },
       "valid": false,
       "note": "HA3 pins the form https://errors.aurumalpha.dev/<service>/<slug>, so the host can serve the documentation without a client changing"
+    },
+    {
+      "id": "rfc9457-about-blank-for-a-rate-limit-is-accepted",
+      "rfc": ["RFC 9457 §4.2.1"],
+      "def": "problem",
+      "value": {
+        "type": "about:blank",
+        "title": "Too Many Requests",
+        "status": 429,
+        "detail": "this address posted 61 requests in the last minute and the limit is 60",
+        "request_id": "01923e8a-7f4e-7cc3-9a2b-3f8d2c1b0a99"
+      },
+      "valid": true,
+      "note": "a rate limit has no class beyond its status, so it is about:blank with the status phrase as its title (HA3, HA7)"
+    },
+    {
+      "id": "rfc9457-about-blank-with-another-title-is-rejected",
+      "rfc": ["RFC 9457 §4.2.1"],
+      "def": "problem",
+      "value": {
+        "type": "about:blank",
+        "title": "Request Entity Too Large",
+        "status": 413,
+        "detail": "the body is 2097152 bytes and the bound is 1048576",
+        "request_id": "01923e8a-7f4e-7cc3-9a2b-3f8d2c1b0a99"
+      },
+      "valid": false,
+      "schemaCannotCatch": true,
+      "note": "the title of about:blank is the status phrase, and RFC 9110 names 413 Content Too Large; a runtime's older phrase is a second title for one type (HA3)"
+    },
+    {
+      "id": "rfc9457-about-blank-for-an-unlisted-status-is-rejected",
+      "rfc": ["RFC 9457 §4.2.1"],
+      "def": "problem",
+      "value": {
+        "type": "about:blank",
+        "title": "Internal Server Error",
+        "status": 500,
+        "detail": "this request could not be served; the request id names it in the log",
+        "request_id": "01923e8a-7f4e-7cc3-9a2b-3f8d2c1b0a99"
+      },
+      "valid": false,
+      "schemaCannotCatch": true,
+      "note": "about:blank says the status code is the whole story; a failure has a class, internal-error, and a client that branches on type needs it (HA3)"
     }
   ],
   "behaviour": [
@@ -340,6 +385,13 @@
       "stimulus": "POST a body that is not JSON to an endpoint that reads a JSON body",
       "expect": { "status_code": 400, "headers.content-type": "application/problem+json", "body": "validates against problem.schema.json" },
       "note": "a body parser that fails before the handler runs answers in the framework's own shape unless someone caught it (HA3)"
+    },
+    {
+      "id": "rfc9457-a-status-with-no-class-of-its-own-is-about-blank",
+      "rfc": ["RFC 9457 §4.2.1"],
+      "stimulus": "draw each answer the implementation writes for an unrouted path, a method a path does not serve, a body over the bound, an undeclared media type and a rate limit",
+      "expect": { "body.type": "about:blank", "body.title": "the title problem-types.json lists for that status under about_blank" },
+      "note": "one condition answered about:blank by one implementation and under an invented slug by another is two types a client must know (HA3)"
     }
   ]
 }

@@ -147,10 +147,17 @@ standard says "every error response, every one, from every endpoint"
   | rate limited | `about:blank` (`publichttp/problem.go:29-34`) | `<svc>/too-many-requests` (`src/auth/public-core.ts:275-279`) | `<svc>/too-many-requests` (`src/Auth/Http/Problems.php:254-259`) |
   | body over the limit | 413 `about:blank` | 413 `<svc>/payload-too-large` | 400 `malformed-body` |
   | wrong `Content-Type` | 415 `about:blank` | 400 `malformed-body` | not checked |
-  | RBAC refusal | `authz/forbidden` | `<service>/forbidden` | `authz/forbidden` |
 
   SB6 pins 415 and 413 (`standards/085-security-baseline.md:238,245`), so the
   TypeScript and PHP rows also miss the standard.
+- **The RBAC refusal has two `type` URIs.** Each library's default guard
+  writes `https://errors.aurumalpha.dev/authz/forbidden`
+  (`platform-go/rbac/guard.go:13`, `platform-ts/src/auth/express/guard.ts:63`,
+  `platform-php/src/Auth/Http/PermissionGuard.php:54`). All four reference
+  services replace the default and write `<service>/forbidden`
+  (`services/go/main.go:190`, `services/ts/server/index.ts:610`,
+  `services/nest/server/app.ts:245`,
+  `services/php/app/Controllers/Things.php:205`).
 - **Titles vary for one `type`.** RFC 9457 section 3.1.3 and HA3 both say a
   title is fixed per type. `unknown-subject` is "Unknown subject" in Go and
   "Refused" in TypeScript (`platform-ts/src/auth/http.ts:187`) and in the

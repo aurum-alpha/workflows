@@ -154,6 +154,7 @@ repository that keeps it elsewhere.
 | Recovery declaration | `recovery-declaration.json` | [`028-backup-and-recovery.md`](028-backup-and-recovery.md) BR1 |
 | Secret declaration | `secret-declaration.json` | [`032-secrets.md`](032-secrets.md) SE2 |
 | Flag declaration | `flag-declaration.json`, an array | [`038-feature-flags.md`](038-feature-flags.md) FF2 |
+| Problem type declaration | `problem-type-declaration.json` | [`050-http.md`](050-http.md) HA9 |
 | Job declaration | `job-declaration.json`, beside each job | [`057-jobs.md`](057-jobs.md) JB3 |
 | Category declaration | `category-declaration.json` | [`058-notifications.md`](058-notifications.md) NF5 |
 | Data inventory | `data-inventory.json` | [`082-data-subject-rights.md`](082-data-subject-rights.md) DR1 |

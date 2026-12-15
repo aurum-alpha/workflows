@@ -44,6 +44,12 @@ pinned slug to the register's title and status. The register's about_blank
 list names the statuses answered with the type about:blank and the title of
 each; about_blank_is_a_listed_status_with_its_title holds an envelope to it.
 
+contracts/http/problem-type-declaration.schema.json judges the declaration a
+service commits of its own problem types (050 HA9), found in a repository by
+its x-repository-file annotation like every other declaration. The runner
+check declared_slug_is_not_pinned rejects a declaration that repeats a slug
+the register pins.
+
 A case names the RFC requirement it asserts in `rfc`: a list of "RFC <number>"
 or "RFC <number> §<section>". A malformed label is a finding, and so is an id
 that starts rfc<number>- with no label for that RFC. --rfc lists the labelled
@@ -650,6 +656,22 @@ def about_blank_is_a_listed_status_with_its_title(ctx: Context, case: dict, prob
         ctx.reject(f"type is about:blank with status {status} and its title is {problem.get('title')!r}, not {titles[status]!r}")
 
 
+def declared_slug_is_not_pinned(ctx: Context, case: dict, declaration) -> None:
+    """050 HA9: a service's declaration lists the types of its own. A slug the
+    register pins is stated there once, with its title and status, and a
+    declaration that repeats it is a second statement that can disagree."""
+    types = declaration.get("types") if isinstance(declaration, dict) else None
+    if not isinstance(types, dict) or "service" not in declaration:
+        return
+    register = ctx.problem_types()
+    if register is None:
+        return
+    _, by_slug = register
+    for slug in types:
+        if slug in by_slug:
+            ctx.reject(f"declares the slug {slug!r}, which {PROBLEM_REGISTER} pins")
+
+
 def engine_enum_equals_profile_engines(ctx: Context) -> None:
     schema = ctx.schemas.get(ADMISSION_SCHEMA_ID) or {}
     enum = sorted(((schema.get("properties") or {}).get("engine") or {}).get("enum") or [])
@@ -676,6 +698,7 @@ CHECKS = {
     "error_message_adds_to_msg": error_message_adds_to_msg,
     "problem_type_agrees_with_register": problem_type_agrees_with_register,
     "about_blank_is_a_listed_status_with_its_title": about_blank_is_a_listed_status_with_its_title,
+    "declared_slug_is_not_pinned": declared_slug_is_not_pinned,
 }
 PART_CHECKS = {
     "engine_enum_equals_profile_keys": engine_enum_equals_profile_engines,

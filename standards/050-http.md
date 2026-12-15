@@ -152,7 +152,8 @@ defines. The profile:
 **`type` is a contract, `detail` is a courtesy.** Clients branch on `type`
 and status; humans read `detail`. A service that changes `detail` wording
 is free to. One that changes what `type` means has broken its clients, and
-per PC6 that is a new `type`, not an edited one.
+per PC6 that is a new `type`, not an edited one. HA9 says what a program
+reads from a failure, and how a `type` stays fixed.
 
 **A slug can be pinned by a standard** where clients of several products
 branch on one class, so that each does not invent a spelling. The first is
@@ -165,7 +166,8 @@ lists every slug a standard pins, with its status, its title and the rule that
 pins it. RFC 9457 section 4 asks a problem type to state those three, and the
 register is where this standard states them. A type that ends in a pinned slug
 carries the register's title and status, under every service segment. A slug
-absent from the register is the service's own.
+absent from the register is the service's own, and that service declares it
+(HA9).
 
 **The register reserves one URI for each pinned class.** The service segment
 makes one class a different URI in each service. A client of several services
@@ -288,14 +290,119 @@ cost of the convention lands on the frontend, and generation removes it. A
 repository wanting camelCase in its own code generates that mapping from the
 same source rather than transcribing a parallel type by hand.
 
+### HA9. A failure carries a code, and the code never changes
+
+A program that handles a failure needs one thing that stays the same. Prose
+is not that thing. A service rewords it, translates it and redacts it
+([`030-service.md`](030-service.md) SC2), and each change is correct. A
+caller that matched the old words then takes the wrong branch, and no test
+fails when it does.
+
+**The code is the problem `type`.** Its last segment, the slug, is the short
+form a person quotes. A program reads four things from a failure:
+
+| A program reads | To learn |
+|---|---|
+| `status` | the class of the failure, which is all it has for a type it does not know |
+| `type` | which failure this is |
+| `errors[].field` and `errors[].rule` | which input was refused, and by which constraint |
+| a member the type carries | a value the handling needs: a limit, a time, an id |
+
+**`title`, `detail` and `errors[].message` are prose for a person.** No
+program compares them, searches them or takes a value out of them.
+
+**Two failures a caller handles differently are two types.** A service that
+answers one type for both leaves the caller only the prose. That is a defect
+in the service, and the service repairs it. The caller does not read the
+text while it waits.
+
+**A value a caller needs is a member, never a phrase.** A limit, a retry
+time and a conflicting record's id are extension members. The type's
+declaration names each one under `carries`. A caller that would take a
+number out of `detail` is owed a member.
+
+**A code is immutable from the first release that answers it.**
+
+- **It is never renamed.** A new spelling is a new code.
+- **Its meaning never changes.** It does not widen, narrow or move. A
+  different meaning is a different type.
+- **Its status never changes.** A type answers with one status.
+- **It is never removed, and never used again.** A type the service no
+  longer answers keeps its entry in the declaration, marked `retired`. A
+  retired slug never names another failure. A new major version (HA5) does
+  not free it.
+
+`errors[].rule` is a code of the same kind, and is held the same way.
+
+**A released class that proves too coarse gains a member.** A narrower type
+would change what the first one means. The service adds a member with a
+closed set of values instead. A caller written before the member still
+handles the class.
+
+**A new type is an additive change** under HA5. It is additive because every
+caller handles a type it does not know by its status.
+
+**Each service declares its codes.** A service commits
+`problem-type-declaration.json` at the root of the directory that holds it
+([`000-platform.md`](000-platform.md) PC7). The shape is
+[`contracts/http/problem-type-declaration.schema.json`](../contracts/http/problem-type-declaration.schema.json).
+The file lists every type of the service's own, with its status, its title
+and the members it carries. A slug the register pins is not repeated there.
+The declaration and the register together are every code the service
+answers.
+
+The declaration does two jobs. A client takes its set of codes from it, so a
+misspelt code fails a type check. A gate compares it with the default
+branch, so a removed or changed code fails a build.
+
+**The rule holds wherever a reason travels.** A success body can say why: a
+job failed, a row was skipped, an item is held. That reason is two fields. A
+program reads the first, a closed enum the OpenAPI document declares (HA2).
+A person reads the second, prose beside it. The enum's values are immutable
+as a code is.
+
+A stream event or a message that reports a failure carries the same pair, in
+the envelope HA1 has that protocol define.
+
+**Text from an upstream is classified once, inside the service.** Some
+upstreams answer prose and no code. The adapter that calls such an upstream
+reads its text in one place, and maps it to a type of the service's own. The
+upstream's words reach a caller only as `detail`.
+
 ## The artifacts
 
 Per PC3, under [`contracts/http/`](../contracts/http/):
 
 - **`problem.schema.json`**: the profiled RFC 9457 envelope, `$ref`-ing the
   observability contract for `request_id`.
+- **`problem-types.json`**: the register of the types a standard pins, and
+  of the statuses answered `about:blank`.
+- **`problem-type-declaration.schema.json`**: HA9's declaration of a
+  service's own types, found in a repository by its fixed name.
 - **`pagination.schema.json`**: the collection envelope and cursor.
 - **`corpus.json`**: validity cases for both, plus behavioural cases a live
   service must satisfy. The same idempotency key replays rather than
   repeats. A `429` carries `Retry-After`. An unknown route answers
-  problem+json rather than a framework's HTML error page.
+  problem+json rather than a framework's HTML error page. Every type a
+  service answers is pinned or declared, with the declared status and title.
+
+## Decisions
+
+- **A numeric errno beside `type`.** RFC 9457 makes `type` the identifier of
+  a problem, and PC2 takes the standard protocol first. A number beside it
+  is a second identifier for one class, and two identifiers can disagree. A
+  number also needs one allocator across every service. A URI is already
+  namespaced by its service segment. A slug reads in a log line and a
+  screenshot without a lookup table.
+- **A `code` member that repeats the slug.** It is a copy of `type` inside
+  the same envelope. A client that reads one and a log query that reads the
+  other disagree the first time a service writes them apart.
+- **A narrower type split out of a class.** The first type would then mean
+  less than it did. A caller that branched on it loses that branch, and
+  nothing fails. A member adds the distinction and leaves the type whole.
+- **Deleting the entry of a type the service no longer answers.** The slug
+  would then be free. A caller, a dashboard or a runbook that still holds
+  the code would read the new failure as the old one.
+- **The types as an enum in the OpenAPI document alone.** That document's
+  path is each repository's own, so no gate can find it (PC7). An enum
+  also has no place for a status, a title or a retired mark.

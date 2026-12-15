@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.aurumalpha.dev/http/problem-type-declaration.schema.json",
+  "title": "Aurum Alpha problem type declaration",
+  "x-repository-file": {
+    "name": "problem-type-declaration.json",
+    "home": "The root of the directory that holds the service; the repository root where a repository holds one service (000 PC7).",
+    "instance": "document"
+  },
+  "description": "standards/050-http.md HA9: the declaration a service commits of every problem type of its own. A type is the code a caller branches on, so the declaration is the closed set a client takes its codes from, and the record a gate compares with the default branch. One entry per slug, keyed by the slug, so a slug is listed once by construction. A slug that problem-types.json pins is not repeated here: the register states it once. An entry is never removed. A type the service no longer answers keeps its entry and gains retired, so the slug is never free to name another failure. Three relations this schema cannot express are HA9's and a comparison with the default branch decides them: no entry is removed, no entry's status changes, and no retired entry loses the mark. schema_version 1 - evolves additively per PC6.",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "service": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9-]*$",
+      "description": "The segment the service writes in a type of its own: https://errors.aurumalpha.dev/<service>/<slug> (HA3)."
+    },
+    "types": {
+      "type": "object",
+      "description": "Every problem type of the service's own, keyed by slug. Empty where the service answers only pinned types and about:blank.",
+      "propertyNames": {
+        "pattern": "^[a-z][a-z0-9]*(-[a-z0-9]+)*$",
+        "description": "The slug: the last segment of the type URI, lower case and hyphenated."
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/problemType"
+      }
+    }
+  },
+  "required": ["schema_version", "service", "types"],
+  "additionalProperties": false,
+  "$defs": {
+    "problemType": {
+      "type": "object",
+      "properties": {
+        "status": {
+          "type": "integer",
+          "minimum": 400,
+          "maximum": 599,
+          "description": "The one status the type answers with, for every occurrence. It never changes (HA9)."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The title every occurrence carries (HA3). Prose for a person: no program reads it."
+        },
+        "carries": {
+          "type": "array",
+          "description": "The extension members the type adds to the envelope. A value a caller needs is one of these, never a phrase inside detail (HA9).",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]{2,}$"
+          },
+          "uniqueItems": true
+        },
+        "retired": {
+          "const": true,
+          "description": "The service no longer answers this type. The entry stays, so the slug never names another failure (HA9). A type still answered omits the member."
+        }
+      },
+      "required": ["status", "title"],
+      "additionalProperties": false
+    }
+  }
+}

@@ -21,6 +21,8 @@ and nothing in the restore procedure knows it happened.
 
 ### BR1. Every stateful backing service a service owns carries a recovery declaration
 
+Kind: **convention**
+
 **A service declares four things for every stateful server it attaches. They
 are how much of that store it is allowed to lose, and how long it is allowed
 to be without it. They are how the copy is taken and kept, and how the copy
@@ -58,6 +60,8 @@ assert. The deployment reads it to know whether the drill is fresh.
 
 ### BR2. The role decides whether there is a backup, and the engine's mechanism is the backup
 
+Kind: **requirement**
+
 **A store is `primary` when it is the only copy of what it holds, and
 `derived` when a job can rebuild it from a primary**. A primary store is
 backed up by its engine's mechanism. A derived store is not. It declares
@@ -88,6 +92,8 @@ only executable part of backup is the drill.
 
 ### BR3. The backup credential is not the service's credential
 
+Kind: **requirement**
+
 **Three credentials touch a backup, and no process holds more than the one
 its role needs.**
 
@@ -107,6 +113,8 @@ stands alone under WK2's credential criterion: the one deployable that is
 permitted to read a copy.
 
 ### BR4. Restore is exercised, and a stale drill blocks a deployment
+
+Kind: **requirement**
 
 **A backup not restored recently is assumed unrestorable.** Every primary
 store's declaration names a drill cadence. `recovery.drill` is a periodic
@@ -155,6 +163,8 @@ not stale.
 
 ### BR5. Backups are encrypted, out of the source's failure domain, and retained between a floor and a ceiling
 
+Kind: **requirement**
+
 **Encrypted**, at rest and in transit, under a key the runtime credential
 cannot use. The declaration says `encrypted: true`, so the property is
 reviewable rather than inherited from a default someone can change.
@@ -184,6 +194,8 @@ Deletion past the ceiling is the destination's lifecycle rule and never a
 job of the service (BR3).
 
 ### BR6. Erasure survives a restore
+
+Kind: **requirement**
 
 **An erasure the service performed is performed again after any restore,
 before the service is readmitted to traffic, so no restore resurrects erased
@@ -236,6 +248,8 @@ existed.
 
 ### BR7. A restore is a deployment
 
+Kind: **convention**
+
 **A restore is not an operation on a database; it is a deployment of a
 release whose first step replaces the state**. It names a release and an
 environment, and its steps run in this order, each blocking on the last:
@@ -267,6 +281,8 @@ Recovery of the platform itself, the runner, the backup mechanism and the
 registry, is the platform's operations documentation's.
 
 ### BR8. The runbook is in the repository, and the drill runs it
+
+Kind: **convention**
 
 **Recovery of a whole environment is a documented procedure in the
 repository's operations documentation, at the path the declaration names.

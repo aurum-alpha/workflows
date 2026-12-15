@@ -13,6 +13,8 @@ the description; this document pins the choices those standards leave open.
 
 ### HA1. The protocol is chosen for the interaction, and HTTP is the default
 
+Kind: **trade-off**
+
 **HTTP with JSON is the default, and every other choice needs a reason a
 reviewer can hear**. Not because it is fastest; it is not. HTTP is the only
 option every consumer, proxy, load balancer, debugger and support engineer
@@ -82,6 +84,8 @@ error envelope defines one in its message schema rather than doing without.
 
 ### HA2. The API is described by a committed OpenAPI document
 
+Kind: **convention**
+
 Every HTTP API carries an OpenAPI document, committed in the repository at a
 stable path, describing every endpoint it serves. **3.1 is the floor, and a
 service that serves SSE uses 3.2.**
@@ -132,6 +136,8 @@ The paths there are `/api/v1/me`, `/api/v1/me/grants` and
 restating them.
 
 ### HA3. Errors are RFC 9457 problem+json, profiled
+
+Kind: **convention**
 
 Every error response, every one, from every endpoint, is
 `application/problem+json` per [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457),
@@ -185,29 +191,77 @@ of those statuses, such as a resource that does not exist, keeps its own type.
 
 SC2's redaction rule applies.
 
-### HA4. Collections are paginated by opaque cursor
+### HA4. A collection is paged in the form its reader needs
 
-A collection endpoint returns `{ "data": [...], "next_cursor": string|null }`
-and accepts `?limit=&cursor=`. The cursor is **opaque**: the server
-generates it, the client echoes it, and nobody parses it, as an identifier
-is opaque under [`020-identifiers.md`](020-identifiers.md) IP3. A client
-that decodes a cursor has coupled itself to a query plan.
+Kind: **trade-off**
+
+A collection endpoint serves one of three forms. Who reads the list decides
+which one.
+
+| Form | Use it when | Do not use it when | What it costs |
+|---|---|---|---|
+| **Cursor**, the default | A program reads the whole set: a sync, an export, another service. The list is a feed or an endless scroll. The set is large, or is written to all the time. | A person needs the total, or a jump to a page. | No total and no jump. The reader moves forward one page at a time. |
+| **Page number** | A person works through a table. They see the total, jump to a page, and come back to it by its address. Filters keep the set to a size a person can work through. | A program must see every row once. The list is a feed. The set has no practical limit. | A row can repeat or be missed when the set changes between two pages. Each request pays for a count, and a deep page is slow. |
+| **Whole list** | The set is small by design, such as roles or plans. Or a required filter bounds it, such as one calendar month. | The set grows with use, such as users or invoices. | The whole set on every read. |
+
+**Where none of these settles it, use the cursor.** Its costs are visible on
+the first day. The cost of a page number is a missed row, and nothing reports
+one.
+
+**Some lists are read by a person and by a program.** One cursor endpoint
+serves both where the person needs no total and no jump. Otherwise the table
+takes page numbers, and the program gets an endpoint of its own.
+
+Four things hold for every form:
+
+- **The order is total.** The sort ends in a unique key. Two rows with the
+  same date otherwise change places between requests.
+- **The endpoint states its form in its OpenAPI document** (HA2). Moving a
+  released endpoint to another form is a breaking change (HA5), with the one
+  exception below.
+- **A paged endpoint states its default and maximum `limit`.** It clamps an
+  over-large one rather than refusing it.
+- **A repository that serves page numbers names those collections in its
+  Conventions**, with the reason.
+
+#### Cursor
+
+The endpoint accepts `?limit=&cursor=` and returns
+`{ "data": [...], "next_cursor": string|null }`. The cursor is **opaque**: the
+server generates it, the client echoes it, and nobody parses it, as an
+identifier is opaque under [`020-identifiers.md`](020-identifiers.md) IP3. A
+client that decodes a cursor has coupled itself to a query plan.
 
 `next_cursor: null` means the end, unambiguously. An empty `data` array
 with a non-null cursor is legal and does not mean the end. Filtering can
 empty a page.
 
-Every endpoint states its default and maximum `limit` in its OpenAPI
-document, and clamps rather than erroring on an over-large one.
+#### Page number
 
-**Offset pagination is not admitted for collections that change**.
-`?page=3` over a list that is being written to silently skips rows and
-duplicates others as items shift between pages. The failure is invisible:
-the client receives a well-formed page of wrong data. Where a collection is
-genuinely static, an immutable export or a fixed report, a repository can
-use offsets and says so in its **Conventions**.
+The endpoint accepts `?limit=&page=` and returns
+`{ "data": [...], "page": 3, "limit": 50, "total": 1204 }`. The first page is
+page 1. `limit` is the one the server applied, after the clamp. `total` is
+every row the filter matches, so a client can work out the last page.
+
+A page past the end is a `200` with an empty `data` and the true `total`. Rows
+were deleted while the person was reading, and that is not an error.
+
+**The endpoint states the deepest row it serves, 10,000 by default.** A
+request past that depth is a validation error (HA3). A person that deep in a
+table needs a filter, and a program that deep needs a cursor.
+
+#### Whole list
+
+The endpoint takes no paging parameter. It returns the cursor envelope with
+`next_cursor: null`, and states the largest size it returns.
+
+When the set outgrows that size, the endpoint starts to page by cursor. That
+change breaks no client, because a client already reads until `next_cursor` is
+null.
 
 ### HA5. One major version in the path, and change is additive until it cannot be
+
+Kind: **convention**; additive change: **requirement**
 
 The major version is a path prefix: `/v1/…`. It appears from the first
 endpoint. Retrofitting a version onto an unversioned API means breaking
@@ -225,6 +279,8 @@ already reported by [`030-service.md`](030-service.md) SC5, which is where
 "exactly which code answered me" belongs.
 
 ### HA6. Mutating endpoints accept an idempotency key
+
+Kind: **requirement**
 
 Every non-idempotent endpoint accepts an **`Idempotency-Key`** request
 header: a `POST` that creates, anything that charges, sends, or dispatches.
@@ -248,6 +304,8 @@ request that could well have succeeded.
 
 ### HA7. Backpressure is stated, and retries are bounded
 
+Kind: **requirement**
+
 A service under load answers **`429` with `Retry-After`**, always both. A
 `429` without `Retry-After` tells a client to back off by an amount it must
 guess, and every client guesses differently and wrongly. A service that is
@@ -266,6 +324,8 @@ calculation. A server that says four seconds knows something the client's
 exponent does not.
 
 ### HA8. Wire field names are snake_case, and the rule stops at the wire
+
+Kind: **convention**
 
 Every field name in a JSON request or response body, and every query
 parameter name, is `snake_case`. Headers keep HTTP's own convention
@@ -291,6 +351,8 @@ repository wanting camelCase in its own code generates that mapping from the
 same source rather than transcribing a parallel type by hand.
 
 ### HA9. A failure carries a code, and the code never changes
+
+Kind: **requirement**
 
 A program that handles a failure needs one thing that stays the same. Prose
 is not that thing. A service rewords it, translates it and redacts it
@@ -379,7 +441,8 @@ Per PC3, under [`contracts/http/`](../contracts/http/):
   of the statuses answered `about:blank`.
 - **`problem-type-declaration.schema.json`**: HA9's declaration of a
   service's own types, found in a repository by its fixed name.
-- **`pagination.schema.json`**: the collection envelope and cursor.
+- **`pagination.schema.json`**: the cursor envelope, which a whole list also
+  uses, and the page-number envelope.
 - **`corpus.json`**: validity cases for both, plus behavioural cases a live
   service must satisfy. The same idempotency key replays rather than
   repeats. A `429` carries `Retry-After`. An unknown route answers
@@ -387,6 +450,15 @@ Per PC3, under [`contracts/http/`](../contracts/http/):
   service answers is pinned or declared, with the declared status and title.
 
 ## Decisions
+
+- **One endpoint that accepts both `cursor` and `page`.** Its response then
+  has two shapes, and every client handles both or guesses. A request that
+  carries both parameters has no right answer.
+- **Cursor paging alone, for every collection.** A person working a table then
+  loses the total and the jump to a page. A product that needs them builds its
+  own form, and no two products build the same one.
+- **Page numbers alone.** A sync that walks page numbers misses a row each time
+  an earlier one is deleted. It reports success.
 
 - **A numeric errno beside `type`.** RFC 9457 makes `type` the identifier of
   a problem, and PC2 takes the standard protocol first. A number beside it

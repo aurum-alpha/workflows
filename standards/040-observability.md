@@ -17,6 +17,8 @@ they leave open.
 
 ### OC1. Context propagates as W3C trace context, across every boundary
 
+Kind: **convention**
+
 Every HTTP call between services carries `traceparent`, and forwards
 `tracestate` unmodified, unparsed and unlogged, when one arrived. An inbound
 request with a valid `traceparent` continues that trace; without one, the
@@ -30,6 +32,8 @@ envelope fields. The worker that dequeues continues the trace that enqueued.
 A background job with no trace identity is unattributable work.
 
 ### OC2. One id vocabulary, the same named fields everywhere
+
+Kind: **convention**
 
 Four ids exist. Each appears under exactly this snake_case name in every
 log line and every audit event, in every language:
@@ -78,6 +82,8 @@ How tenant context is established is
 
 ### OC3. Telemetry leaves the process as OTLP, to an endpoint from config
 
+Kind: **convention**
+
 Traces and metrics leave the application as **OTLP**. The endpoint and
 protocol come from configuration, in the OpenTelemetry standard's own
 environment variables (`OTEL_EXPORTER_OTLP_ENDPOINT` and family), per PC2.
@@ -106,6 +112,8 @@ An OpenTelemetry SDK is an implementation choice; the contract is the wire
 protocol and the config variables (PC4).
 
 ### OC4. The context block is required, not decorative
+
+Kind: **convention**
 
 Where a service emits a log line or audit event while request context
 exists, the vocabulary fields for that context are present on it. That means

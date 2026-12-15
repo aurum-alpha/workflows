@@ -16,6 +16,8 @@ treatments, grace and proof around it.
 
 ### DR1. The data inventory is the precondition, and it is a declaration
 
+Kind: **requirement**
+
 **Every store that holds data about a person is declared in
 `data-inventory.json` at the service's root
 ([`000-platform.md`](000-platform.md) PC7), against
@@ -54,6 +56,8 @@ case is fixed by an expand migration (025 SD4) or by retaining the column. It
 is never fixed by the job improvising a sentinel.
 
 ### DR2. Both rights are request resources under one status machine
+
+Kind: **convention**
 
 A requester exercises either right by creating a request resource, shaped by
 [`request.schema.json`](../contracts/data-subject-rights/request.schema.json),
@@ -100,6 +104,8 @@ A request open past its deadline is an alert, computed from the request table
 the way 057 JB8 computes staleness.
 
 ### DR3. The export: a job-built package, tenant-bounded, delivered as a blob
+
+Kind: **convention**; tenant-bounded: **requirement**
 
 **Creating an export request writes the request row and one
 `data_export.requested` message to the outbox in one transaction** (055 AM4).
@@ -151,6 +157,8 @@ person needs to collect it.
 
 ### DR4. Erasure is a grace period, then a job that walks the inventory in order
 
+Kind: **requirement**; the grace period: **convention**
+
 **Creating an erasure request starts a grace period, fourteen days by default,
 during which nothing moves and the subject can cancel**. The subject is told
 at creation and at cancellation through 058's security floor. So a request
@@ -198,6 +206,8 @@ entries children-first, the membership test, global entries children-first,
 `revokeAppAccess`, the two records of DR7, then `completed`.
 
 ### DR5. Three treatments, and anonymisation is an allowlist
+
+Kind: **requirement**
 
 An entry declares what happens to the subject's rows, and there are three
 answers. There are three things a row can be after its subject leaves: gone,
@@ -257,6 +267,8 @@ function of the declaration and is never ad hoc.
 
 ### DR6. A legal hold suspends deletion, is audited, and is visible
 
+Kind: **requirement**
+
 **A hold is a row naming a subject, placed and released by an administrator
 holding `legal_hold.place` and `legal_hold.release`**. **Both acts are
 audited** under those action strings (080 AE3). While a hold stands, no
@@ -277,6 +289,8 @@ name. The hold table is itself an inventory entry, `retain` under
 `legal_claims`.
 
 ### DR7. Every erasure leaves two records: the audit event and the ledger entry
+
+Kind: **requirement**
 
 An erasure that cannot be proved ran is a promise. The job therefore ends by
 writing two records in the same transaction as its last batch. A request is
@@ -305,6 +319,8 @@ access was revoked. So the resource answers *what happened* without a log
 query.
 
 ### DR8. A tenant leaving takes its subjects' data with it
+
+Kind: **requirement**
 
 A tenant offboarding is an erasure over every row the tenant owns. It runs as
 an operator-triggered job, `tenant.offboard`: on-demand, single-flight,

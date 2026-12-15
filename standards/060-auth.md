@@ -16,6 +16,8 @@ follows.
 
 ### AU1. Authentication is a tier in front of the application, not a library inside it
 
+Kind: **convention**
+
 **A reverse proxy is the OpenID Connect relying party**. It runs the
 authorization code flow with PKCE, holds the tokens, owns the session, and
 fronts the application. The application server is never an identity provider and
@@ -64,6 +66,8 @@ as degraded rather than failing readiness. A cached key set keeps serving
 every token it already covers.
 
 ### AU2. The credential is the provider's access token, and the backend verifies it
+
+Kind: **requirement**
 
 There is one way an application receives identity. It is the identity
 provider's access token, forwarded by the relying party, in the form
@@ -181,6 +185,8 @@ registered claim set breaks every library that reads it.
 
 ### AU3. An application stores a reference to the subject, never adopts it as a key
 
+Kind: **requirement**
+
 Four values do four different jobs. Conflating them is what produces
 migration disasters.
 
@@ -221,6 +227,8 @@ requires `public`. It is also exactly the provider setting someone changes
 without knowing what it costs.
 
 ### AU4. Users are created in the application, and the application creates the identity
+
+Kind: **trade-off**
 
 The classic enterprise picture has the directory as the source, pushing down into
 applications. **That is backwards for what we build**. A user becomes valid in an
@@ -346,6 +354,8 @@ changes it where their organisation administers it.
 
 ### AU5. Sessions end, and revocation does not wait for them to
 
+Kind: **requirement**
+
 - **Idle timeout eight hours; absolute maximum seven days**. Eight, so that a
   working day does not log someone out at lunch. The absolute cap, because an
   idle timer alone never ends a session somebody keeps warm.
@@ -384,6 +394,8 @@ A repository needing tighter numbers sets them in its **Conventions** and says
 why. Looser than the above needs the same, and a harder argument.
 
 ### AU6. An authenticated subject the application does not know is refused, and logged out
+
+Kind: **requirement**
 
 An identity created at the provider grants nothing. A user exists in an
 application only because an admin added them there (AU4), so an authenticated
@@ -447,6 +459,8 @@ is therefore a shared contract of this standard's own. The identity fields insid
 registered claim names rather than inventing parallel spellings.
 
 ### AU7. The topology is one of three, and each states its cookie and CORS posture
+
+Kind: **trade-off**
 
 #### A · One origin, path-based — the default
 
@@ -550,6 +564,8 @@ not the default because its costs are paid permanently and its saving is paid
 once.
 
 ### AU8. A session is an authentication into exactly one tenant
+
+Kind: **requirement**
 
 Where a product has tenants, **a tenant is an authentication boundary, and a
 role is an authorization boundary inside one**. The two sentences decide
@@ -724,6 +740,8 @@ view is one of the three routes that serve it.
 
 ### AU9. The gateway routes, and where a route goes is how it is authenticated
 
+Kind: **convention**
+
 **The tier in front of an application is a gateway.** A gateway's question is
 which hop comes next. It holds a routing table: a path, and the service the
 request goes to. One of the services it can route to is the relying party
@@ -806,6 +824,8 @@ by routing every path straight to its service. It is the same table and the
 same code, never a second mode.
 
 ### AU10. Each identity field has one master, and the application renders read-only what it does not master
+
+Kind: **convention**
 
 Who owns a person's name, email and profile is one question with one answer,
 and the answer is per field. A rule that answers it per deployment, or per

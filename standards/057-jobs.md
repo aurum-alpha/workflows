@@ -14,6 +14,8 @@ job, which is the only part that is its domain.
 
 ### JB1. A job is a function from an input to an outcome
 
+Kind: **convention**
+
 A job is named, and its name is a stable identifier in the form
 `resource.verb`, imperative: `invoice.send`, `retention.purge`,
 `schema.migrate`, `ledger.reconcile`. The name is distinct from the event
@@ -65,6 +67,8 @@ A job never parses its own input by hand.
 
 ### JB2. Every job has a key and a declared duplicate policy, and no run repeats an effect silently
 
+Kind: **requirement**; which policy: **trade-off**
+
 **The key names the work, not the delivery.** For a per-event job the key is
 the event's `(source, id)`. For a periodic job it is the job name and the
 scheduled tick. So two firings of one tick share a key and a late firing
@@ -113,6 +117,8 @@ again after it has succeeded.
 
 ### JB3. Every job declares its class beside its code
 
+Kind: **convention**
+
 A job carries a declaration, `job-declaration.json` in the job's own
 directory ([`000-platform.md`](000-platform.md) PC7), validated against
 [`declaration.schema.json`](../contracts/jobs/declaration.schema.json). The
@@ -140,6 +146,8 @@ of this rule.
 
 ### JB4. A run ends in one of five outcomes, and each has an owner
 
+Kind: **convention**
+
 | Outcome | Meaning | Who acts |
 |---|---|---|
 | `succeeded` | The effect is done and recorded. | Nobody. |
@@ -153,6 +161,8 @@ that another run is doing the work. The failure, if there is one, is the
 overrun, and JB8 catches it.
 
 ### JB5. Every run leaves a record, and the record is the authority
+
+Kind: **convention**
 
 One row per run, in the service's own database (025 SD13), written by the
 worker around the body. The worker opens it when the run starts and closes
@@ -196,6 +206,8 @@ query, a log filter, and a trace, and all three agree.
 
 ### JB6. Single-flight is enforced by the job, whatever runs it
 
+Kind: **requirement**
+
 A job declared `single_flight` takes an advisory lock named for the job in
 the service's database before doing anything else. It releases the lock
 when the run ends. Held means the run ends `skipped`. A job declared
@@ -210,6 +222,8 @@ already requires exactly this; JB6 is that rule for every job that needs
 it.
 
 ### JB7. Every job has a deadline, honours cancellation, and a long job resumes
+
+Kind: **requirement**
 
 A run past its declared `deadline` is killed by whatever runs it, and the
 job is written on the assumption that this will happen. On `SIGTERM`,
@@ -230,6 +244,8 @@ holds the lock the next migration is waiting on.
 
 ### JB8. For a periodic job, absence is the failure
 
+Kind: **requirement**
+
 A per-event job that stops being run shows a growing queue. A periodic job
 that stops being run shows nothing at all: no error, no log line, no failed
 run. A run that never started produced none of those. So a periodic job
@@ -244,6 +260,8 @@ fails every night is stale under this rule.
 
 ### JB9. A job produces through the outbox and reads only its own service's database
 
+Kind: **requirement**
+
 Anything a job needs another service to know becomes a message under 055
 AM4, written to the outbox in the same transaction as the effect. So a
 job's fan-out is exactly as reliable as its work. Anything another service
@@ -254,6 +272,8 @@ lets the next job consume it. That message is the only orchestration this
 standard admits; a workflow engine is not.
 
 ### JB10. A backfill is a long, single-flight, on-demand, idempotent job, and never a migration
+
+Kind: **convention**
 
 A schema change that needs existing rows populated ships as an expand
 migration (025 SD4) followed by a backfill job. The migration never carries

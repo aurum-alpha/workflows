@@ -24,6 +24,8 @@ payload.
 
 ### AE1. An audit event is data, not a log line
 
+Kind: **requirement**
+
 An audit event and a log line are different things with different readers:
 
 | | Log line (SC2) | Audit event |
@@ -59,6 +61,8 @@ named by config and swappable per deploy, like every other table the product
 owns.
 
 ### AE2. One event shape, and actor is not target
+
+Kind: **convention**
 
 Every audit event is the same object, whatever produced it:
 
@@ -123,6 +127,8 @@ capacity it was done in, and this member is where that name is queryable.
 
 ### AE3. The action names the permission that authorized it
 
+Kind: **convention**
+
 `action` is `resource.verb`, matching the RBAC permission format exactly:
 `^[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$`, the same pattern
 [`070-rbac.md`](070-rbac.md) RB2 pins.
@@ -171,6 +177,8 @@ a permission then returns what was done under it and what was refused.
 
 ### AE4. An audit event is self-contained, immutable, and outlives its subject
 
+Kind: **requirement**
+
 An audit row is read years after it is written. By then the user has been
 deleted, the record renamed, the role redefined, and the tenant offboarded.
 **A row that must join to living tables to be legible is not an audit trail; it
@@ -208,6 +216,8 @@ to carry, applied to the store that keeps things longest.
 
 ### AE5. The floor: what must emit an event
 
+Kind: **requirement**
+
 An act is auditable when a person, later, could reasonably need to know it
 happened. That is a judgment, so the standard states a floor that is not:
 
@@ -235,6 +245,8 @@ The review question this puts on a diff, in the words a reviewer asks it:
 **this route destroys something; where is the audit event?**
 
 ### AE6. Append-only discipline is required; hash chaining is not
+
+Kind: **requirement**
 
 **This standard requires append-only storage discipline, and does not require
 tamper-evidence**.
@@ -292,6 +304,8 @@ only, and AE4 governs every later change.
 
 ### AE7. The product sets its retention period, and one operation applies it
 
+Kind: **convention**; the period: **trade-off**
+
 **Audit events are tenant-scoped data**, held under the same isolation rules as
 any other tenant data: the [structured-data standard](025-structured-data.md)'s.
 A query that can read another tenant's audit rows is the same defect as one
@@ -324,6 +338,8 @@ subcommand fails visibly in its own deployment.
 
 ### AE8. The event is written with the change, or the failure is loud
 
+Kind: **requirement**
+
 The value of an audit trail is the inference *nothing happened, because there is
 no event*. That inference is only sound if a change cannot commit without its
 event.
@@ -353,6 +369,8 @@ because it is trusted.
 
 ### AE9. An audit event is produced by the service, and a client produces none
 
+Kind: **requirement**
+
 A browser or a native client never writes an audit event. It has no clock the
 service trusts, no actor it can prove, and no transaction to share. The service
 records the act at the moment it performs it, with the actor it authenticated.
@@ -362,6 +380,8 @@ an audit event from a caller. A history screen renders what a service route
 reads from the audit store, under a declared permission.
 
 ### AE10. `actor.ip` is the socket peer unless a declared proxy forwarded it
+
+Kind: **requirement**
 
 A forwarding header is the caller's to write unless a trusted hop wrote it.
 The service reads one only when the connection peer is a proxy the product
@@ -377,6 +397,8 @@ overwrites with the client's address on every request. A product reads no
 other variable for it, and the platform's audit module parses it.
 
 ### AE11. Redaction is a rare exception a product builds in code
+
+Kind: **trade-off**
 
 **By default no event is ever changed** (AE4). Redaction is the one
 exception. It blanks the identification of one named person in events that

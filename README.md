@@ -15,11 +15,11 @@ the same problem two ways is not diversity. It is the absence of an opinion.**
 
 Every application faces two kinds of decision, and only one of them is its own.
 
-The first kind: which pagination style, which error envelope, which identifier
+The first kind: which field casing, which error envelope, which identifier
 format, where the session lives, what an audit row contains. These are real
 decisions, decided badly more often than not. **No particular product's problem
-has an opinion about them.** Cursor pagination over offset makes an invoicing
-system no better or worse at invoicing. The choice still has
+has an opinion about them.** One error envelope over another makes an
+invoicing system no better or worse at invoicing. The choice still has
 to be made. So each repository makes it alone, differently, at the cost of an
 argument that has already been had elsewhere.
 
@@ -32,7 +32,8 @@ So the purpose, in three steps:
 1. **Remove the arbitrary decision from every repository** wherever it is not
    material to that application's purpose or domain. The aim is not uniform
    choices for their own sake. A decision that could go either way goes one way
-   once, here, with the reasoning written down.
+   once, here, with the reasoning written down. Where the right answer does
+   depend on the product, the standard says when each option fits.
 2. **Each repository then spends its judgment on business logic**: the domain,
    the workflow, the thing that is specific to it.
 3. **The standards make development faster, not slower.** The decisions they
@@ -92,6 +93,37 @@ Write rules against acts, then make something fail when the act is wrong.
   quietly assumed. A rule that resists a checker gets the next best thing: a
   review question someone has to answer, not a line someone has to remember.
 
+### Three kinds, and what each one asks of a product
+
+The tier says how a rule is held. The **kind** says what breaking it costs. A
+reader who finds a product outside a rule learns from the kind whether that is
+urgent.
+
+| Kind | The test | To depart from it |
+|---|---|---|
+| **requirement** | Break it and the product is unsafe, loses data, gives wrong answers, or fails the people and programs that rely on it. | Not permitted. |
+| **convention** | Another choice works as well. The value is that everyone makes the same one. | The repository states the departure and its reason in its **Conventions**. |
+| **trade-off** | The right answer depends on the product. | Nothing to depart from. The rule names the options and when each one fits. The product picks one, and records it where the rule says. |
+
+**Each rule states its kind on the line under its heading**, and its ledger
+row repeats it. The kind is that of the act the title names. Where one clause
+is of another kind, the line names that clause and its kind.
+
+Three things the kind does not change:
+
+- **Every rule binds.** A convention is followed until a departure is written
+  down. A trade-off is open only among the options its rule names.
+- **A gate holds its rule whatever the kind.** A written departure from a gated
+  convention does not turn the check green.
+- **The names, numbers and paths inside a requirement are its conventions.** A
+  session that ends is the requirement. The eight hours is the number we
+  chose.
+
+**A requirement that is review only is the first candidate for a gate.**
+
+**A trade-off says when each option fits.** A rule that leaves the reader to
+work that out is not finished.
+
 ### A new standard's rules start review-only and name their gates
 
 Landing a standard and landing its enforcement in one change is how standards
@@ -99,7 +131,8 @@ stall. So the sequence is fixed:
 
 1. The standard lands with every rule registered in
    [`standards/999-enforcement.md`](standards/999-enforcement.md), at the tier
-   that rule actually holds. For a new standard that is usually **review only**.
+   that rule actually holds, and with its kind. For a new standard the tier is
+   usually **review only**.
 2. Each rule names, in that ledger, **the gate it is eventually getting**. Or it
    states plainly that it resists one and will stay review-only.
 3. Promoting a rule to gated is its own change, and the ledger row moves with it.
@@ -297,7 +330,7 @@ document, and still will after ten more standards land.
 | `038` | FF | [`038-feature-flags.md`](standards/038-feature-flags.md) | Feature flags: OpenFeature, a declared flag with a kind and a lifetime, never an authorization input | review, corpus written |
 | `040` | OC | [`040-observability.md`](standards/040-observability.md) | Observability transport and context propagation: W3C trace context, the id vocabulary, OTLP | review, corpus written |
 | `045` | PF | [`045-performance.md`](standards/045-performance.md) | Performance over time: production telemetry as the record, benchmarks on a quiet runner against committed baselines, e2e ceilings, profilers for diagnosis only | review only |
-| `050` | HA | [`050-http.md`](standards/050-http.md) | Service interfaces: protocol selection (HTTP, gRPC, SSE, WebSocket), OpenAPI, RFC 9457 errors, cursor pagination, versioning, idempotency, backpressure, snake_case wire naming, immutable error codes | review, corpus written |
+| `050` | HA | [`050-http.md`](standards/050-http.md) | Service interfaces: protocol selection (HTTP, gRPC, SSE, WebSocket), OpenAPI, RFC 9457 errors, the three forms of pagination and when each fits, versioning, idempotency, backpressure, snake_case wire naming, immutable error codes | review, corpus written |
 | `055` | AM | [`055-messaging.md`](standards/055-messaging.md) | Async messaging: CloudEvents 1.0 as the envelope, at-least-once with inbox and outbox, workers not timers, Standard Webhooks signing in and out | review, corpus written |
 | `057` | JB | [`057-jobs.md`](standards/057-jobs.md) | Jobs: the unit of work, its key, three duplicate policies, the declaration, the run record | review, corpus written |
 | `058` | NF | [`058-notifications.md`](standards/058-notifications.md) | Notifications: the record as truth, a three-job pipeline, consent per category per channel, the security floor | review, corpus written |

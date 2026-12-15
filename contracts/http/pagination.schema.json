@@ -1,17 +1,17 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://contracts.aurumalpha.dev/http/pagination.schema.json",
-  "title": "Aurum Alpha collection envelope",
-  "description": "The cursor-paginated collection response. Governed by standards/050-http.md HA3. schemaVersion 1 — evolves additively per PC6.",
+  "title": "Aurum Alpha collection envelopes",
+  "description": "The two collection responses of standards/050-http.md HA4: 'collection' for a cursor-paged or whole list, 'page' for a page-number table. schemaVersion 1 — evolves additively per PC6.",
   "$defs": {
     "cursor": {
       "type": "string",
-      "description": "Opaque to every consumer (HA3, and 020-identifiers.md IP3 for the same reason ids are opaque): the server generates it, the client echoes it, nobody parses it. A client that decodes a cursor has coupled itself to a query plan.",
+      "description": "Opaque to every consumer (HA4, and 020-identifiers.md IP3 for the same reason ids are opaque): the server generates it, the client echoes it, nobody parses it. A client that decodes a cursor has coupled itself to a query plan.",
       "minLength": 1
     },
     "collection": {
       "type": "object",
-      "description": "A page of a collection. next_cursor null means the end, unambiguously; an empty data array with a non-null cursor is legal, because filtering can empty a page.",
+      "description": "A page of a cursor-paged collection, or a whole list, which always answers next_cursor null. next_cursor null means the end, unambiguously; an empty data array with a non-null cursor is legal, because filtering can empty a page.",
       "properties": {
         "data": {
           "type": "array",
@@ -26,6 +26,33 @@
         }
       },
       "required": ["data", "next_cursor"]
+    },
+    "page": {
+      "type": "object",
+      "description": "One numbered page of a table a person reads (HA4). A page past the end is an empty data array with the true total. It carries no next_cursor: an endpoint serves one form.",
+      "properties": {
+        "data": {
+          "type": "array",
+          "description": "The page's items. Empty past the last page."
+        },
+        "page": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "The page served, counted from 1."
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "The page size the server applied, after clamping the one requested."
+        },
+        "total": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Every row the filter matches, across all pages."
+        },
+        "next_cursor": false
+      },
+      "required": ["data", "page", "limit", "total"]
     }
   }
 }

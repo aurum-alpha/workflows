@@ -20,6 +20,8 @@ send and the provider's status reports are AM1 envelopes. The jobs are
 
 ### NF1. A notification is a message to a person, through a channel, about an event
 
+Kind: **convention**
+
 **The recipient is a person with an identity record, addressed by user
 public id. The channel is one of five, and the cause is a 055 event**. A
 recipient is never an address, a role or a list. An address is resolved
@@ -41,6 +43,8 @@ adapter, no receipt. **Operator alerts are not notifications**: a page about
 a failing job goes to a rota through 040's alerting.
 
 ### NF2. The pipeline is three jobs and two messages, under 055 and 057
+
+Kind: **convention**
 
 ```
 domain event (055 AM1)
@@ -92,6 +96,8 @@ rows past their category's retention. All run in the pool or jobs image
 
 ### NF3. The record is the source of truth for *did we tell them*, and it is the service's
 
+Kind: **convention**
+
 **One row per recipient per channel per notified event, in the service's
 own database, shaped by
 [`notification.schema.json`](../contracts/notifications/notification.schema.json)**.
@@ -130,6 +136,8 @@ alert.
 
 ### NF4. The recipient is a public id, and the address is resolved at send time
 
+Kind: **convention**
+
 **A notification names a person by user public id, and `notify.send`
 resolves the channel's address from the identity record at the moment of
 sending**. The address is 060 AU3's matching key and display attribute and
@@ -149,6 +157,8 @@ carries, as `channelAddress` in
 [`preference.schema.json`](../contracts/notifications/preference.schema.json).
 
 ### NF5. Two classes, declared categories, and consent per category per channel
+
+Kind: **requirement**
 
 **Every notification is `transactional` or `optional`, and belongs to a
 category the repository declares. An optional notification is sent only
@@ -200,6 +210,8 @@ header; every notification email carries `Auto-Submitted: auto-generated`
 
 ### NF6. The security floor notifies regardless of preference
 
+Kind: **requirement**
+
 **Some acts are told to the account holder whatever they have asked for. A
 person told is the only detector for an act performed by an authorized
 actor who was not the person**. They are category `security`,
@@ -225,6 +237,8 @@ alerts (NF3).
 
 ### NF7. Suppression is a state on the address, and erasure leaves nothing
 
+Kind: **requirement**
+
 **A hard bounce suppresses the address for every class. A complaint
 suppresses optional on that address. An erasure removes the person from the
 pipeline**. Suppression is state on the identity record's channel address
@@ -245,6 +259,8 @@ data. Marketing's opt-in default makes it unnecessary: a returning person
 is a new identity whose optional consent starts at the declared defaults.
 
 ### NF8. Templates are files in the repository, rendered at send time in the recipient's locale and zone
+
+Kind: **convention**
 
 **A template is a file tree in the repository, one file per template id,
 locale and channel part, versioned with the code. `notify.send` renders it
@@ -285,6 +301,8 @@ the service's credential, never inline.
 
 ### NF9. Authorization is checked at render time, and links require authentication
 
+Kind: **requirement**
+
 **A notification carries no data the recipient could not read at the moment
 it is sent**. Before rendering, `notify.send` runs 070's
 `check(recipient, permission, scope)` against the event's subject. The
@@ -305,6 +323,8 @@ a card's last four digits, never its number.
 
 ### NF10. Repeats collapse, optional is rate-limited, and quiet hours are the recipient's
 
+Kind: **convention**
+
 **A collapse key** on the event names the thing reported. Repeats of one
 key to one recipient on one channel within the category's window (default
 `PT15M`) produce one message, and the later rows are `collapsed`. **A rate
@@ -324,6 +344,8 @@ the recipient's zone as 057 classifies `digest.schedule`. The categories it
 summarises declare `in_app` alone for their immediate path.
 
 ### NF11. The provider is behind one adapter, and a vendor swap is configuration
+
+Kind: **convention**
 
 **Every provider is an adapter behind one interface per channel, chosen by
 configuration. Domain code imports no vendor SDK, and no server image holds
@@ -355,6 +377,8 @@ none. Browser push is [RFC 8030](https://www.rfc-editor.org/rfc/rfc8030),
 protocol behind the adapter.
 
 ### NF12. The in-app channel is the service's API, with cursor paging and SSE
+
+Kind: **convention**
 
 **In-app notifications are the recipient's own `in_app` records, served by
 the service under [`050-http.md`](050-http.md)**. `notify.send.in_app` marks

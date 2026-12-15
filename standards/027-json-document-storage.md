@@ -20,6 +20,8 @@ reason. That is the hybrid model.
 
 ### DS1. The relational store is the system of record, and a document store is admitted by declaration
 
+Kind: **trade-off**
+
 **Every entity the product owns has its authoritative row in the relational
 store. A document store is admitted only for data that is a document by
 nature, and only after the JSON column has been found insufficient. It is
@@ -75,6 +77,8 @@ and is not a document store under this document.
 
 ### DS2. A document store is derived or primary, and most are derived
 
+Kind: **trade-off**
+
 **Every admitted store is declared in one of two roles, and the role decides
 whether its loss is an incident or an inconvenience.**
 
@@ -98,6 +102,8 @@ primary by accident.
 
 ### DS3. Which structured-data rules transfer, and which do not
 
+Kind: **convention**
+
 [`025-structured-data.md`](025-structured-data.md) says its rules do not
 transfer to a document store by analogy. This rule says which transfer, by
 argument. It says which are left behind because the property they protect
@@ -106,7 +112,7 @@ does not exist here:
 | 025 rule | Here | Why |
 |---|---|---|
 | SD1, the query is authored text | **Transfers in its reasoning.** The query is written in the engine's own language (a query document, a search DSL body, a path expression), committed as text, bound to values through the driver, and read in review as it will run. No object-document mapper writes it at runtime; a thin mapper from document to language type is admitted, as SD1 admits a row mapper. | The review, debugging and profiling surface is the query; and operator injection through a document engine's query language is injection: a value never enters a query by string assembly, and an untrusted key never becomes an operator. |
-| SD1, keyset paging | **Transfers verbatim.** Paging is `id > $cursor ORDER BY id LIMIT n` on the UUIDv7 id (DS4), never a skip count. | A skip is linear in what it skips and unstable under writes. |
+| SD1, the paging query | **Transfers verbatim.** A cursor is `id > $cursor ORDER BY id LIMIT n` on the UUIDv7 id (DS4). A skip count serves a page-number endpoint alone, within HA4's depth limit. | A skip is linear in what it skips and unstable under writes, in any engine. |
 | SD2, an ordered `.sql` file | **Does not transfer.** There is no DDL, so there is no ordered history of it; DS6 and DS7 do what a migration did. | The artifact SD2 binds does not exist. |
 | SD3, the migrate image and the credential split | **Changes shape.** The collection and index declaration is applied by a deployment-step job before rollout, under a declaration credential the runtime never holds (DS7). | The property survives: schema change is a discrete step, never at boot, under a credential the server cannot use. |
 | SD4, expand-only | **Transfers in its reasoning.** A field is added within a version; a version is bumped over three releases; a rewrite is a backfill (DS6, DS7). | Rollback is safe only when the previous release's reader accepts what the current one wrote. |
@@ -121,6 +127,8 @@ does not exist here:
 | SD13, private to its service; tested on the real engine | **Transfers verbatim.** One service, one store, one credential, every process holding it built from the one repository; tests run against the engine the product runs, never an in-memory stand-in. | A shared collection is a shared table with a different name; a query proven against a substitute is a different query proven. |
 
 ### DS4. A document is identified and scoped the way a row is
+
+Kind: **convention**; the isolation fields: **requirement**
 
 **The document's id is the public id of the entity it describes where it
 describes one, and a UUIDv7 minted for it otherwise. It is stored in the
@@ -148,6 +156,8 @@ the finding.
 
 ### DS5. Every document carries the envelope
 
+Kind: **convention**
+
 **Whatever else a document holds, it carries the five fields of
 [`document-envelope.schema.json`](../contracts/json-document-storage/document-envelope.schema.json)
 at its top level:**
@@ -168,6 +178,8 @@ envelope of a document whose version it does not know and refuse it by name
 (DS6). Nothing in the envelope is a soft-delete marker: SD12 transfers.
 
 ### DS6. The schema lives in the documents, and a reader honours a version window
+
+Kind: **requirement**
 
 **A document store has no schema to migrate. So the schema is versioned per
 collection, and every document says which version it is. The discipline SD4
@@ -209,6 +221,8 @@ JB1's rule for a document.
 
 ### DS7. A rewrite is a backfill job, and the declaration is applied at deployment
 
+Kind: **convention**
+
 **Existing documents are rewritten by a job under 057 JB10, and never by a
 script. The job is long, single-flight, on demand, idempotent and
 rate-bounded, in keyset batches of the id, run until it reports nothing
@@ -235,6 +249,8 @@ steps, so it has no ordered file history. The run record of
 `documents.declare` per release is the history.
 
 ### DS8. A derived store is rebuilt by a job, its freshness is watched, and it is not backed up
+
+Kind: **convention**
 
 **A derived store is written by a projection and recreated by a rebuild, both
 jobs, both declared in the admission by name.**
@@ -264,6 +280,8 @@ jobs, both declared in the admission by name.**
 
 ### DS9. An engine is admitted by a storage-profile entry
 
+Kind: **convention**
+
 **No engine is mandated, and no engine is admitted until
 [`storage-profiles.json`](../contracts/json-document-storage/storage-profiles.json)
 carries its entry**, in the form [`025-structured-data.md`](025-structured-data.md)
@@ -283,6 +301,8 @@ it lands in, and why the obvious alternative is wrong. An entry fixes:
   as a single implementation.
 
 ### DS10. A document is not a blob, and a blob is not a document
+
+Kind: **convention**
 
 **A document body larger than 256 KiB is a blob under
 [`026-blob-storage.md`](026-blob-storage.md), and the document carries the

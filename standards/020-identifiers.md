@@ -16,6 +16,8 @@ business until the value is serialized.
 
 ### IP1. Internal keys never leave the service
 
+Kind: **requirement**
+
 A database's integer primary and foreign keys are an implementation detail
 of storage. They do not appear in URLs, API payloads, events, logs, or
 anything else that leaves the service.
@@ -52,6 +54,8 @@ never surfaces under the name `id`. Column types are SD7 of
 [`025-structured-data.md`](025-structured-data.md).
 
 ### IP2. The public id format table
+
+Kind: **convention**
 
 What the id is for decides which format it takes, not what the first library
 to hand generated. There are three cases. Part A is the id that addresses a
@@ -145,6 +149,8 @@ key. It never appears in a URL path, a grant scope or an audit `target.id`.
 
 ### IP3. Ids are opaque
 
+Kind: **requirement**
+
 No consumer parses meaning out of an identifier. The timestamp inside a
 UUIDv7 is an index-locality property, not an API, and nothing reads it
 back. The prefix on a display handle is for the person reading a screen. A
@@ -154,6 +160,8 @@ comparison, byte for byte. That is also why wire forms are pinned to one
 case: a consumer that case-folds ids has invented a second equality.
 
 ### IP4. Timestamps are RFC 3339 UTC, and a date is not a timestamp
+
+Kind: **requirement**
 
 The rule is three stages, and the direction matters:
 
@@ -201,6 +209,8 @@ Calendar dates use `DATE`. Other engines state their profile in the
 
 ### IP5. Money is integer minor units plus an explicit currency
 
+Kind: **requirement**
+
 A monetary amount on the wire is two fields that travel together: an
 **integer count of minor units** and an **ISO 4217 uppercase currency
 code**. For example, `{"amount": 1999, "currency": "USD"}` is $19.99.
@@ -216,6 +226,8 @@ of the capability that needs it; this rule forbids floats and implied
 currencies, not precision.
 
 ### IP6. A duration is an ISO 8601 duration
+
+Kind: **convention**
 
 A span of time on the wire is an **ISO 8601 duration string**:
 `PnYnMnWnDTnHnMnS`. For example, `P1D` is a day and `PT4H` is four hours.

@@ -13,6 +13,8 @@ that output, and it is green.
 
 ### DC1 — a command name means the same thing in every repository
 
+Kind: **convention**
+
 `dev:client` starts the client's development server. It does that in a
 repository whose backend is Express, in one whose backend is Go, and in one
 whose backend is PHP. The name says what the command does. It does not describe
@@ -28,6 +30,8 @@ The rule protects the reader, who moves between repositories without learning
 a vocabulary per repository.
 
 ### DC2 — a script's body is the invocation its gate runs
+
+Kind: **convention**
 
 Not equivalent to it. Not a superset of it. Not a friendlier version of it. It
 is the same command, minus the `pnpm exec` prefix a script does not need. The
@@ -52,6 +56,8 @@ of a number the job never compares against a threshold.
 
 ### DC3 — the repository's shape decides which commands exist
 
+Kind: **convention**
+
 It is not a fixed list applied to everything. A package that builds a client
 has `build`, a server has `build:server`, and a TypeScript library has
 `build:lib`. One with a Node server has `start`, `dev:server` and an
@@ -70,11 +76,15 @@ stay untouched.
 
 ### DC4 — no second name for a command that already has one
 
+Kind: **convention**
+
 Two names for one string is drift that does not announce itself. Both keep
 working, so nothing fails. The repository now has two answers to one question.
 Where a name is wrong, rename it. Do not add the right one beside it.
 
 ### DC5 — a script never reaches a local binary through the package manager
+
+Kind: **convention**
 
 Examples: `pnpm vitest`, `npm run build` inside another script, `npx
 drizzle-kit`. The binary is already on `PATH`. The prefix costs a process, and
@@ -86,6 +96,8 @@ dev:server` is correct.
 
 ### DC6 — a repository is permitted to add commands, under the same rules
 
+Kind: **convention**
+
 Nothing here forbids a repository-specific script. `generate-erd` is real work
 that belongs to one repository. Three things it cannot do. It cannot take a
 canonical name for something else. It cannot duplicate a canonical command
@@ -93,6 +105,8 @@ under a different name. It cannot reach a binary through the package
 manager.
 
 ### DC7 — a document naming a command names one that exists
+
+Kind: **convention**
 
 An `AGENTS.md`, a `README`, a Dockerfile comment or an operations runbook prints
 commands. Each one is a claim a reader will act on.

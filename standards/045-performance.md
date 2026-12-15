@@ -23,6 +23,8 @@ a trend in the runner's load.
 
 ### PF1. Production telemetry is the record of performance over time
 
+Kind: **convention**
+
 **An HTTP service emits `http.server.request.duration`.** It is a histogram in
 seconds. Its attributes are the ones the OpenTelemetry HTTP semantic
 conventions name: `http.request.method`, `http.route` and
@@ -54,6 +56,8 @@ histogram, named for the operation.
 
 ### PF2. A product names its hot paths, and each one has a benchmark
 
+Kind: **convention**
+
 **A hot path is a code path whose cost a user feels on every request that
 reaches it.** A product names its own. Typical ones are a request's
 authorization check, a serializer on a list endpoint, and the query builder
@@ -82,6 +86,8 @@ history of the file is the history of the product's accepted costs.
 
 ### PF3. Benchmarks run on a schedule, on a quiet runner
 
+Kind: **convention**
+
 **A quiet runner runs one job at a time, on hardware it does not share.** Its
 CPU frequency is fixed where the host allows it. Every run lands on the same
 machine class. `vars.RUNNER_BENCH` names it, following the
@@ -102,6 +108,8 @@ describes.
 
 ### PF4. A benchmark regression opens an issue, and does not block a merge
 
+Kind: **convention**
+
 The nightly run that finds a regression opens one issue per regressed
 benchmark. The issue goes to the work queue the repository's `AGENTS.md`
 names. A second night with the same regression updates that issue and does not
@@ -118,6 +126,8 @@ when a pull request moves the baseline under PF2.
 
 ### PF5. The e2e stack catches gross regressions, against generous ceilings
 
+Kind: **convention**
+
 Where a product runs its full stack in CI, the e2e suite times a small set of
 named requests. Each one has a ceiling: an absolute duration, set at about
 five times its observed median on the CI runner.
@@ -131,6 +141,8 @@ The ceilings sit in the e2e suite beside the requests they time. A ceiling
 moves in a pull request that says why, like a PF2 baseline.
 
 ### PF6. A profiler diagnoses one request and tracks nothing
+
+Kind: **convention**
 
 A profiler answers why one request is slow. SPX, pprof and a browser's
 performance panel are profilers. **A profiler is a local opt-in tool**, turned

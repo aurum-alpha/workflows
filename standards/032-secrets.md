@@ -21,6 +21,8 @@ which is its domain.
 
 ### SE1. A secret reaches a process as configuration does, and never through a vendor SDK
 
+Kind: **convention**
+
 **A secret reaches a process in its environment, delivered by the platform
 before the process starts; application code never fetches one**. Delivery is
 [factor III](https://12factor.net/config), unchanged. The OCI runtime offers
@@ -50,6 +52,8 @@ operator or a volume driver that renders the store into the environment is
 the platform's mechanism, on the other side of the variable.
 
 ### SE2. Every secret is declared, and the declaration is the source of truth
+
+Kind: **convention**
 
 **A service carries a declaration of every secret any of its processes reads.
 It is one file per service, `secret-declaration.json`, at the root of the
@@ -110,6 +114,8 @@ What reads it, and why:
 
 ### SE3. A secret's name states its subject and its kind
 
+Kind: **convention**
+
 **The variable is `<SUBJECT>_<KIND>`**. The subject is the backing service's
 logical name in `SCREAMING_SNAKE_CASE`, identical in every environment. The
 kind is one of a closed set, and comes last:
@@ -138,6 +144,8 @@ forbids, with a variable name for a disguise. Per
 under one name, never in which name is read.
 
 ### SE4. No secret value enters the repository, at any point in its history
+
+Kind: **requirement**
 
 **No file in the repository carries a secret value, in any commit, ever**.
 The rule is about history rather than the working tree because a repository
@@ -169,6 +177,8 @@ has every commit, and a later removal removes it from none of them.
   repository that has many and destroys the evidence of when it arrived.
 
 ### SE5. A secret is never in an image, a log line, a URL or an error body, and it is recognised by declaration
+
+Kind: **requirement**
 
 **Not in an image**. Nothing secret is present at build; the secret reaches
 the process at start (SE1). A Dockerfile `ENV` or `ARG` naming a variable of
@@ -221,6 +231,8 @@ string in both places.
 
 ### SE6. One credential per backing service per service, the least per image, and platform-issued before static
 
+Kind: **requirement**
+
 **One credential per backing service per service** (the Terms' *credential*).
 A second key to the same provider is a second thing to rotate and a second
 thing to leak. It is a second answer to which credential this service *is*.
@@ -253,6 +265,8 @@ backing services cannot meet is a standard ignored there.
 
 ### SE7. Every secret has an owner and a maximum age, and rotation never needs a code change
 
+Kind: **requirement**
+
 **Every static secret declares who owns it and how old it can get**. The
 default is ninety days and the ceiling is a year. A credential older than
 that has outlived the people who knew where it was used. The platform's
@@ -278,6 +292,8 @@ procedure **is exercised by the rotation itself**: the check that catches a
 stale secret catches an unrun one.
 
 ### SE8. A leak is answered by rotation first, investigation second, and an audit event, and never by rewriting history
+
+Kind: **requirement**
 
 **When a secret is known or suspected to have left its declared places, the
 first act is to rotate it**. Not to find out how it got there, and not to
@@ -311,6 +327,8 @@ holds for a repository arriving.
 
 ### SE9. Local development and the pipeline use their own secrets, and `.env.example` is the contract
 
+Kind: **requirement**
+
 **A developer's machine never holds a production secret, and neither does a
 pipeline that is not deploying**. Development runs against development
 backing services: a database, a cache, a mail sink, a mock provider. The
@@ -343,6 +361,8 @@ fails for that reason, visibly. It fails in a job that only uploads or
 publishes, which is the split 010 draws.
 
 ### SE10. The store renders into the environment through the runtime's own mechanism, and there is one store per platform
+
+Kind: **convention**
 
 SE1 says a process sees a variable and never fetches. This rule pins how the
 variable gets there: the class of mechanism per runtime, and the properties

@@ -26,6 +26,8 @@ receiver already knows.
 
 ### AM1. A message is a CloudEvent, under this profile
 
+Kind: **convention**
+
 Every message is a **CloudEvents 1.0 event in JSON structured format**:
 between services, from a service to itself, to or from a third party. The
 choices the specification leaves open are pinned as follows:
@@ -62,6 +64,8 @@ whenever anything does.
 
 ### AM2. The transport is not the contract
 
+Kind: **trade-off**
+
 **This document pins the message and says nothing about what carries it**.
 Each of these is an admitted transport, chosen per product for its actual
 needs: a broker, a cloud queue, a stream, an HTTP `POST`. So is a table in
@@ -81,6 +85,8 @@ push. And **the transport is an attached resource** in the sense of
 configuration, swappable per deploy, and never assumed to be in-process.
 
 ### AM3. Delivery is at-least-once, and the consumer is idempotent
+
+Kind: **requirement**
 
 **Every transport admitted here delivers a message at least once, and no
 transport delivers it exactly once end to end**. A consumer that crashes
@@ -127,6 +133,8 @@ than on the wire.
 
 ### AM4. A message is produced in the transaction that caused it
 
+Kind: **requirement**
+
 **A producer never publishes a message its state change did not commit,
 and never commits a state change whose message was not captured**. Both
 failures are ordinary. Publish, then fail to commit, and a consumer acts
@@ -156,6 +164,8 @@ relay.
 
 ### AM5. Failure is bounded and visible
 
+Kind: **requirement**
+
 A message a consumer cannot process is not retried forever, is not dropped
 silently, and does not stop the messages behind it.
 
@@ -183,6 +193,8 @@ silently, and does not stop the messages behind it.
   letter can be traced back to the request that produced it.
 
 ### AM6. Work outside a request is a consumer, in a worker
+
+Kind: **requirement**
 
 **A message triggers background work, and a consumer running in a worker
 process performs it.** A timer inside the HTTP process does not. A timer
@@ -223,6 +235,8 @@ says how the message travels.
 
 ### AM7. A webhook leaving is a signed CloudEvent
 
+Kind: **convention**; the signature: **requirement**
+
 A message delivered to a third party is **the AM1 envelope, in structured
 mode over HTTP `POST` with `Content-Type: application/cloudevents+json`,
 signed per Standard Webhooks**:
@@ -258,6 +272,8 @@ handshake is admitted where a receiver implements it and never required.
 The signing contract already gives what the handshake is for.
 
 ### AM8. A webhook arriving is verified, recorded, and then processed
+
+Kind: **requirement**
 
 A message from a third party enters through an endpoint that does exactly
 four things, in this order:

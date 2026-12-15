@@ -28,6 +28,8 @@ granting a role.
 
 ### BL1. The catalog is a file in the repository, and the provider is provisioned from it
 
+Kind: **convention**
+
 **Every plan, price, interval, currency, trial length and entitlement the
 product sells is declared in one versioned file in the repository**. That file
 is validated against
@@ -75,6 +77,8 @@ from a public, cacheable, unauthenticated read the product's OpenAPI document
 names ([`050-http.md`](050-http.md) HA2).
 
 ### BL2. The subscription is a projection of an append-only ledger
+
+Kind: **convention**
 
 **One subscription per tenant, and it is a projection: it is written only by
 applying a ledger row**. The ledger is the truth. The projection is the
@@ -127,6 +131,8 @@ arrive in the provider's events under BL6 and the projection mirrors them.
 
 ### BL3. An entitlement is one of four kinds, and nothing is per user
 
+Kind: **convention**
+
 **What separates the kinds is what the code does with the value**. That is why
 the set is closed and four rather than three or seven.
 
@@ -172,6 +178,8 @@ different table:
   to be.
 
 ### BL4. The check is a pure function, run in a fixed order, and its decision carries a reason
+
+Kind: **convention**
 
 ```
 entitlementsFor(catalog, subscription, ledger[], overrides[], at) → EntitlementSet
@@ -295,6 +303,8 @@ availability to a vendor's and answers the wrong question anyway.
 
 ### BL5. One provider adapter, chosen by configuration
 
+Kind: **convention**
+
 **Every billing provider is an adapter behind one interface, selected by an
 environment variable under [`030-service.md`](030-service.md) SC3. Domain code
 imports no vendor SDK. No server image holds a provider credential that the
@@ -337,6 +347,8 @@ through the adapter and served by the product.
 
 ### BL6. Provider events arrive as webhooks and are reconciled by a job
 
+Kind: **requirement**
+
 **Everything the provider tells the product arrives as a webhook handled per
 [`055-messaging.md`](055-messaging.md) AM8. That means verified over the raw
 body inside the adapter, re-enveloped with the provider's event id, recorded
@@ -359,6 +371,8 @@ a reason.
 The provider is polled by this job and by nothing else.
 
 ### BL7. Plan changes are made in the product, under stated policies
+
+Kind: **convention**
 
 **A plan changes through the product's own routes, and never in the provider's
 dashboard. An internal tool changes it by calling those routes over
@@ -388,6 +402,8 @@ BL10. Staff never act through a customer's session.
 
 ### BL8. A trial is a subscription state with an end date
 
+Kind: **convention**
+
 **A trial is the status `trialing` with `trial_end` on the projection and a
 `trial_started` row in the ledger**. It is domain state, not a flag and not a
 timer. The banner reads the projection, the entitlement function treats
@@ -412,6 +428,8 @@ page and the sign-up flow both read it.
 
 ### BL9. Sign-up creates the tenant, its first administrator and its subscription in one transaction
 
+Kind: **requirement**
+
 **Sign-up runs in the product**. A public surface offers the plans and hands
 the visitor across with nothing but non-personal context. That is the plan and
 a campaign source as query parameters, and a promotion code at most. It never
@@ -433,6 +451,8 @@ subscription is one the entitlement function cannot answer for, and a
 subscription with no tenant is a row nothing owns.
 
 ### BL10. Money events are audit events, and billing history is exportable
+
+Kind: **convention**
 
 **Every ledger row emits an [`080-audit.md`](080-audit.md) event in the same
 transaction** (AE8). The action is the product's declared `subscription.*`

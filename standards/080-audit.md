@@ -319,6 +319,43 @@ days. The product states its period, and the reason for it, in its
 **Conventions**. No environment variable sets it, because a period a
 deployment can change is a trail a deployment can empty.
 
+**The period follows from who can require an answer from the trail.** Where no
+one has named a number, use the default.
+
+| Period | Use it when | What it costs |
+|---|---|---|
+| **400 days**, the default | No law, contract or certification names a number. It covers a full year and a month to ask in, so a yearly review and "show me last year" both have their rows. | A question about the year before last has no answer. |
+| **Longer** | A law, a client contract or a certification names a longer period. Or the trail is evidence, such as of a payment or an approval, and the law lets a dispute over it start more than 400 days later. | Personal data is held longer, and an erasure request does not remove it ([`082-data-subject-rights.md`](082-data-subject-rights.md) DR5). A breach exposes more of it. |
+| **Shorter** | A law or a client contract sets a maximum below 400 days. | Any review less frequent than the period finds rows missing. |
+
+**A longer period takes its number from the law, contract or certification that
+sets it.** Where several apply, it is the longest of them. "To be safe" names
+no number and is not a reason.
+
+**The size of the trail is not a reason for a shorter one.** Look first at what
+it records. AE5 keeps reads out, and reads are what make a trail large.
+
+**A maximum counts the backups too.** An event deleted from the table stays in
+a backup until the backup expires. So the period and the service's erasure
+horizon ([`028-backup-and-recovery.md`](028-backup-and-recovery.md) BR5)
+together stay under the maximum.
+
+**One period covers the whole trail.** The operation takes one number, for
+every tenant and every action. A single client's contract that asks for seven
+years sets seven years for all of them. The product weighs that before it
+signs.
+
+**Where one obligation's minimum is above another's maximum, no period meets
+both.** Counsel settles that before the product ships. The product does not
+choose which one to break.
+
+**No trail is kept forever.** The audit store is declared `retain` under 082
+DR5, which refuses a basis with no expiry.
+
+**An expected obligation sets the period now.** A product that plans to be
+certified next year takes the longer period today. A period can be shortened
+on any day, and lengthening one brings back nothing already deleted.
+
 **Retention is one operation with one name**. `audit-retain` is a subcommand
 of the product image's own entry point, and the platform's audit module
 implements it. It deletes the events older than the period, and nothing else.

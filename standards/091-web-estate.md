@@ -17,6 +17,8 @@ the estate.
 
 ### WE1. A surface belongs to one of three classes, and the class fixes its identity posture
 
+Kind: **convention**
+
 A product business runs three kinds of web surface. They differ on the axes
 that matter, and **a surface is in one class only**.
 
@@ -47,6 +49,8 @@ The front door has no process, so the service contract and its live checks do
 not reach it; WE3 and WE4 govern it instead.
 
 ### WE2. The host convention is the class boundary, and the class is decidable from the name
+
+Kind: **convention**
 
 **Which class a host is in is decidable from the host name alone**. The apex
 and `www` are the front door. The default entry (`app.`) and every tenant host
@@ -85,6 +89,8 @@ customer's domain. The product's front door never reaches it. A customer
 domain pointed at the product is a product host (092), not a front door.
 
 ### WE3. The front door is a built directory, not a service, and it has environments
+
+Kind: **convention**
 
 **The front door is a directory of files produced by a build, served by an
 origin**. It holds no session, no credential, and makes no call to an
@@ -128,6 +134,8 @@ accepts an anonymous request or a key intended to be published.
 
 ### WE4. Content is data in the repository, and nothing is live without a build and a record
 
+Kind: **convention**
+
 **Copy lives in content files that components render**. A heading, a paragraph
 of positioning, a plan's description, a testimonial: each is data in the
 repository, in a format a person reads as prose. So a change to a sentence is
@@ -166,6 +174,8 @@ into a content file.
 
 ### WE5. Every surface is maintainable from its repository alone
 
+Kind: **convention**
+
 This is separation of concerns and minimal dependencies, stated as a test
 rather than as a value. A value cannot fail and a test can:
 
@@ -196,6 +206,8 @@ part company more often than they stay together.
 
 ### WE6. The seams are the existing contracts, named, and no other route crosses one
 
+Kind: **convention**
+
 Three classes touch at four seams, and **each seam is a contract another
 standard already states**. This rule names them and closes the set. A route
 between surfaces that is not one of these four is a route that crossed a class
@@ -223,6 +235,8 @@ is [`075-billing.md`](075-billing.md)'s.
 
 ### WE7. An automated actor on any surface is a workload identity
 
+Kind: **requirement**
+
 **A pipeline, a bot or an agent acting on a surface acts under an identity
 issued to the workload**. That is OIDC federation from the pipeline to the
 platform or the host, as [`032-secrets.md`](032-secrets.md) SE9 prefers. It is
@@ -244,6 +258,8 @@ customer-class actor with nobody accountable behind it, which is the posture
 WE1 refuses.
 
 ### WE8. Campaign pages live in the front door's zone
+
+Kind: **convention**
 
 A campaign page is a front door surface: anonymous, built, served by a static
 origin. That is a launch, an event, an experiment, a page with a life measured

@@ -10,7 +10,8 @@
       "schemas": {
         "problem": "https://contracts.aurumalpha.dev/http/problem.schema.json",
         "problem-type-declaration": "https://contracts.aurumalpha.dev/http/problem-type-declaration.schema.json",
-        "collection": "https://contracts.aurumalpha.dev/http/pagination.schema.json#/$defs/collection"
+        "collection": "https://contracts.aurumalpha.dev/http/pagination.schema.json#/$defs/collection",
+        "page": "https://contracts.aurumalpha.dev/http/pagination.schema.json#/$defs/page"
       },
       "checks": [
         "problem_type_agrees_with_register",
@@ -147,6 +148,41 @@
       "value": { "data": [] },
       "valid": false,
       "note": "an absent next_cursor makes the end of a list a guess (HA4)"
+    },
+    {
+      "id": "page-number-ok",
+      "def": "page",
+      "value": { "data": [{ "id": "sub_8fK2mQ7xW3pLzR" }], "page": 3, "limit": 50, "total": 101 },
+      "valid": true,
+      "note": "a person reading a table gets the total and the page they asked for (HA4)"
+    },
+    {
+      "id": "page-number-past-the-end-ok",
+      "def": "page",
+      "value": { "data": [], "page": 9, "limit": 50, "total": 101 },
+      "valid": true,
+      "note": "rows deleted while a person reads leave them past the end; the answer is an empty page and the true total, not an error (HA4)"
+    },
+    {
+      "id": "page-number-rejects-missing-total",
+      "def": "page",
+      "value": { "data": [{ "id": "sub_8fK2mQ7xW3pLzR" }], "page": 3, "limit": 50 },
+      "valid": false,
+      "note": "the total is the reason to choose this form; without it no client can work out the last page (HA4)"
+    },
+    {
+      "id": "page-number-rejects-page-zero",
+      "def": "page",
+      "value": { "data": [{ "id": "sub_8fK2mQ7xW3pLzR" }], "page": 0, "limit": 50, "total": 101 },
+      "valid": false,
+      "note": "pages count from 1; a service counting from 0 shows every client the wrong page (HA4)"
+    },
+    {
+      "id": "page-number-rejects-a-cursor-beside-it",
+      "def": "page",
+      "value": { "data": [{ "id": "sub_8fK2mQ7xW3pLzR" }], "page": 3, "limit": 50, "total": 101, "next_cursor": "eyJvIjoxMDB9" },
+      "valid": false,
+      "note": "an endpoint serves one form, so a response never carries both (HA4)"
     },
     {
       "id": "rfc9457-pinned-type-with-the-register-title-and-status-is-accepted",
@@ -454,7 +490,13 @@
       "id": "cursor-is-opaque-and-round-trips",
       "stimulus": "page through a collection using only the returned next_cursor",
       "expect": { "every_item": "returned exactly once", "termination": "next_cursor null" },
-      "note": "the property offset pagination cannot hold over a changing collection (HA4)"
+      "note": "the property page numbers cannot hold over a changing collection, and the reason a program reads by cursor (HA4)"
+    },
+    {
+      "id": "page-number-order-is-total",
+      "stimulus": "on a page-number endpoint, give many rows the same sort value and read every page while nothing writes to the set",
+      "expect": { "every_item": "returned exactly once", "items_read": "equal to total" },
+      "note": "a sort with no unique last key lets equal rows change places between requests, so a page repeats one and loses another with no write at all (HA4)"
     },
     {
       "id": "request-id-is-minted-and-never-read-from-the-request",

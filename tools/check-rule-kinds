@@ -1,0 +1,128 @@
+#!/usr/bin/env python3
+"""Assert that every rule states its kind, and that the ledger agrees.
+
+The charter (README.md, "Three kinds") gives a rule one of three kinds:
+requirement, convention or trade-off. The kind is written twice, under the
+rule's heading and in its ledger row, because a reader meets a rule in one
+place and sorts the rules in the other. Two copies drift. This holds them to
+one text.
+
+  K1  a numbered rule's heading is followed by its kind line:
+          Kind: **requirement**
+          Kind: **convention**; redaction: **requirement**
+  K2  a ledger row's Kind cell holds the same text, without the bold
+  K3  a rule has a ledger row, and a row with a standard's rule id has a rule
+  K4  the rule and the first ledger row with its id state the same kind
+
+A principle of the CI standard can have several ledger rows, one per clause.
+Each carries its own kind, and the first is the principle's.
+
+The charter's D rows and the agent standard's A rows are kinds in the ledger
+alone: their documents do not number their rules by those ids.
+
+What it cannot decide: whether a kind is the right one, and whether a
+trade-off says when each option fits. Those are review questions.
+
+Run:   tools/check-rule-kinds
+Exit:  0 clean, 1 findings, 2 could not ask
+"""
+
+from __future__ import annotations
+
+import argparse
+import pathlib
+import re
+import sys
+
+KINDS = ("requirement", "convention", "trade-off")
+LEDGER = "999-enforcement.md"
+HEADING = re.compile(r"^### ([A-Z]{2}\d+|\d+)(?:\.| —) ")
+ROW = re.compile(r"^\| ([A-Z]{1,2}\d+|\d+|—) \| ")
+LEDGER_ONLY = re.compile(r"^[AD]\d+$")
+
+
+def well_formed(kind: str) -> bool:
+    """`<kind>`, then any number of `; <clause>: <kind>`."""
+    first, *clauses = kind.split("; ")
+    if first not in KINDS:
+        return False
+    return all(c.rpartition(": ")[0] and c.rpartition(": ")[2] in KINDS for c in clauses)
+
+
+def rules(root: pathlib.Path) -> tuple[dict[str, tuple[str, str]], list[str]]:
+    """Every numbered rule: id -> (where, kind)."""
+    found: dict[str, tuple[str, str]] = {}
+    findings = []
+    for path in sorted((root / "standards").glob("*.md")):
+        if path.name == LEDGER:
+            continue
+        lines = path.read_text(encoding="utf-8").splitlines()
+        for n, line in enumerate(lines):
+            match = HEADING.match(line)
+            # Only the CI standard numbers its rules with bare numbers.
+            if not match or (match[1].isdigit() and not path.name.startswith("010-")):
+                continue
+            where = f"standards/{path.name}:{n + 1}"
+            stated = next((x for x in lines[n + 1:] if x.strip()), "")
+            kind = stated.removeprefix("Kind: ").replace("**", "")
+            if not stated.startswith("Kind: **") or not well_formed(kind):
+                findings.append(f"{where}: K1 rule {match[1]} does not state its kind under its heading")
+                kind = ""
+            found[match[1]] = (where, kind)
+    return found, findings
+
+
+def check(root: pathlib.Path) -> tuple[int, int, list[str]]:
+    stated, findings = rules(root)
+    rows = 0
+    seen: set[str] = set()
+    ledger = (root / "standards" / LEDGER).read_text(encoding="utf-8").splitlines()
+    for n, line in enumerate(ledger, 1):
+        match = ROW.match(line)
+        if not match:
+            continue
+        rows += 1
+        where, rule = f"standards/{LEDGER}:{n}", match[1]
+        cells = line.split(" | ")
+        kind = cells[2] if len(cells) > 2 else ""
+        if not well_formed(kind):
+            findings.append(f"{where}: K2 row {rule} has no kind in its Kind column")
+        if rule == "—" or LEDGER_ONLY.match(rule):
+            continue
+        if rule not in stated:
+            findings.append(f"{where}: K3 row {rule} names a rule no standard holds")
+        elif rule not in seen and stated[rule][1] and well_formed(kind) and kind != stated[rule][1]:
+            findings.append(
+                f"{where}: K4 row {rule} says '{kind}', and {stated[rule][0]} says '{stated[rule][1]}'")
+        seen.add(rule)
+    for rule, (where, _) in stated.items():
+        if rule not in seen:
+            findings.append(f"{where}: K3 rule {rule} has no row in standards/{LEDGER}")
+    return len(stated), rows, findings
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--root", type=pathlib.Path,
+                        default=pathlib.Path(__file__).resolve().parent.parent)
+    root = parser.parse_args().root
+    if not (root / "standards" / LEDGER).is_file():
+        print(f"no standards/{LEDGER} under {root}", file=sys.stderr)
+        return 2
+    count, rows, findings = check(root)
+    if not count or not rows:
+        print(f"found {count} rules and {rows} ledger rows under {root}; nothing was checked",
+              file=sys.stderr)
+        return 2
+    for finding in findings:
+        print(finding)
+    if findings:
+        print(f"FAIL: {len(findings)} finding(s)")
+        return 1
+    print(f"ok  {count} rules state their kind, and {rows} ledger rows agree")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

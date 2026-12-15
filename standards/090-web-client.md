@@ -15,6 +15,8 @@ obligations, as [`030-service.md`](030-service.md) is for one process's.
 
 ### WC1. The browser holds no tokens, and is not part of the authentication exchange
 
+Kind: **requirement**
+
 A browser cannot keep a secret. Everything the bundle contains is readable by
 anyone who opens developer tools. Any script running in the page, including
 one that arrived through a compromised dependency, runs with the application's
@@ -52,6 +54,8 @@ each of those holds for a server-rendered application with no JavaScript. Only w
 this document.
 
 ### WC2. Configuration is fetched at load, never baked into the bundle
+
+Kind: **convention**
 
 **The build produces one artifact, and that artifact is
 environment-agnostic**. No API URL, no tenant, no provider hostname, no
@@ -152,6 +156,8 @@ value cannot exist yet.
 
 ### WC3. One API client module, generated, owning the boundary rules
 
+Kind: **convention**
+
 Calls to an Aurum Alpha service go through **one client module**, not `fetch`
 scattered across components. The rule is not tidiness. Every cross-cutting
 obligation the service interfaces standard places on a consumer needs exactly
@@ -172,8 +178,9 @@ be missing:
 - **Retries are bounded, jittered, and only for requests that are safe**
   (HA7): idempotent by method, or carrying the key above. `Retry-After`,
   when present, wins over the client's own backoff.
-- **Collections are paged by the returned `next_cursor` until it is null**
-  (HA4), never by constructing an offset.
+- **Collections are read in the form the endpoint serves** (HA4). A cursor
+  collection is paged by the returned `next_cursor` until it is null. Code that
+  needs every row never walks page numbers to get them.
 - **The client sends the session cookie and attaches no `Authorization`
   header**. Under WC1 it has nothing to put in one. That means requests go
   to an origin the cookie is scoped to, so the client never needs
@@ -188,6 +195,8 @@ A file download is a request to the service's own API by object id
 every other request. The client never holds a URL to a store.
 
 ### WC4. Presentation is the client's job, and it is done with `Intl`
+
+Kind: **convention**
 
 The [identifiers standard](020-identifiers.md) rules that the server speaks
 base representations and that presentation is the UI's job; this rule is the
@@ -232,6 +241,8 @@ one. That would push one viewer's locale into a shared response, and turn
 every other consumer's correct rendering into a parsing job.
 
 ### WC5. The browser does not originate the server's trace, and reports errors with the request id
+
+Kind: **convention**
 
 A browser is not a service. The observability standard's propagation rule
 ([`040-observability.md`](040-observability.md) OC1) already answers this case
@@ -294,6 +305,8 @@ caller who can put anything in it.
 
 ### WC6. A person sees words, never an identifier, and finds themselves in one menu
 
+Kind: **convention**
+
 **No raw identifier reaches the interface.** Role names, permissions,
 scopes, enum values and database ids are the system's vocabulary, not the
 reader's. The interface shows a label in words, in Title Case for a role:
@@ -330,6 +343,8 @@ never shown.
 
 ### WC7. Every colour the client draws comes from its design system's tokens
 
+Kind: **convention**
+
 **A client styles with its design system's tokens alone.** Each colour it
 draws is a custom property the design system defines. The design system
 gives each role a value for every theme. A client that follows the reader's
@@ -352,6 +367,8 @@ A colour literal appears only as a custom property's value, where the design
 system defines its tokens. That holds whatever framework built the bundle.
 
 ### WC8. The client reads an error's code, never its words
+
+Kind: **requirement**
 
 **Client code never parses an error string.** It does not compare, search,
 match or split one, or take a value out of one. The rule covers every string

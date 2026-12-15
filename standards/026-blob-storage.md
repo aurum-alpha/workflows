@@ -14,6 +14,8 @@ application's data, and that relationship is what this document invents.
 
 ### BS1. The S3 API is the storage protocol, behind a boundary module
 
+Kind: **convention**
+
 **Every object a service stores is stored through the S3 API**, under this
 profile. The S3 API is a de facto standard with many independent server
 implementations and one client per language. It already defines what this
@@ -47,6 +49,8 @@ is configuration plus one module.
 
 ### BS2. One bucket per service per environment, private, reachable from the service alone
 
+Kind: **requirement**
+
 **A bucket is a backing service** in the sense of
 [factor IV](https://12factor.net/backing-services) and
 [`000-platform.md`](000-platform.md#terms). It is attached by configuration
@@ -78,6 +82,8 @@ marketing images are examples.
 
 ### BS3. The key is tenant, entity and object id, and carries nothing else
 
+Kind: **convention**
+
 The grammar is [`key.schema.json`](../contracts/blob-storage/key.schema.json):
 `<tenant public id>/<entity>/<object public id>`.
 
@@ -99,6 +105,8 @@ orders.
 is the only thing that resolves one to the other.
 
 ### BS4. The application stores a reference, and the row is the source of truth
+
+Kind: **convention**
 
 **What a service records about an object is an object reference, shaped by
 [`object-reference.schema.json`](../contracts/blob-storage/object-reference.schema.json),
@@ -135,6 +143,8 @@ repository's choice. That deleting the owner deletes the object (BS8) and
 that the reference lives in the service's own database (SD13) are not.
 
 ### BS5. Reads are served by the server, by object id, after the authorization check
+
+Kind: **requirement**
 
 **A client reads an object by requesting it from the owning entity's endpoint
 under [`050-http.md`](050-http.md), by object id, and the server answers with
@@ -191,6 +201,8 @@ a message (BS2) requests it from the owning service's API under that API's
 own authentication. It never receives a credential, a key or a URL.
 
 ### BS6. Uploads pass through the server, which verifies what the client declared
+
+Kind: **requirement**
 
 **An upload is one request to the owning entity's endpoint. It carries the
 declared `content_type`, `size_bytes`, `checksum` and `original_filename`
@@ -266,6 +278,8 @@ the server, which is stateless and scales by replica
 
 ### BS7. What one person uploads for another is scanned before it is served
 
+Kind: **requirement**
+
 **An entity whose audience is `others` declares `scan: true`, and its objects
 are served only after the verdict is `clean`**. The policy schema holds the
 posture: `others` without `scan` does not validate. So it is a fact in the
@@ -289,6 +303,8 @@ stays `pending`. The verdict is never advisory: serve first and quarantine
 later has served the file.
 
 ### BS8. Deleting the row deletes the object, and the purge job catches what slips
+
+Kind: **requirement**
 
 **Hard delete is the default**, as [`025-structured-data.md`](025-structured-data.md)
 SD12 makes it for the row. *We do not hold data after its owner asked us not
@@ -327,6 +343,8 @@ It acts on four findings:
 
 ### BS9. Encryption at rest is on, and versioning follows the store's role
 
+Kind: **requirement**
+
 **Every bucket has default encryption on**, under the platform's key
 management. So the application sets no header and cannot opt an object out.
 **Every connection to the endpoint is TLS**, as SD9 requires of the database.
@@ -343,6 +361,8 @@ versions behind it. So BS8's hard delete completes only when that standard's
 retention window has run, a window BR5 bounds by the erasure horizon.
 
 ### BS10. The key prefix is a convenience; the row and the check are the boundary
+
+Kind: **requirement**
 
 **The tenant boundary for an object is behavioural, proven the way
 [`025-structured-data.md`](025-structured-data.md) SD6 proves it for rows. A

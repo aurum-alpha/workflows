@@ -18,6 +18,8 @@ admitted, and a tool that replaces the artifact with itself is not.
 
 ### SD1. SQL is the query language, and what runs is what was written
 
+Kind: **convention**; bound values: **requirement**; paging: **trade-off**
+
 **A query is a complete SQL statement, written by a person, committed to the
 repository as text.** What executes against the database is that text. A
 library is permitted to execute it, bind its parameters, and map result rows
@@ -52,13 +54,25 @@ A thin row mapper is not an ORM. Scanning a result row into a struct or a
 record is the driver's job. That is what "map result rows onto a language
 type" means. The line is whether the library *wrote the query*.
 
-**Pagination is keyset, never `OFFSET`.** [`050-http.md`](050-http.md) HA4
-makes the wire form an opaque cursor. The storage form that makes that honest
-is `WHERE key > $1 ORDER BY key LIMIT $2` over a key that is unique, indexed
-and monotonic. `OFFSET n` fails on both counts that matter. It is O(n),
+**The paging query follows the form the endpoint serves.**
+[`050-http.md`](050-http.md) HA4 says which form fits which reader. Each has
+one storage form:
+
+| The endpoint serves | The query is |
+|---|---|
+| A cursor | Keyset: `WHERE key > $1 ORDER BY key LIMIT $2` |
+| A page number | `ORDER BY sort_column, public_id LIMIT $1 OFFSET $2`, with a count over the same filter |
+| A whole list | No paging, and a `LIMIT` one above the stated size, so an outgrown set is seen |
+
+**Keyset is the default, and the only form a job or a sync uses.** Its key is
+unique, indexed and monotonic. Each page then costs the same, and no row is
+missed.
+
+**`OFFSET` serves a page-number endpoint and nothing else.** It is O(n),
 because the engine walks and discards n rows on every page. It is unstable,
-because a row inserted or deleted while a client pages makes the next page
-repeat or skip.
+because a row inserted or deleted between two pages makes the next one repeat
+or skip. HA4's depth limit bounds the first cost. A person reading a table
+accepts the second, and a program cannot.
 
 The key with all three properties already exists on every addressable row:
 the UUIDv7 public id of [`020-identifiers.md`](020-identifiers.md) IP2 is
@@ -68,6 +82,8 @@ sorted by something other than creation order keys on
 `(sort_column, public_id)`, the id breaking ties so the order is total.
 
 ### SD2. A migration is an ordered `.sql` file, and never code
+
+Kind: **convention**
 
 **A schema change outside local development is a migration**. It is a file
 of SQL, in a single migrations directory, with a name that orders it. It is
@@ -123,6 +139,8 @@ restored from a backup taken between apply and record. The version record
 gives ordering and speed; convergence gives recovery.
 
 ### SD3. Migrations ship in the product's image and run as a step before rollout
+
+Kind: **convention**
 
 A migration is in the repository, and the repository is not present where the
 service runs. So the question *how is a migration applied* has one answer.
@@ -202,6 +220,8 @@ gate running once per tenant, is the cost of that isolation pattern.
 
 ### SD4. Migrations expand; contraction is a later release
 
+Kind: **requirement**
+
 **A migration is permitted to add. It is not permitted to drop or retype
 anything the previous release reads**. Removing a column takes three releases.
 Add the new shape and write both; move reads to the new shape; drop the old
@@ -239,6 +259,8 @@ what this rule fixes is that rows do not move inside `migrate`.
 
 ### SD5. Isolation levels are declared, and they are the RBAC scope types
 
+Kind: **convention**
+
 **This standard does not fix how many isolation levels a product has.**
 Products differ here for structural reasons, not stylistic ones. A practice
 that serves client organisations has a level beneath the tenant that a
@@ -274,6 +296,8 @@ plausible variable name. So the declaration fixes the vocabulary as well as
 the columns: one name per level, in code, schema and documentation alike.
 
 ### SD6. Isolation is a behaviour, proven by enumeration
+
+Kind: **requirement**
 
 **The contract is the behaviour: a query issued in one isolation context never
 returns, modifies or counts a row belonging to another**. That is what the
@@ -316,6 +340,8 @@ the columns is the finding. A list of tables to check rots the day someone
 adds a table.
 
 ### SD7. Identifiers and primitives in storage, per engine
+
+Kind: **convention**
 
 [`020-identifiers.md`](020-identifiers.md) says what an id, an instant, a date
 and a money value look like on the wire. This rule says what column they land
@@ -362,6 +388,8 @@ is one configuration change from silently shifting every timestamp it stores.
 
 ### SD8. Seed data is a migration; fixture data is never a production row
 
+Kind: **convention**; fixtures never reach production: **requirement**
+
 Two kinds of rows are not user data, and they are governed differently:
 
 **Seed data** is reference rows the application cannot run without: the
@@ -380,6 +408,8 @@ placeholder email address found in production. Nobody can say when it
 arrived.
 
 ### SD9. The database is an attached resource, reached with the least the service needs
+
+Kind: **requirement**
 
 The database is a backing service in the sense of
 [factor IV](https://12factor.net/backing-services): named by configuration,
@@ -412,6 +442,8 @@ document holds is that SD2's convergence makes running `migrate` against a
 restored schema safe.
 
 ### SD10. The schema carries its invariants
+
+Kind: **requirement**
 
 Code paths multiply. A rule enforced in one of them is a rule enforced in the
 paths someone remembered. The paths are the write handler, the import job,
@@ -469,6 +501,8 @@ once, rather than per repository.
 
 ### SD11. One request, one transaction, and nothing waits inside it
 
+Kind: **requirement**
+
 **A request's writes commit or vanish together.** One handler opens one
 transaction, does its work, and commits or rolls back once. Two writes that
 must agree are one transaction, or they are a bug waiting for the failure
@@ -512,6 +546,8 @@ convergence guarantees is safe.
 
 ### SD12. A deleted row is gone
 
+Kind: **trade-off**; an erasure request is honoured: **requirement**
+
 **Hard delete is the default.** When a user deletes a thing, the row is
 removed. When a user leaves, their data is removed. A row that owns an object
 deletes the object with it, through the outbox
@@ -550,6 +586,8 @@ invoice is gone and the record that it was voided on the fourth is not* is
 the intended state. It is what makes hard delete safe as the default.
 
 ### SD13. The database is private to its service, and is tested as the real thing
+
+Kind: **convention**
 
 **One service, one schema, one writer.** No other service reads this
 service's tables, and no other service holds a credential to them.

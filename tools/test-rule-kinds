@@ -1,0 +1,60 @@
+#!/usr/bin/env python3
+"""Tests check-rule-kinds against throwaway standards.
+
+The standards in this repository pass, so a run over them never shows that the
+checker can fail. Each case writes one standard and one ledger, varies one
+fact, and holds the checker to an exit status and a line of output.
+"""
+
+import pathlib
+import subprocess
+import sys
+import tempfile
+
+CHECK = pathlib.Path(__file__).resolve().parent / "check-rule-kinds"
+
+failures = 0
+
+
+def case(name: str, *, rule="Kind: **requirement**", row="| ZZ1 | A rule | requirement | — | **review only** |",
+         want_rc: int, want_text: str) -> None:
+    global failures
+    with tempfile.TemporaryDirectory() as t:
+        standards = pathlib.Path(t) / "standards"
+        standards.mkdir()
+        (standards / "500-example.md").write_text(f"# Example\n\n### ZZ1. A rule\n\n{rule}\n\nThe text.\n")
+        (standards / "999-enforcement.md").write_text(
+            f"| # | Rule | Kind | Enforced by | Status |\n|---|---|---|---|---|\n{row}\n")
+        run = subprocess.run([sys.executable, str(CHECK), "--root", t], capture_output=True, text=True)
+    output = run.stdout + run.stderr
+    if run.returncode == want_rc and want_text in output:
+        print(f"  ok   {name}")
+        return
+    failures += 1
+    print(f"  FAIL {name}: exit {run.returncode}, wanted {want_rc} with {want_text!r}\n{output}")
+
+
+CLAUSE = "| ZZ1 | A rule | convention; redaction: requirement | — | **review only** |"
+
+case("a rule and a row that agree", want_rc=0, want_text="ok  1 rules")
+case("a clause of another kind", rule="Kind: **convention**; redaction: **requirement**", row=CLAUSE,
+     want_rc=0, want_text="ok  1 rules")
+case("a rule with no kind line", rule="It binds.", want_rc=1, want_text="K1 rule ZZ1")
+case("a kind outside the three", rule="Kind: **preference**", want_rc=1, want_text="K1 rule ZZ1")
+case("a clause with a kind outside the three", rule="Kind: **convention**; redaction: **maybe**", row=CLAUSE,
+     want_rc=1, want_text="K1 rule ZZ1")
+case("a ledger row with no kind", row="| ZZ1 | A rule | — | **review only** |",
+     want_rc=1, want_text="K2 row ZZ1")
+case("a row for a rule no standard holds",
+     row="| ZZ1 | A rule | requirement | — | gated |\n| ZZ2 | Another | convention | — | gated |",
+     want_rc=1, want_text="K3 row ZZ2")
+case("a rule with no row", row="| — | Something else | convention | — | gated |",
+     want_rc=1, want_text="K3 rule ZZ1")
+case("a row that disagrees with its rule", row="| ZZ1 | A rule | convention | — | gated |",
+     want_rc=1, want_text="K4 row ZZ1")
+case("a clause the row leaves out", rule="Kind: **requirement**; the number: **convention**",
+     want_rc=1, want_text="K4 row ZZ1")
+case("a ledger with no rows", row="", want_rc=2, want_text="nothing was checked")
+
+print("FAIL" if failures else "ok  test-rule-kinds")
+sys.exit(1 if failures else 0)

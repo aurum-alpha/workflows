@@ -17,6 +17,8 @@ handover as before. A specification with a conformance test *is* the opinion.
 
 ### PC1. An opinion is a contract, never a tool
 
+Kind: **convention**
+
 The answer to a platform capability is a **protocol** or an **interface
 specification**. A protocol is behaviour stated at a boundary: an endpoint, a
 message, a log line, an environment variable. An interface specification is a
@@ -51,6 +53,8 @@ framework problem. It relocates it to a vendor we have to staff.
 
 ### PC2. Standard protocol first, profile second, internal contract last
 
+Kind: **convention**
+
 Where an industry standard suffices, the standard adopts it as a **written
 profile**. Examples: OIDC for identity, OTLP for telemetry, W3C trace context
 for propagation, RFC 9457 for HTTP errors, CloudEvents for messages. The
@@ -67,6 +71,8 @@ the reason it fell short. An internal contract invented where a standard
 existed is a second answer to a solved question.
 
 ### PC3. A contract is stated in artifacts, not prose alone
+
+Kind: **convention**
 
 Each agreed capability contract carries, under `contracts/<capability>/` in
 this repository:
@@ -93,6 +99,8 @@ gated, under PC2.
 
 ### PC4. Gates check the boundary, never the implementation
 
+Kind: **convention**
+
 A conformance gate runs the corpus against the implementation, hits the
 endpoint, validates the emitted line. It never checks which package is
 imported, which framework handled the route, or what the source looks like.
@@ -102,6 +110,8 @@ implementation that passes the corpus is conformant, including one written
 from scratch in an afternoon. That escape hatch existing is the point.
 
 ### PC5. A package conforms to the spec, never the reverse
+
+Kind: **convention**
 
 First-party convenience implementations of a contract are allowed: a Go
 module, a PHP package, an npm package. They exist so each product does not
@@ -124,6 +134,8 @@ survive that because each is small, single-capability, and corpus-defined.
 
 ### PC6. Contracts evolve additively
 
+Kind: **requirement**
+
 Every versioned shape (envelopes, events, log lines) carries a schema-version
 field. Changes are additive: new optional fields, never a removed or
 repurposed one. A breaking change is a new version. The contract states its
@@ -132,6 +144,8 @@ while emitting the new. A body of specifications without a change discipline
 re-creates the drift problem one level up.
 
 ### PC7. A declaration a repository carries has one name and one home
+
+Kind: **convention**
 
 Several standards require a repository to carry a declaration, validated
 against a schema under `contracts/`. Each such declaration has one file name,

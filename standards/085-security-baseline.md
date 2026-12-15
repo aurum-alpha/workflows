@@ -15,6 +15,8 @@ to a release.
 
 ### SB1. Base images are pinned by digest, and the checker reads `FROM`
 
+Kind: **requirement**
+
 **Every `FROM` line names its image by digest and states its version beside
 it**. The canonical form is the in-band one:
 
@@ -52,6 +54,8 @@ requires for actions. So an upstream patch is a reviewable pull request that
 bumps digest and tag together.
 
 ### SB2. Every repository scans its dependencies and its images, and an acceptance expires
+
+Kind: **requirement**
 
 **Three scans, each a shared job, each failing when it cannot run**.
 
@@ -98,6 +102,8 @@ schema.
 deadline**, 010's `fail_on_new`/`fail_on_existing` split on every scan.
 
 ### SB3. Every response carries the header set for its class, and the start check asserts it
+
+Kind: **requirement**
 
 **There are three response classes, and each has a fixed header set**. A
 **document** is anything a browser renders as a page: the web client's shell,
@@ -155,6 +161,8 @@ cookie attributes and CORS headers of 060 AU7 are asserted under that rule.
 
 ### SB4. TLS on every hop that leaves a private network, and the platform holds the certificate
 
+Kind: **requirement**
+
 **Every connection that crosses a network boundary the service does not own is
 TLS**. Between the client and the edge, always. Between the edge and the
 server, always, with one exception: the two share a network segment no other
@@ -184,6 +192,8 @@ And the key expires on a schedule the image cannot follow. A mutual-TLS client
 certificate is a credential in the Terms' sense and travels the same way.
 
 ### SB5. Unauthenticated and authentication routes are rate limited, and the refusal is HA7's
+
+Kind: **requirement**
 
 **Every route reachable without a session, and every route that authenticates,
 is rate limited**. The limit is at the edge where the edge can do it, and in
@@ -219,6 +229,8 @@ contract on the one route a client most needs to handle mechanically.
 
 ### SB6. Input is validated by schema at the boundary and bounded in size
 
+Kind: **requirement**
+
 **A request body is validated against the OpenAPI document before a handler
 runs**. A body that fails is refused with the RFC 9457 envelope carrying the
 `errors` array of 050 HA3, one entry per rejected field. Rule 050 HA2 requires
@@ -252,6 +264,8 @@ bound stops.
 
 ### SB7. `SECURITY.md` and `security.txt` state the channel, the commitment and the scope
 
+Kind: **convention**
+
 **Every repository carries `SECURITY.md` at its root**, and every served
 origin answers `/.well-known/security.txt` per RFC 9116. The markdown is what
 a person reads. The text file is what a finder's tool reads, and its `Policy`
@@ -278,6 +292,8 @@ this repository.
 
 ### SB8. Every release carries a CycloneDX SBOM per image
 
+Kind: **convention**
+
 **The build run generates a CycloneDX 1.6 JSON SBOM for every image it
 produces, and the release attaches them**. It is generated from the built
 image, not the source tree, because a source SBOM omits the base image's
@@ -297,6 +313,8 @@ minutes, from a file.
 
 ### SB9. Least privilege is already stated, and the process in the image runs unprivileged
 
+Kind: **requirement**
+
 Least privilege is already held by [`032-secrets.md`](032-secrets.md) and the
 000 Terms, [`035-workers.md`](035-workers.md) WK8,
 [`025-structured-data.md`](025-structured-data.md) SD3, SD9 and SD13, and
@@ -310,6 +328,8 @@ unprivileged process is a bounded event; from root it is the host. The checker
 that reads `FROM` reads `USER` in the same pass.
 
 ### SB10. Security events are audited and notified under the standards that own them
+
+Kind: **requirement**
 
 What must be recorded when a security-relevant act happens is
 [`080-audit.md`](080-audit.md) AE5's floor. What must be told to the person it

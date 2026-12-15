@@ -15,6 +15,8 @@ deployment-varying values.
 
 ### LD1. A process reads its listen port from the environment, with a default in code
 
+Kind: **convention**
+
 The environment variable is `PORT`. When it is absent or empty, the process
 binds a default written as a constant in the code. There is no third source. A
 configuration file carrying a listen address is permitted only as a layer the
@@ -50,6 +52,8 @@ mechanism has not already bought.
 
 ### LD2. A container binds defaults, so a development compose file sets no port
 
+Kind: **convention**
+
 `PORT` is absent from the `environment:` block of every service in a development
 compose file. Each process therefore binds its own default. LD1 made that
 default knowable by reading one constant.
@@ -80,6 +84,8 @@ laptop and a deploy are values.
 
 ### LD3. Host bindings come from one aligned block of twenty
 
+Kind: **convention**
+
 Every host port a development stack publishes falls inside a single block of
 twenty consecutive ports. The base is a multiple of twenty. The block runs from
 the base to the base plus nineteen, inclusive.
@@ -95,6 +101,8 @@ the image already binds. Service-to-service addressing on the compose network
 uses those, not the block.
 
 ### LD4. Offset zero is what a person opens in a browser
+
+Kind: **convention**
 
 The offsets are fixed, so a reader moving between stacks reads one convention
 rather than one per project.
@@ -136,6 +144,8 @@ servers run natively at once.
 
 ### LD5. The development image says so in its name, and it never ships
 
+Kind: **convention**; it never ships: **requirement**
+
 One name, so a reader knows which file builds the thing they are running. The
 shipped image stays in `Dockerfile`. It is thin, and
 [`010-ci.md`](010-ci.md) Principle 8 governs it.
@@ -169,6 +179,8 @@ the repository root reads none of them, so it walks the tree.
 
 ### LD6. The development image installs from the lockfile, with the pinned package manager
 
+Kind: **convention**
+
 The version comes from the pin the repository already declares, read at build
 time. It is never a second literal in the image.
 
@@ -192,6 +204,8 @@ Node version, on a host and in an image alike.
 
 ### LD7. The dependency tree is a named volume the container populates
 
+Kind: **convention**
+
 The repository is bind-mounted into the container. A named volume is mounted
 over the dependency directory, so the host's copy never reaches the container.
 The container installs into that volume on first start.
@@ -214,6 +228,8 @@ addressed afterwards. Copies accumulate. Clearing one takes
 `docker compose down -v`, which never says what it cleared.
 
 ### LD8. A clean clone reaches a working stack in one command
+
+Kind: **convention**
 
 `docker compose up` on a fresh clone yields a stack that serves. No manual step,
 no file a person has to create first, and no command run in a particular order.
@@ -253,6 +269,8 @@ container cannot see, which reads as a caching problem.
 
 ### LD9. The local session cookie drops `__Host-` and `Secure`
 
+Kind: **convention**
+
 The [authentication standard](060-auth.md) AU7 names two cookie profiles.
 Production is the default a deploy uses.
 Local is the exception, because this stack is plain HTTP.
@@ -276,6 +294,8 @@ Nothing here serves HTTPS.
 It writes to stdout, or to a path that is not `dev/`.
 
 ### LD10. A debugger or profiler is opt-in in the development image and absent from every CI image
+
+Kind: **convention**
 
 A step debugger and a profiler hook every function call. Installed by
 default, they slow every request in the development stack. Every test run in

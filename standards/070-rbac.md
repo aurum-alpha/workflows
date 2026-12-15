@@ -14,6 +14,8 @@ prevents. Any language can implement it, and one corpus judges them all.
 
 ### RB1. Permissions are a closed set, declared in code
 
+Kind: **convention**
+
 Every permission an application recognises is declared in one place in source.
 That place is an enum, a constant set, or whatever the language offers, and
 that declaration is the complete list. **A permission that is not in the set
@@ -59,6 +61,8 @@ Three consequences, each a failure that only appears when the set is data:
 
 ### RB2. A permission is `resource.action`
 
+Kind: **convention**
+
 Lowercase, `snake_case` within each segment, a single dot between them:
 `invoice.approve`, `candidate_process.advance`, `purchase_order.void`. A name
 matches `^[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$`.
@@ -81,6 +85,8 @@ condition. A conflict a CRM sync raises is reconciled on a lead, so the
 permission is `lead.reconcile_crm` and not `crm_sync.reconcile`.
 
 ### RB3. A role is a named set of permissions, and every permission in it is real
+
+Kind: **trade-off**; only declared permissions: **requirement**
 
 Roles can be **declared in code** or **stored as data**. Code means a closed
 enum, reviewable in a diff, with no migration to change. Data means a tenant
@@ -165,6 +171,8 @@ Two rules follow, and both are enforceable:
 
 ### RB4. Code never branches on a role name
 
+Kind: **requirement**
+
 **The authorization system does not know what roles are called and must not
 learn**. No conditional, no route guard, no feature check, no report filter asks
 *is this subject an administrator*. Every one of them asks
@@ -218,6 +226,8 @@ permitted to do X* (a permission) or *who is our X* (a field).
 
 ### RB5. A grant binds a subject to a role within a scope
 
+Kind: **convention**
+
 ```
 Grant { subject, role, scope }
 ```
@@ -251,6 +261,8 @@ acts in one of them at a time. [`060-auth.md`](060-auth.md) AU8 states what a
 change of the active grant does to the session record.
 
 ### RB6. Deny by default, one grant at a time, and no permission means "everything"
+
+Kind: **requirement**
 
 **Deny by default**. No grant means deny. There is no "allow unless denied."
 
@@ -310,6 +322,8 @@ one.
 
 ### RB7. `check` is a pure function of its arguments
 
+Kind: **convention**
+
 ```
 check(subject, permission, scope) → Decision
 ```
@@ -367,6 +381,8 @@ answer to that is a refusal it can see, never a pass it cannot.
 
 ### RB8. A decision carries its reason
 
+Kind: **convention**
+
 `check` returns a **Decision**, not a boolean. It carries the outcome, and
 *why*: which grant and which role satisfied it, or that none did.
 
@@ -410,6 +426,8 @@ reason every denied check expects.
 
 ### RB9. A cached decision is keyed by everything the decision depends on
 
+Kind: **requirement**
+
 Caching authorization is normal and often necessary. Two rules make it safe.
 
 **The cache key includes the subject, its active grant, the permission and the
@@ -427,6 +445,8 @@ A stated maximum TTL bounds what invalidation misses. It is a backstop, not the
 mechanism.
 
 ### RB10. The scope of a request comes from the authenticated session, never from the request
+
+Kind: **requirement**
 
 RB7 makes scope an argument. This rule says where the argument comes from.
 **The tenant a request is checked against is read from the authenticated
@@ -467,6 +487,8 @@ at routing and at an agreement check. The
 comes from here.
 
 ### RB11. A role's permission can be conditional on the object, and the library decides it
+
+Kind: **convention**
 
 Products authorize on a property of the object, and the answer often differs
 by role. A setter reconciles a CRM conflict only on leads they own, and an

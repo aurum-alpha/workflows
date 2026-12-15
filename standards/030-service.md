@@ -13,6 +13,8 @@ response headers are [`085-security-baseline.md`](085-security-baseline.md)'s.
 
 ### SC1. Two endpoints, fixed paths, fixed shapes
 
+Kind: **requirement**
+
 Every service exposes both, and they answer different questions:
 
 | Path | Question | Checks dependencies | Failure means |
@@ -65,6 +67,8 @@ its own outcome, and how long it took. A readiness endpoint that returns
 it converts an unknown into a wrong answer.
 
 ### SC2. One structured log line, to stdout
+
+Kind: **convention**; redaction: **requirement**
 
 Logs go to stdout as an event stream, per
 [factor XI](https://12factor.net/logs). The application never routes,
@@ -139,6 +143,8 @@ field that failed validation, not the personal data. Redaction is
 
 ### SC3. Configuration comes from the environment, and absence blocks serving
 
+Kind: **convention**; absence blocks serving: **requirement**
+
 Config lives in environment variables, per
 [factor III](https://12factor.net/config). This standard's additions:
 
@@ -166,6 +172,8 @@ them; nothing here permits logging one.
 
 ### SC4. SIGTERM means drain
 
+Kind: **requirement**
+
 On `SIGTERM`, in order: **flip readiness to failing**, stop accepting new
 work, let in-flight work finish, close pools and connections, exit `0`.
 Per [factor IX](https://12factor.net/disposability), a process that dies
@@ -184,6 +192,8 @@ lost quietly is work nobody reconciles.
 
 ### SC5. The running service says which build it is
 
+Kind: **convention**
+
 [`010-ci.md`](010-ci.md) Principle 13 bakes the commit and build timestamp
 into every artifact. This rule makes the running service report them, so
 that *is the fix deployed* is answered by reading rather than by inference.
@@ -201,6 +211,8 @@ product hostname does not serve the body.
 and the startup log line still satisfies this rule.
 
 ### SC6. Start fast, degrade rather than block, and never crashloop
+
+Kind: **convention**
 
 **The listener and both endpoints come up as early as the process can bring
 them up**. Everything else happens after, and concurrently: connection

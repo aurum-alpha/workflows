@@ -20,6 +20,8 @@ feature-flag semantic conventions supply the evaluation event (FF8).
 
 ### FF1. OpenFeature is the evaluation API, and the provider is configuration
 
+Kind: **convention**
+
 **Application code evaluates a flag through the OpenFeature evaluation API
 and through nothing else**. The typed calls, the evaluation context and the
 `Details` result are the interface. The provider behind them is set once at
@@ -40,6 +42,8 @@ the context guard (FF6), the telemetry emission (FF8). Domain code registers
 none. An evaluation never throws, per the specification.
 
 ### FF2. Every flag is declared in the repository, and the declaration says what exists
+
+Kind: **convention**
 
 **A flag exists because a declaration for it is committed beside the code
 that evaluates it**. The declarations are one file, `flag-declaration.json`
@@ -86,6 +90,8 @@ can see.
 
 ### FF3. A flag has one of three kinds, and every kind has an end
 
+Kind: **convention**
+
 | Kind | It is for | Lives until | Lifetime field | Removal |
 |---|---|---|---|---|
 | `release` | Shipping code dark and turning it on: a dark launch, a rollout, a per-tenant preview. | The feature is on everywhere or abandoned. | `expires`, required | The flag and both code paths go; the surviving path is the code. |
@@ -129,6 +135,8 @@ working becomes a rubber stamp, a record of review nobody performed.
 
 ### FF4. Every boolean flag defaults to `false`, and evaluation failure returns the default
 
+Kind: **requirement**
+
 **The default is the value under which the new thing is absent, and for a
 boolean flag that value is `false`, always**. The flag is named for what
 `true` turns on: `invoicing.pdf_renderer_v2`, `search.degraded_mode`,
@@ -151,6 +159,8 @@ emits the span event with `error.type`, and the process logs the first
 occurrence per flag at `warn`.
 
 ### FF5. A flag is not authorization
+
+Kind: **requirement**
 
 **A flag decides whether a capability is shown or wired. It never decides
 whether a subject is allowed**. The server's `check(subject, permission,
@@ -176,6 +186,8 @@ denial has to name which one said no.
   [`050-http.md`](050-http.md) HA3, so a dark feature is dark to enumeration.
 
 ### FF6. The evaluation context is the platform's id vocabulary, and nothing personal travels in it
+
+Kind: **requirement**
 
 **What an application sends to a provider as targeting context is stored by
 the provider**. The provider is a backing service in the
@@ -207,6 +219,8 @@ mechanism and copied here, never read from a header a caller controls.
 
 ### FF7. Flags are evaluated by the server, and the browser receives an evaluated set
 
+Kind: **requirement**
+
 **A browser holds no provider credential and evaluates no targeting rule**.
 It receives the values decided for its session, as the `flags` member of
 the application configuration fetched at load
@@ -227,6 +241,8 @@ behind a hidden button evaluates the same flag and runs the same permission
 check (FF5). The evaluated set is a document anyone can edit.
 
 ### FF8. Every evaluation is observable on the span, and none is a log line at volume
+
+Kind: **convention**
 
 **The platform hook records every evaluation as the OpenTelemetry
 [`feature_flag.evaluation` event](https://opentelemetry.io/docs/specs/semconv/feature-flags/feature-flags-logs/)
@@ -251,6 +267,8 @@ The evaluation context is never logged. Evaluations are counted by
 a step in `ERROR`.
 
 ### FF9. Flag state lives with the provider, and the provider is attached by configuration
+
+Kind: **convention**
 
 **Values live in the provider; existence lives in the declaration (FF2)**.
 The provider is named by configuration (factor IV). It is **a flag service
@@ -290,6 +308,8 @@ is, each service attaching with its own credential.
 
 ### FF10. An experiment assigns deterministically, records exposure once, and ends with a decision
 
+Kind: **convention**
+
 **Assignment is a pure function of the flag name and the targeting key**.
 The same subject sees the same variant on every evaluation, every replica,
 and after every deployment. The bucket is a hash of the two and nothing
@@ -309,6 +329,8 @@ the flag and its `variants` go. Extending an experiment is a new declaration
 with a new `created`, reviewed as one.
 
 ### FF11. A flag is removed in one change, and the sweep that finds an overdue one is a job
+
+Kind: **convention**
 
 **Removal is the completion of a flag**, and it is one change. The
 declaration, every call site, and the code path the surviving value made

@@ -14,6 +14,8 @@ done well and the wrong job is not done at all.
 
 ### TH1. A tenant is an authentication boundary, and a role is an authorization boundary within one
 
+Kind: **requirement**
+
 **A tenant is the boundary a session is made into**. A person authenticates
 into one tenant, on one host, and holds a session for that tenant and no
 other. A person who belongs to two tenants authenticates twice. That is the
@@ -58,6 +60,8 @@ becoming a member of it.
 
 ### TH2. Before login the hostname chooses the tenant; after login it only agrees
 
+Kind: **requirement**
+
 A hostname does two jobs, one on each side of authentication, and neither is
 authorization.
 
@@ -86,6 +90,8 @@ rather than merely returned.
 
 ### TH3. A host that names no tenant is `404` at the edge, and the four invalid cases each have one answer
 
+Kind: **convention**
+
 Four combinations of host and identity are invalid, and **each has exactly one
 answer**. So no product invents a second and no reviewer has to ask.
 
@@ -111,6 +117,8 @@ serving the request. The edge answering the unknown host first is defence in
 depth, not a reason for the application to have no answer of its own.
 
 ### TH4. The session cookie is host-only, and `Domain=` is never set
+
+Kind: **requirement**
 
 **A session cookie on a tenant host is set without a `Domain=` attribute**,
 which makes it host-only. The browser returns it to the exact host that set it
@@ -142,6 +150,8 @@ to a tenant host; they authenticate there, which is TH1 applied to a hop
 across hosts.
 
 ### TH5. One callback host per topology, and the session lands on the tenant host without the browser holding a token
+
+Kind: **convention**
 
 The identity provider holds a closed list of redirect URIs. **For a customer's
 own domain, that list names one callback host per deployment topology, not one
@@ -195,6 +205,8 @@ provider differs and the callback host does not. The configurations are tenant
 data behind the relying party, and the browser never learns which was used.
 
 ### TH6. Subdomains are covered by a pre-issued wildcard, and a custom domain walks a state machine the product implements
+
+Kind: **trade-off**; one tenant per hostname: **requirement**
 
 Two kinds of tenant host, two certificate arrangements, and the product
 declares which it offers (see *What a product declares* below).
@@ -268,6 +280,8 @@ The pieces, each with its reason:
 
 ### TH7. No certificate is ever requested for a host the tenant table does not hold
 
+Kind: **requirement**
+
 **The ACME client's allowlist is the tenant table**. A certificate is
 requested for a hostname because the state machine of TH6 reached `verified`
 for it, and for no other reason. An edge that issues a certificate on first
@@ -292,6 +306,8 @@ The rule binds whichever edge class issues: each one a product can declare is
 driven from the table or issues on sight.
 
 ### TH8. A tenant host is `noindex`, on the header and in the document
+
+Kind: **convention**
 
 **Every response from a tenant host carries `X-Robots-Tag: noindex`, and every
 HTML document it serves carries the equivalent robots meta element**. A tenant

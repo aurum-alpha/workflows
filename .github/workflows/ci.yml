@@ -62,6 +62,14 @@ jobs:
       - name: Measure the documents against the writing convention
         run: tools/check-doc-style --warn-only --summary
 
+      # Charter D12: every rule states its kind, and the ledger agrees. The
+      # standards are only here, so the check is only here.
+      - name: Every rule states its kind
+        run: tools/check-rule-kinds
+
+      - name: Test the rule kind check
+        run: tools/test-rule-kinds
+
       # #126 renamed a checker and left job-ci-conformance.yml invoking the
       # old path, and nothing noticed until a caller hit exit 127. This is the
       # cheapest possible check for that, and it lives here rather than in a

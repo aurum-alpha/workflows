@@ -24,6 +24,8 @@ processes.
 
 ### WK1. There are two worker models, and the trigger picks one
 
+Kind: **trade-off**
+
 A worker takes one of two shapes:
 
 1. **The pool**. A long-running process that consumes the service's queue and
@@ -72,6 +74,8 @@ Work in the boot path runs once per replica rather than once, for the reason
 
 ### WK2. A worker is packaged as the platform packages everything, and a job is not an image
 
+Kind: **convention**
+
 A worker is a container image, built in the same build run as the service, at
 the repository's version. It is built under [`010-ci.md`](010-ci.md)'s
 Principles 7 and 15. That means built once per run, versioned as the
@@ -119,6 +123,8 @@ runtime cannot adopt, which is a standard ignored there.
 
 ### WK3. One pool per service by default; partitioning is a measured optimisation
 
+Kind: **trade-off**
+
 The dimension a pool scales on is the workload: messages arriving, time per
 message, backlog depth. The answer to a backlog is replicas. A service
 therefore has one pool image, draining its queue and, where the transport is
@@ -131,6 +137,8 @@ moves the job to its own queue and its own pool by changing the job's
 declaration, and records why in its own decisions.
 
 ### WK4. The one-shot's interface is one command, and it constructs the invocation
+
+Kind: **convention**
 
 ```
 docker run --env-file <env> <service>-jobs:<version> <job.name> [--at <tick>] [--key <key>] [args...]
@@ -175,6 +183,8 @@ it. So a replica dying costs one batch rather than the run.
 
 ### WK5. The runner is the platform's, and it satisfies seven verbs
 
+Kind: **convention**
+
 Something has to start a one-shot on a tick. This standard names no runner and
 builds none: building one would be building a worse CronJob and owning it. It
 states what the runner must do, in
@@ -206,6 +216,8 @@ guarantees ship in tested code, and only those are counted.
 
 ### WK6. The declaration is rendered to the runner at deployment, and the rendered form is an artifact
 
+Kind: **convention**
+
 The schedule, deadline, grace, and missed-tick policy live in the job's
 declaration (057 JB3), in the repository, once. At deployment, a platform tool
 renders every periodic job's declaration into the runner's native form for
@@ -222,6 +234,8 @@ command.
 
 ### WK7. A worker exposes what scales it and what stops it
 
+Kind: **convention**
+
 A pool exposes, in the 040 shape, the depth of its queue and the age of its
 oldest unacknowledged message. Those two numbers are what a replica count is
 tuned against and what an operator reads when a pool is behind. How a runtime
@@ -236,6 +250,8 @@ So a run is traceable from the worker's side and the job's side to the same
 span.
 
 ### WK8. A worker's configuration and credential are the least its jobs need
+
+Kind: **requirement**
 
 Configuration is 030 SC3's. A worker's configuration surface is the union of
 what its jobs declare they need, which is one of the three things WK2 splits

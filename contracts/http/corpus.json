@@ -1,7 +1,7 @@
 {
   "contract": "http",
   "schemaVersion": 1,
-  "description": "Conformance corpus for standards/050-http.md. 'validity': the value must validate (or fail) against the named $def — 'problem' for problem.schema.json's root, or a $def name in pagination.schema.json. 'behaviour': black-box cases a live service must satisfy; the harness drives the stimulus and asserts 'expect'. An implementation passes the whole file or names the case it fails.",
+  "description": "Conformance corpus for standards/050-http.md. 'validity': the value must validate (or fail) against the named $def — 'problem' for problem.schema.json's root, 'problem-type-declaration' for problem-type-declaration.schema.json's root, or a $def name in pagination.schema.json. 'behaviour': black-box cases a live service must satisfy; the harness drives the stimulus and asserts 'expect'. An implementation passes the whole file or names the case it fails.",
   "judged_by": {
     "description": "What judges each part below, as data, so one runner can read it: the case key holding the instance, the schema (or the case key naming one and the table that resolves it), and the runner checks the schema cannot express. A part absent here is judged by running an implementation and is a product suite's. A case flagged schemaCannotCatch documents a verdict the schema alone does not reach.",
     "validity": {
@@ -9,11 +9,13 @@
       "schema_from": "def",
       "schemas": {
         "problem": "https://contracts.aurumalpha.dev/http/problem.schema.json",
+        "problem-type-declaration": "https://contracts.aurumalpha.dev/http/problem-type-declaration.schema.json",
         "collection": "https://contracts.aurumalpha.dev/http/pagination.schema.json#/$defs/collection"
       },
       "checks": [
         "problem_type_agrees_with_register",
-        "about_blank_is_a_listed_status_with_its_title"
+        "about_blank_is_a_listed_status_with_its_title",
+        "declared_slug_is_not_pinned"
       ]
     }
   },
@@ -291,6 +293,128 @@
       "valid": false,
       "schemaCannotCatch": true,
       "note": "about:blank says the status code is the whole story; a failure has a class, internal-error, and a client that branches on type needs it (HA3)"
+    },
+    {
+      "id": "declaration-minimal-ok",
+      "def": "problem-type-declaration",
+      "value": {
+        "schema_version": 1,
+        "service": "billing",
+        "types": {
+          "subscription-not-found": { "status": 404, "title": "Subscription not found" }
+        }
+      },
+      "valid": true,
+      "note": "one entry per type of the service's own, keyed by the slug a caller branches on (HA9)"
+    },
+    {
+      "id": "declaration-with-carried-members-and-a-retired-type-ok",
+      "def": "problem-type-declaration",
+      "value": {
+        "schema_version": 1,
+        "service": "billing",
+        "types": {
+          "seat-limit-reached": { "status": 409, "title": "Seat limit reached", "carries": ["seat_limit", "seats_used"] },
+          "coupon-expired": { "status": 410, "title": "Coupon expired", "retired": true }
+        }
+      },
+      "valid": true,
+      "note": "a value a caller needs is a member the type carries, and a type no longer answered keeps its entry so the slug is never used again (HA9)"
+    },
+    {
+      "id": "declaration-with-no-type-of-its-own-ok",
+      "def": "problem-type-declaration",
+      "value": { "schema_version": 1, "service": "status-page", "types": {} },
+      "valid": true,
+      "note": "a service that answers only pinned types and about:blank says so with an empty map, which a missing file cannot say (HA9, PC7)"
+    },
+    {
+      "id": "declaration-rejects-type-without-status",
+      "def": "problem-type-declaration",
+      "value": {
+        "schema_version": 1,
+        "service": "billing",
+        "types": { "subscription-not-found": { "title": "Subscription not found" } }
+      },
+      "valid": false,
+      "note": "a type answers with one status, and the declaration is where it is fixed (HA9, RFC 9457 section 4)"
+    },
+    {
+      "id": "declaration-rejects-success-status",
+      "def": "problem-type-declaration",
+      "value": {
+        "schema_version": 1,
+        "service": "billing",
+        "types": { "subscription-paused": { "status": 200, "title": "Subscription paused" } }
+      },
+      "valid": false,
+      "note": "a problem type is a failure; a reason carried in a success body is an enum in the OpenAPI document, not a type (HA9)"
+    },
+    {
+      "id": "declaration-rejects-slug-that-is-not-hyphenated-lower-case",
+      "def": "problem-type-declaration",
+      "value": {
+        "schema_version": 1,
+        "service": "billing",
+        "types": { "SUBSCRIPTION_NOT_FOUND": { "status": 404, "title": "Subscription not found" } }
+      },
+      "valid": false,
+      "note": "the key is the last segment of the type URI, which problem.schema.json holds to the same spelling (HA3)"
+    },
+    {
+      "id": "declaration-rejects-retired-false",
+      "def": "problem-type-declaration",
+      "value": {
+        "schema_version": 1,
+        "service": "billing",
+        "types": { "coupon-expired": { "status": 410, "title": "Coupon expired", "retired": false } }
+      },
+      "valid": false,
+      "note": "retired is a mark a type gains once and keeps; a value that can be false is a mark that can be taken off (HA9)"
+    },
+    {
+      "id": "declaration-rejects-unknown-member",
+      "def": "problem-type-declaration",
+      "value": {
+        "schema_version": 1,
+        "service": "billing",
+        "types": { "coupon-expired": { "status": 410, "title": "Coupon expired", "retried": true } }
+      },
+      "valid": false,
+      "note": "the entry is closed, so a misspelt retired is refused and not read as a type still answered (HA9)"
+    },
+    {
+      "id": "declaration-rejects-carried-member-with-a-hyphen",
+      "def": "problem-type-declaration",
+      "value": {
+        "schema_version": 1,
+        "service": "billing",
+        "types": { "seat-limit-reached": { "status": 409, "title": "Seat limit reached", "carries": ["seat-limit"] } }
+      },
+      "valid": false,
+      "note": "a carried member is an envelope member, and RFC 9457 section 3.2 with HA8 fixes how one is spelt"
+    },
+    {
+      "id": "declaration-rejects-missing-service",
+      "def": "problem-type-declaration",
+      "value": {
+        "schema_version": 1,
+        "types": { "subscription-not-found": { "status": 404, "title": "Subscription not found" } }
+      },
+      "valid": false,
+      "note": "the service segment is what makes a slug of the service's own a whole type URI (HA3)"
+    },
+    {
+      "id": "declaration-rejects-a-slug-the-register-pins",
+      "def": "problem-type-declaration",
+      "value": {
+        "schema_version": 1,
+        "service": "billing",
+        "types": { "forbidden": { "status": 403, "title": "Not allowed" } }
+      },
+      "valid": false,
+      "schemaCannotCatch": true,
+      "note": "problem-types.json states a pinned slug once, with its title and status; a second statement in a declaration is a copy that can disagree (HA9)"
     }
   ],
   "behaviour": [
@@ -392,6 +516,18 @@
       "stimulus": "draw each answer the implementation writes for an unrouted path, a method a path does not serve, a body over the bound, an undeclared media type and a rate limit",
       "expect": { "body.type": "about:blank", "body.title": "the title problem-types.json lists for that status under about_blank" },
       "note": "one condition answered about:blank by one implementation and under an invented slug by another is two types a client must know (HA3)"
+    },
+    {
+      "id": "every-answered-type-is-pinned-or-declared",
+      "stimulus": "draw every error answer the implementation writes",
+      "expect": { "body.type": "about:blank, a type ending in a slug problem-types.json pins, or a type ending in a slug the service's problem-type-declaration.json lists without retired" },
+      "note": "a slug written at a call site and listed nowhere is a code no client can know and no gate can hold still (HA9)"
+    },
+    {
+      "id": "declared-type-carries-its-declared-status-title-and-members",
+      "stimulus": "draw every answer the implementation writes whose type ends in a slug the service's problem-type-declaration.json lists",
+      "expect": { "body.status": "the declaration's status for that slug", "body.title": "the declaration's title for that slug", "body": "carries every member the declaration lists under carries for that slug" },
+      "note": "the declaration is what a client generates from, so an answer that disagrees with it is an answer the client was not built for (HA9)"
     }
   ]
 }

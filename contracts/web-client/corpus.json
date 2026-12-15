@@ -423,6 +423,45 @@
         "body": "validates against problem.schema.json"
       },
       "note": "one request per second per client address, same average as SB5's 60/min floor, burst of one; the refusal is HA7's (WC5)"
+    },
+    {
+      "id": "error-prose-swap-changes-only-the-text-shown",
+      "stimulus": "answer one request twice with the same problem document, the second time with title, detail and every errors[].message replaced by other text",
+      "expect": {
+        "branch_taken": "identical",
+        "fields_marked": "identical",
+        "next_request": "identical",
+        "text_shown": "differs only where the client shows the service's prose"
+      },
+      "note": "the WC8 gate: a client that compared, searched or split any of the three behaves differently on the second answer; one that read status, type, field, rule and carried members cannot"
+    },
+    {
+      "id": "exception-message-swap-changes-nothing-the-client-does",
+      "stimulus": "fail one request twice before any answer arrives, with two exceptions of one name and different messages",
+      "expect": {
+        "branch_taken": "identical",
+        "retry_decision": "identical"
+      },
+      "note": "engines word one network failure differently, so a client that read the message is correct in one browser (WC8)"
+    },
+    {
+      "id": "unknown-problem-type-is-handled-by-its-status",
+      "stimulus": "answer a request with a valid problem document whose type is in neither the service's problem-type-declaration.json nor problem-types.json",
+      "expect": {
+        "handled_as": "the status alone would be",
+        "shown": "detail as it arrived, with the type's slug and the request_id beside it",
+        "client": "keeps running"
+      },
+      "note": "a service adds types and a client released before them meets them; one that stops on an unknown type makes every new type a breaking change (WC8, 050 HA9)"
+    },
+    {
+      "id": "api-client-module-hands-the-caller-the-code",
+      "stimulus": "answer a call made through the API client module with a problem document carrying errors and one extension member",
+      "expect": {
+        "caller_receives": "one typed value holding status, type, errors, the extension member, request_id and detail",
+        "caller_receives_not": "a string alone"
+      },
+      "note": "a module that throws detail alone has thrown the code away, and every caller after it can only read words (WC8, WC3)"
     }
   ]
 }

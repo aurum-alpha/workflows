@@ -426,6 +426,7 @@
     },
     {
       "id": "error-prose-swap-changes-only-the-text-shown",
+      "rfc": ["RFC 9457 §3.1.3", "RFC 9457 §3.1.4"],
       "stimulus": "answer one request twice with the same problem document, the second time with title, detail and every errors[].message replaced by other text",
       "expect": {
         "branch_taken": "identical",
@@ -456,6 +457,7 @@
     },
     {
       "id": "api-client-module-hands-the-caller-the-code",
+      "rfc": ["RFC 9457 §3.1.1"],
       "stimulus": "answer a call made through the API client module with a problem document carrying errors and one extension member",
       "expect": {
         "caller_receives": "one typed value holding status, type, errors, the extension member, request_id and detail",

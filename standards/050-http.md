@@ -360,8 +360,9 @@ is not that thing. A service rewords it, translates it and redacts it
 caller that matched the old words then takes the wrong branch, and no test
 fails when it does.
 
-**The code is the problem `type`.** Its last segment, the slug, is the short
-form a person quotes. A program reads four things from a failure:
+**The code is the problem `type`.** RFC 9457 section 3.1.1 makes it the
+problem's primary identifier. Its last segment, the slug, is the short form
+a person quotes. A program reads four things from a failure:
 
 | A program reads | To learn |
 |---|---|
@@ -371,7 +372,9 @@ form a person quotes. A program reads four things from a failure:
 | a member the type carries | a value the handling needs: a limit, a time, an id |
 
 **`title`, `detail` and `errors[].message` are prose for a person.** No
-program compares them, searches them or takes a value out of them.
+program compares them, searches them or takes a value out of them. RFC 9457
+section 3.1.4 says a consumer does not parse `detail`, and names extension
+members as the way to carry a value. Section 3.1.3 calls `title` advisory.
 
 **Two failures a caller handles differently are two types.** A service that
 answers one type for both leaves the caller only the prose. That is a defect

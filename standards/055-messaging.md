@@ -85,9 +85,9 @@ the consumer needs decides next.
 to change later, because the envelope and the handler stay as they are. Every
 transport but the table needs the relay (AM4).
 
-**A broker and a cloud queue fit the same case.** A product that already
-runs in a cloud uses that cloud's queue, and the provider operates it. Use a
-broker where the product runs on its own hosts, or in more than one place.
+**A broker and a cloud queue fit the same case.** In a cloud, use that
+cloud's queue, and the provider operates it. Use a broker where the product
+runs on its own hosts, or in more than one place.
 
 **Order is not a reason to choose a transport.** A consumer tolerates
 reordering on all four (AM3).

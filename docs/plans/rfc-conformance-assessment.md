@@ -24,6 +24,9 @@ The standards adopt an outside standard before they invent one
 | `aurum-alpha/platform-web` | `606bad1` | browser client library |
 | `aurum-alpha/platform-reference` | `d2fb74d` | reference application: `services/go`, `services/ts`, `services/nest`, `services/php`, `client` |
 
+The RFC 9457 verdicts read later commits of the three language libraries.
+That section names them.
+
 No repository in the organisation is named `reference-*`. "The reference
 repositories" is read here as `platform-reference` plus the four `platform-*`
 libraries it is built from. Product repositories were not read.
@@ -31,8 +34,8 @@ libraries it is built from. Product repositories were not read.
 How the evidence was gathered, and how far to trust it:
 
 - Every verdict comes from **reading** code and configuration at the commits
-  above. Nothing was executed. Where a verdict rests on a framework's default
-  behaviour, it says so.
+  above. Nothing was executed, except the three libraries' RFC 9457 tests.
+  Where a verdict rests on a framework's default behaviour, it says so.
 - RFC text was fetched from `rfc-editor.org` for RFC 6750, 8030, 8058, 8291,
   8292, 9068, 9116, 9457, 9562, 9700, 9728 and 10017, and for the IETF drafts
   named below. Claims about other RFCs are from memory of the text.
@@ -54,22 +57,25 @@ language libraries.
    JSON document storage (027) and feature flags (038). For the RFCs those
    standards cite, only the specification could be assessed. That covers
    RFC 8058, 2369, 3834, 5322, 8030, 8291, 8292, 6266, 8187 and BCP 47.
-2. **Three MUSTs of RFCs the standards cite are met nowhere.**
+2. **Two MUSTs of RFCs the standards cite are met nowhere, and one rule is
+   met only in the libraries.**
    - No `401` carries a `WWW-Authenticate` challenge (RFC 6750 section 3,
      RFC 9068 section 4, RFC 9110 section 15.5.2). The one exception is the
      MCP module.
    - No CSRF defence exists, in a rule or in code. RFC 10017 section 6.1.3.3
      makes it a MUST, and AU1 "adopts that document whole".
    - Not every error path answers `application/problem+json`. HA3 says
-     "every one"; the TypeScript library's last-resort handler answers an
-     empty `500`.
+     "every one". The three libraries do; the reference services have no
+     catch-all.
 3. **The three libraries disagree with each other** on things a contract
-   exists to fix: the problem `type` and title for one condition, the
-   signature algorithms a verifier admits, what a non-`Bearer` scheme means,
-   and which refusal code a JWKS outage produces. HA3 makes `type` the
-   contract a client branches on, and `platform-web` branches on status.
-4. **Almost nothing RFC-bearing is gated.** Every HA, NF, SB and MC rule is
-   "review only" in `standards/999-enforcement.md`. The identifiers
+   exists to fix: the signature algorithms a verifier admits, what a
+   non-`Bearer` scheme means, and which refusal code a JWKS outage produces.
+   They agree on the problem `type` and title for one condition. HA3 makes
+   `type` the contract a client branches on, and `platform-web` branches on
+   status.
+4. **Little that is RFC-bearing is gated.** `standards/999-enforcement.md`
+   marks HA3, NF3 and MC5 gated. It marks every other HA, NF, SB and MC rule
+   "review only". The identifiers
    `canonical` corpus and the observability `propagation` corpus are run by
    no library: each library's `contracts/ANSWERS` lists five corpora, and
    those two are not among them.
@@ -93,7 +99,7 @@ tools/check-contract-conformance --rfc
 
 | RFC | Cited by | Spec | go | ts | php | web | reference | Gated |
 |---|---|---|---|---|---|---|---|---|
-| 9457 problem details | 050 HA3 | ok | part | dev | part | dev | dev | envelope and register gated; behaviour cases await the libraries |
+| 9457 problem details | 050 HA3, HA9; 090 WC8 | ok | ok | ok | ok | dev | dev | envelope, register and declaration gated; seven behaviour cases run in each library; the two HA9 cases run in none |
 | 9110 HTTP semantics | 075, 032 | ok | part | part | part | part | part | review only |
 | 6750 bearer usage | 060 AU2 | part | dev | dev | dev | n/a | dev | live cases, header only |
 | 9068 JWT access token | 060 AU2 | ok | part | part | part | n/a | via library | 4 live cases |
@@ -127,63 +133,71 @@ Two cited standards are not RFCs and are assessed beside them:
 
 ### HTTP
 
-#### RFC 9457, problem details (050 HA3)
+#### RFC 9457, problem details (050 HA3, HA9; 090 WC8)
 
 The profile is faithful. `status` always equals the wire status, `type` is
 absolute or `about:blank`, and extension names follow section 3.2. The
-standard says "every error response, every one, from every endpoint"
-(`standards/050-http.md:136-138`). The code does not reach that.
+standard asks for the envelope on every error response from every endpoint.
 
-- **Last-resort paths are not problem documents.**
-  - `platform-ts/src/log/express.ts:40-42` answers `500` with an empty body.
-    The Nest filter at `platform-ts/src/log/nest.ts:54-69` does the same.
-  - No reference service has a catch-all. An unrouted path gets Go's
-    `text/plain` 404 (`platform-reference/services/go/main.go:262-286`),
-    Nest's own JSON shape (`services/nest/server/app.ts:514-524`), or
-    CodeIgniter's view (`services/php/app/Config/Routing.php:87`). These
-    three are read from code and not run.
-  - `platform-ts` and `platform-php` carry no 404 or 405 helper.
-- **A required member is missing.** The default RBAC guard writes a problem
-  with no `request_id`, and says so
-  (`platform-go/rbac/guard.go:174-177`). The envelope's schema requires it
-  (`contracts/http/problem.schema.json:64`), and `platform-web`'s `isProblem`
-  rejects the body for it (`platform-web/src/http/problem.ts:36-49`).
-- **One condition has several `type` URIs.**
+**The three language libraries conform.** They were read at `platform-go`
+`90491eb`, `platform-ts` `a29bcc5` and `platform-php` `f26139e`.
 
-  | Condition | go | ts | php |
-  |---|---|---|---|
-  | rate limited | `about:blank` (`publichttp/problem.go:29-34`) | `<svc>/too-many-requests` (`src/auth/public-core.ts:275-279`) | `<svc>/too-many-requests` (`src/Auth/Http/Problems.php:254-259`) |
-  | body over the limit | 413 `about:blank` | 413 `<svc>/payload-too-large` | 400 `malformed-body` |
-  | wrong `Content-Type` | 415 `about:blank` | 400 `malformed-body` | not checked |
+- Each vendors `contracts/http/problem-types.json` and reads it in a test.
+  A pinned `type` therefore carries one title and one status in all three.
+- Each runs the corpus's seven `rfc9457-` behaviour cases. They cover an
+  unhandled failure, a wrong method and a malformed body.
+- Each answers a status with no class of its own as `about:blank`, with the
+  register's title.
 
-  SB6 pins 415 and 413 (`standards/085-security-baseline.md:238,245`), so the
-  TypeScript and PHP rows also miss the standard.
-- **The RBAC refusal has two `type` URIs.** Each library's default guard
-  writes `https://errors.aurumalpha.dev/authz/forbidden`
-  (`platform-go/rbac/guard.go:13`, `platform-ts/src/auth/express/guard.ts:63`,
-  `platform-php/src/Auth/Http/PermissionGuard.php:54`). All four reference
-  services replace the default and write `<service>/forbidden`
-  (`services/go/main.go:190`, `services/ts/server/index.ts:610`,
-  `services/nest/server/app.ts:245`,
+**No library has released this.** The versions are 0.16.0, 0.15.2 and 0.15.3,
+and each predates the change. A product has none of it until it takes the
+next release.
+
+What is open in the libraries. None of these breaks the envelope:
+
+- **No library runs the two HA9 cases.** The vendored contracts predate the
+  problem type declaration. The cases are
+  `every-answered-type-is-pinned-or-declared` and
+  `declared-type-carries-its-declared-status-title-and-members`.
+- **A Go handler's panic gets no answer.** `platform-go` recovers nothing, so
+  the server drops the connection.
+- **A product's own 4xx exception can answer 500.** The last-resort handlers
+  in `platform-ts` (`src/log/express.ts`, `src/log/nest.ts`) and
+  `platform-php` (`src/Auth/CodeIgniter/FallbackRoutes.php`) do this. They
+  answer `internal-error` for everything except a 404.
+- **The PHP 405 depends on configuration.** With CodeIgniter's `indexPage`
+  set, a wrong method answers 404. The starter application sets it.
+- **The Go grant-switch route does not check `Content-Type`.** SB6 asks for
+  415. The TypeScript and PHP routes answer it.
+
+What is open in `platform-web` and `platform-reference`:
+
+- **No reference service has a catch-all.** An unrouted path gets Go's
+  `text/plain` 404 (`platform-reference/services/go/main.go:262-286`),
+  Nest's own JSON shape (`services/nest/server/app.ts:514-524`), or
+  CodeIgniter's view (`services/php/app/Config/Routing.php:87`). These
+  three are read from code and not run.
+- **The RBAC refusal has two `type` URIs.** The register pins
+  `https://errors.aurumalpha.dev/authz/forbidden`, and each library's default
+  guard writes it. All four reference services replace the default and write
+  `<service>/forbidden` (`services/go/main.go:190`,
+  `services/ts/server/index.ts:610`, `services/nest/server/app.ts:245`,
   `services/php/app/Controllers/Things.php:205`).
-- **Titles vary for one `type`.** RFC 9457 section 3.1.3 and HA3 both say a
-  title is fixed per type. `unknown-subject` is "Unknown subject" in Go and
-  "Refused" in TypeScript (`platform-ts/src/auth/http.ts:187`) and in the
-  reference Go guard (`services/go/guard.go:69`). `malformed-body` has two
-  titles inside `platform-go` alone.
-- **PHP serves one `type` with two statuses**: `invalid-request` at 400 and
-  at 422 (`platform-php/src/Auth/Http/Problems.php:236-241`).
+- **The reference Go guard has its own title.** It writes `unknown-subject`
+  as "Refused" (`services/go/guard.go:69`). The register says
+  "Unknown subject".
+- **The reference Go service invents a slug for a 405.** Its MCP route
+  answers `<service>/method-not-allowed` (`services/go/mcp.go:241`). The
+  register answers a 405 with no class of its own as `about:blank`.
 - **The client branches on status.** RFC 9457 section 3.1.1 makes `type` the
   primary identifier. `fetchMe` and `fetchGrants` map every 403 to
   `unknown-subject` (`platform-web/src/auth/fetch-me.ts:150-155`). The server
   gives `tenant-mismatch` its own type at 403 so that a client does not sign
-  the person out (`platform-go/auth/nethttp/class.go:35-40`).
+  the person out.
 - **`request_id` is minted twice in three reference services.** The envelope's
   id is a fresh value unrelated to the one bound for logs
   (`services/ts/server/index.ts:634-643`, `services/nest/server/app.ts:627`,
   `services/php/app/Controllers/Guarded.php:111-122`).
-- **Stale rule ids.** `contracts/http/problem.schema.json:5` says HA2 and
-  `pagination.schema.json:5` says HA3.
 
 #### RFC 9110, HTTP semantics (075 BL, 032 SE5)
 
@@ -192,8 +206,9 @@ The two citations are accurate. The 402 decision
 cited:
 
 - **405 without `Allow`.** The vendored identity contract requires it
-  (`contracts/auth/identity.openapi.yaml:18-19`). `platform-go` sends it and
-  tests it. `platform-ts` and `platform-php` have no 405 path at all.
+  (`contracts/auth/identity.openapi.yaml:18-19`). The three libraries send it
+  and test it on the routes they serve. No reference service has a
+  handler that answers it for the rest of the application.
 - **The client caps `Retry-After`.** HA7 says the header "wins over the
   client's own backoff" (`standards/050-http.md:240`). `platform-web` caps a
   server-named wait at ten seconds (`platform-web/src/http/retry.ts:14-15,60`),
@@ -579,8 +594,8 @@ Priority: **P1** a MUST of a cited RFC is broken in code that runs today.
 
 | # | RFC | P | Proposed title | Touches |
 |---|---|---|---|---|
-| A1 | 9457 | P1 | Every error path answers the HA3 envelope, and one condition has one `type` and one title in every library | workflows, go, ts, php, web, reference |
-| A2 | 9110 | P2 | A 405 names its methods in `Allow`, and the client waits as long as `Retry-After` says | workflows, ts, php, web |
+| A1 | 9457 | P1 | Every reference service answers the HA3 envelope on every error path, and the client branches on `type` | go, ts, php, web, reference |
+| A2 | 9110 | P2 | The client waits as long as `Retry-After` says | workflows, web |
 | A3 | 6750 | P1 | A 401 carries the `WWW-Authenticate: Bearer` challenge, and a non-Bearer scheme means one thing | workflows, go, ts, php |
 | A4 | 9068 | P1 | The three token verifiers refuse and accept the same tokens, held by corpus cases | workflows, go, ts, php |
 | A5 | 9700 | P1 | Refresh tokens rotate, the MCP client's redirect URIs are exact, and 060 states the BCP's prohibitions | workflows (060, 065, devkit) |
@@ -601,22 +616,17 @@ Priority: **P1** a MUST of a cited RFC is broken in code that runs today.
 What each one asks for:
 
 **A1. RFC 9457.**
-- The shared classes get one fixed `type` each in
-  `contracts/platform/vocabulary.json`: rate limited, body too large,
-  unsupported media type, RBAC forbidden, malformed body. One title each.
-- Each binding ships a not-found handler, a method-not-allowed handler and a
-  last-resort handler that write the envelope. The reference services mount
-  them.
-- The RBAC guard's default refusal carries `request_id`.
+- The three libraries vendor the HA9 contracts, answer the two declaration
+  cases, and release.
+- The reference services mount each library's not-found, method-not-allowed
+  and last-resort handlers.
+- The reference services keep the default RBAC guard's `authz/forbidden`, and
+  use the bound request id in the envelope.
 - `platform-web` branches on `type` first.
-- The reference services use the bound request id in the envelope.
 - Done when the `unrouted-path-answers-problem-json` case runs against every
-  reference service, and a new corpus part pins `type`, title and status per
-  shared class.
+  reference service.
 
 **A2. RFC 9110.**
-- `platform-ts` and `platform-php` answer 405 with `Allow`, as the identity
-  contract requires.
 - HA7 and `platform-web` agree. Either the client honours `Retry-After` up to
   its overall deadline, or HA7 states the cap and its reason.
 - HA states whether a 201 carries `Location`.

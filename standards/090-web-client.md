@@ -379,6 +379,9 @@ that says why something failed:
 - the `message` of a JavaScript exception, a rejected `fetch` included;
 - a reason a success body carries in prose.
 
+RFC 9457 section 3.1.4 says a consumer does not parse `detail`. This rule
+holds every string in the list to that.
+
 **Words change, and nothing fails when they do.** A service rewords its
 prose, translates it and redacts it, and each change is correct. Browser
 engines word one network failure three ways. A client that matched the old

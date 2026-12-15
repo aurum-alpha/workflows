@@ -332,6 +332,7 @@
     },
     {
       "id": "declaration-minimal-ok",
+      "rfc": ["RFC 9457 §4"],
       "def": "problem-type-declaration",
       "value": {
         "schema_version": 1,
@@ -366,6 +367,7 @@
     },
     {
       "id": "declaration-rejects-type-without-status",
+      "rfc": ["RFC 9457 §4"],
       "def": "problem-type-declaration",
       "value": {
         "schema_version": 1,
@@ -561,12 +563,14 @@
     },
     {
       "id": "every-answered-type-is-pinned-or-declared",
+      "rfc": ["RFC 9457 §4"],
       "stimulus": "draw every error answer the implementation writes",
       "expect": { "body.type": "about:blank, a type ending in a slug problem-types.json pins, or a type ending in a slug the service's problem-type-declaration.json lists without retired" },
       "note": "a slug written at a call site and listed nowhere is a code no client can know and no gate can hold still (HA9)"
     },
     {
       "id": "declared-type-carries-its-declared-status-title-and-members",
+      "rfc": ["RFC 9457 §3.1.3", "RFC 9457 §4"],
       "stimulus": "draw every answer the implementation writes whose type ends in a slug the service's problem-type-declaration.json lists",
       "expect": { "body.status": "the declaration's status for that slug", "body.title": "the declaration's title for that slug", "body": "carries every member the declaration lists under carries for that slug" },
       "note": "the declaration is what a client generates from, so an answer that disagrees with it is an answer the client was not built for (HA9)"

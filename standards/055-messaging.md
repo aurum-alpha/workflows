@@ -66,23 +66,49 @@ whenever anything does.
 
 Kind: **trade-off**
 
-**This document pins the message and says nothing about what carries it**.
-Each of these is an admitted transport, chosen per product for its actual
-needs: a broker, a cloud queue, a stream, an HTTP `POST`. So is a table in
-the producing service's own database, read with
-`SELECT … FOR UPDATE SKIP LOCKED`. The contract is the envelope and the
-semantics every rule below states. A gate that checked the broker would be
-checking the implementation (PC4).
+**This document pins the message, and the product picks what carries it**.
+The contract is the envelope and the semantics every rule below states. A
+gate that checked the broker would be checking the implementation (PC4).
 
-Two limits follow from standards already in force. **A table used as a
-queue belongs to exactly one service**. A service can queue work for
-itself in its own database, and two services never share one.
-[`025-structured-data.md`](025-structured-data.md) SD13 says a database is
-private to its service, and a shared queue table is a shared table with a
-different name. Between services, the transport is a broker or an HTTP
-push. And **the transport is an attached resource** in the sense of
-[factor IV](https://12factor.net/backing-services): named by
-configuration, swappable per deploy, and never assumed to be in-process.
+Four transports are admitted. Where the message goes decides first, and what
+the consumer needs decides next.
+
+| Transport | Use it when | Do not use it when | What it costs |
+|---|---|---|---|
+| **A table in the service's own database**, read with `SELECT … FOR UPDATE SKIP LOCKED` | A service queues work for itself. | Another service consumes the message. Or the queue's load slows the requests the same database serves. | Every message is several writes to the product's database. The consumer polls, so a message waits up to one interval. |
+| **HTTP `POST`** | The message goes to another service, and the producer knows each receiver. Every message to a third party goes this way (AM7). | Many services want the same event, or the list of them changes often. Or a burst arrives faster than the receiver can record it. | The producer holds each receiver's address, its retries and its backlog. A receiver that is down fills the producer's outbox. |
+| **A queue**: a broker or a cloud queue | Several services consume one event, and the producer does not need to know them. Or bursts have to wait somewhere that is neither service's database. | One service talks to itself, or to one receiver it knows. | One more system to run, secure and watch. |
+| **A stream** | A consumer has to read past messages again: to build a new view, or to join late and start from the beginning. | Each message is work to do once. | All that a queue costs, and more to run. Each consumer keeps its own position, and the stream's retention is one more period to state. |
+
+**Where none of these settles it, use the table inside a service and the HTTP
+`POST` between services.** Neither adds a system to run. The choice is cheap
+to change later, because the envelope and the handler stay as they are. Every
+transport but the table needs the relay (AM4).
+
+**A broker and a cloud queue fit the same case.** In a cloud, use that
+cloud's queue, and the provider operates it. Use a broker where the product
+runs on its own hosts, or in more than one place.
+
+**Order is not a reason to choose a transport.** A consumer tolerates
+reordering on all four (AM3).
+
+**The choice is made for each destination.** A service can queue its own work
+in a table and push to a third party over HTTP. A repository that uses a
+queue or a stream says so in its **Conventions**. It names the need that the
+table or the `POST` did not meet.
+
+Three limits hold whatever is chosen:
+
+- **A table used as a queue belongs to exactly one service**. Two services
+  never share one. [`025-structured-data.md`](025-structured-data.md) SD13
+  says a database is private to its service, and a shared queue table is a
+  shared table with a different name.
+- **A service that receives a `POST` records the message, answers `2xx`, and
+  then does the work**. That is AM8's order, and it holds between our own
+  services too. Work done before the answer makes the producer wait on it.
+- **The transport is an attached resource** in the sense of
+  [factor IV](https://12factor.net/backing-services): named by configuration,
+  swappable per deploy, and never assumed to be in-process.
 
 ### AM3. Delivery is at-least-once, and the consumer is idempotent
 

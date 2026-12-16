@@ -70,7 +70,7 @@ language libraries.
 3. **The three libraries disagree with each other** on things a contract
    exists to fix: the signature algorithms a verifier admits, what a
    non-`Bearer` scheme means, and which refusal code a JWKS outage produces.
-   They agree on the problem `type` and title for one condition. HA3 makes
+   They agree on the slug and title of a problem for one condition. HA3 makes
    `type` the contract a client branches on, and `platform-web` branches on
    status.
 4. **Little that is RFC-bearing is gated.** `standards/999-enforcement.md`
@@ -99,7 +99,7 @@ tools/check-contract-conformance --rfc
 
 | RFC | Cited by | Spec | go | ts | php | web | reference | Gated |
 |---|---|---|---|---|---|---|---|---|
-| 9457 problem details | 050 HA3, HA9; 090 WC8 | ok | ok | ok | ok | dev | dev | envelope, register and declaration gated; seven behaviour cases run in each library; the two HA9 cases run in none |
+| 9457 problem details | 050 HA3, HA9; 090 WC8 | ok | ok | ok | ok | dev | dev | envelope, register and declaration gated; eight RFC 9457 behaviour cases, the type base and one HA9 case run in each library; the other HA9 case is a product's |
 | 9110 HTTP semantics | 075, 032 | ok | part | part | part | part | part | review only |
 | 6750 bearer usage | 060 AU2 | part | dev | dev | dev | n/a | dev | live cases, header only |
 | 9068 JWT access token | 060 AU2 | ok | part | part | part | n/a | via library | 4 live cases |
@@ -139,26 +139,32 @@ The profile is faithful. `status` always equals the wire status, `type` is
 absolute or `about:blank`, and extension names follow section 3.2. The
 standard asks for the envelope on every error response from every endpoint.
 
+**The product owns the `type` URI.** A `type` is the product's base, a slash
+and the slug. No standard, contract or library names a domain. Section 3.1.1
+makes the whole URI the identifier, so a client compares all of it.
+
 **The three language libraries conform.** They were read at `platform-go`
-`90491eb`, `platform-ts` `a29bcc5` and `platform-php` `f26139e`.
+`dbe76a7`, `platform-ts` `58cffff` and `platform-php` `eb5ca8c`.
 
 - Each vendors `contracts/http/problem-types.json` and reads it in a test.
   A pinned `type` therefore carries one title and one status in all three.
-- Each runs the corpus's seven `rfc9457-` behaviour cases. They cover an
-  unhandled failure, a wrong method and a malformed body.
+- Each requires the base as a setting, with no default. A missing or
+  malformed one fails at start-up.
+- Each runs the corpus's eight `rfc9457-` behaviour cases. They cover an
+  unhandled failure, a wrong method, a malformed body and the base.
+- Each answers only a `type` the register pins or a declaration names. The
+  case is `every-answered-type-is-pinned-or-declared`. Its partner,
+  `declared-type-carries-its-declared-status-title-and-members`, needs a
+  product's own types, so each library leaves it to the product.
 - Each answers a status with no class of its own as `about:blank`, with the
   register's title.
 
-**No library has released this.** The versions are 0.16.0, 0.15.2 and 0.15.3,
-and each predates the change. A product has none of it until it takes the
-next release.
+**The releases that carry this are `platform-go` 0.18.0, `platform-ts` 0.17.0
+and `platform-php` 0.17.0**. The base is a breaking change in all three, and the
+release notes say which base keeps the URIs a product answers today.
 
 What is open in the libraries. None of these breaks the envelope:
 
-- **No library runs the two HA9 cases.** The vendored contracts predate the
-  problem type declaration. The cases are
-  `every-answered-type-is-pinned-or-declared` and
-  `declared-type-carries-its-declared-status-title-and-members`.
 - **A Go handler's panic gets no answer.** `platform-go` recovers nothing, so
   the server drops the connection.
 - **A product's own 4xx exception can answer 500.** The last-resort handlers
@@ -177,10 +183,11 @@ What is open in `platform-web` and `platform-reference`:
   Nest's own JSON shape (`services/nest/server/app.ts:514-524`), or
   CodeIgniter's view (`services/php/app/Config/Routing.php:87`). These
   three are read from code and not run.
-- **The RBAC refusal has two `type` URIs.** The register pins
-  `https://errors.aurumalpha.dev/authz/forbidden`, and each library's default
-  guard writes it. All four reference services replace the default and write
-  `<service>/forbidden` (`services/go/main.go:190`,
+- **No reference service gives a base.** Each is on a library release that
+  predates the setting. Its `type` URIs carry a domain the library chose.
+- **Every reference service replaces the RBAC refusal.** Each library's guard
+  writes `forbidden` under the product's base. The replacement has no reason
+  left (`services/go/main.go:190`,
   `services/ts/server/index.ts:610`, `services/nest/server/app.ts:245`,
   `services/php/app/Controllers/Things.php:205`).
 - **The reference Go guard has its own title.** It writes `unknown-subject`
@@ -616,12 +623,14 @@ Priority: **P1** a MUST of a cited RFC is broken in code that runs today.
 What each one asks for:
 
 **A1. RFC 9457.**
-- The three libraries vendor the HA9 contracts, answer the two declaration
-  cases, and release.
+- The reference services take the library releases that require a base, and
+  each gives its own.
 - The reference services mount each library's not-found, method-not-allowed
   and last-resort handlers.
-- The reference services keep the default RBAC guard's `authz/forbidden`, and
-  use the bound request id in the envelope.
+- The reference services keep the library's own RBAC refusal, and use the
+  bound request id in the envelope.
+- Each reference service declares its own types (HA9), and runs
+  `declared-type-carries-its-declared-status-title-and-members`.
 - `platform-web` branches on `type` first.
 - Done when the `unrouted-path-answers-problem-json` case runs against every
   reference service.

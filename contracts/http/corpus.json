@@ -313,6 +313,7 @@
         "request_id": "01923e8a-7f4e-7cc3-9a2b-3f8d2c1b0a99"
       },
       "valid": false,
+      "schemaCannotCatch": true,
       "note": "a pinned slug carries the register's title and status under every base (HA3)"
     },
     {

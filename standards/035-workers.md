@@ -87,11 +87,9 @@ contract, and is packaged only by being inside a worker.
 credential, and the configuration surface. Where all three are the same, jobs
 share an image; where one differs, the image splits. Applied to workers:
 
-- The **migrate step** is the service image run once with its `migrate`
-  subcommand, per 025 SD3. It runs under the migration credential, which no
-  other job is permitted to hold. A product whose runner's closure differs splits
-  it into `<service>-migrate`, and that image then holds the migrations and
-  their runner and nothing else.
+- The **migrate step** is a subcommand of the service image, or an image of
+  its own, `<service>-migrate`. 025 SD3 says when each one fits. Either way it runs under the migration credential, which
+  no other job is permitted to hold.
 - The **recovery image**, `<service>-recovery`, stands alone: it alone holds
   the restore credential ([`028-backup-and-recovery.md`](028-backup-and-recovery.md)
   BR3).
@@ -117,9 +115,9 @@ service's state.
 the server image, run to completion by the runner. It has the same interface
 and exit codes as any one-shot. It is never a request handler and never the
 boot path. The repository records in its own decisions that it uses this
-form. Migrations are excluded: the credential separation SD3 requires cannot
-be had inside the server image. The alternative is a standard a legacy
-runtime cannot adopt, which is a standard ignored there.
+form. The alternative is a standard a legacy runtime cannot adopt, which is a
+standard ignored there. The migrate step needs no such record: 025 SD3 admits
+the server image for it on any runtime.
 
 ### WK3. One pool per service by default; partitioning is a measured optimisation
 

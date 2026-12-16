@@ -568,10 +568,10 @@ image the product builds, with the migrations inside it. That is the server
 image's `migrate` subcommand, or a migrate image of its own. A deployed stack
 runs that image once before the server starts
 ([`025-structured-data.md`](../standards/025-structured-data.md) SD3). A
-product either points this `migrate` service at that image, or has `tools/migrate` call the same subcommand from the checkout.
-A `tools/migrate` that applies SQL on its own, with `psql` over the mounted
-tree, is a second runner. It works here and leaves the deployed stack with
-nothing to run. Whoever deploys the product then copies the SQL out of the
+product either points this `migrate` service at that image, or has
+`tools/migrate` call the same runner from the checkout. A `tools/migrate` that
+applies SQL on its own, with `psql` over the mounted tree, is a second runner.
+It works here and leaves the deployed stack with nothing to run. Whoever deploys the product then copies the SQL out of the
 repository to fill the gap, which is the copy SD3 forbids.
 
 **A long-running service must depend on each one-shot.**

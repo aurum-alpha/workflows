@@ -166,9 +166,10 @@ A product that ships a migrate image says so in its **Conventions**. That
 image holds the migrations and their runner and nothing else.
 
 **One image carries the SQL, and every stack runs it.** The local one-shot,
-CI's e2e job and a deployed stack run one command from one image. That is one runner and one copy of the SQL, which is the
-property this rule exists for. Where another standard says *the migrate
-image*, it means whichever image the migrate step runs.
+CI's e2e job and a deployed stack all run that image. That is one runner and
+one copy of the SQL, which is the property this rule exists for. Where another
+standard says *the migrate image*, it means whichever image the migrate step
+runs.
 
 Two rules of [`010-ci.md`](010-ci.md) bind the image either way. Under
 BUILD ONCE it is assembled from what the build job stored, never recompiled.

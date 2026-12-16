@@ -436,7 +436,7 @@ Rules from [`025-structured-data.md`](025-structured-data.md).
 | SD9 | The database is an attached resource, reached with the least the service needs | requirement | role privileges are a catalog fact once a checker connects as the runtime role and attempts `ALTER`; the rest is review | **review only** |
 | SD10 | The schema carries its invariants | requirement | **catalog-decided by the `schema` corpus** for the mechanical half (unindexed FK, missing timestamps, native enum, non-snake identifier, isolation column not leading an index; proposed `check-schema`); `NOT NULL` intent and the JSON rule stay review questions | **review only** |
 | SD11 | One request, one transaction, and nothing waits inside it | requirement | timeout and lock are configuration facts a checker reads; transaction span is a review question on every handler | **review only** |
-| SD12 | A deleted row is gone | trade-off; an erasure request is honoured: requirement | the Conventions declaration is a grep; the default is a review question on every delete path | **review only** |
+| SD12 | A deleted row is gone | trade-off; an erasure request is honoured: requirement | the Conventions declaration is a grep; the default is a review question on every delete path. For a soft delete the question is *which written policy keeps this row, and what ends it* | **review only** |
 | SD13 | The database is private to its service, and is tested as the real thing | convention | privacy is a credential fact (no second role on the database); the real-engine rule is a CI fact: the test job starts the real engine or data-access tests do not run | **review only** |
 ## Messaging standard
 

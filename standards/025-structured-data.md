@@ -560,13 +560,27 @@ followed by an explanation.
 Data that is not held cannot leak, cannot be compelled, and cannot be the
 subject of an erasure request the interface already reported as granted.
 
-**Soft delete is the exception, and it needs a domain reason.** Some things
-must be retained past the user's intent to remove them. Examples are a
-financial record inside its statutory period, a message the other party still
-holds, and an object whose history other rows reference. Where that is so,
-the product says which tables and why in its **Conventions**, and three rules
-hold on them:
+**Soft delete is a policy, not standard practice.** The business decides that
+a deleted thing stays for a time, and says why. These are the usual policies:
 
+| Policy | Use it when | It ends when |
+|---|---|---|
+| **Recovery window** | A person can change their mind: they close an account or delete a project. Thirty days is common. | The window passes. |
+| **Legal retention** | A law sets how long a record is kept, such as an issued invoice. | The statutory period passes. |
+| **Open matter** | Something about the row is not settled, such as an unpaid balance, a chargeback or an abuse report. | The matter is closed. |
+| **Another party's record** | Someone else still relies on it. A message has a second party, and an object has rows that reference its history. | Nothing relies on it any more. |
+
+**The list is open, and the test is fixed.** A product writes each policy in
+its **Conventions**: which tables, why, and what ends it. "In case someone
+needs it" names no reason and no end. A `deleted_at` column on every table is
+a habit and not a policy. A table with no policy is hard deleted.
+
+Four rules hold on a soft-deleted row:
+
+- **A soft delete ends in a hard delete.** A periodic job removes the row when
+  its policy ends ([`057-jobs.md`](057-jobs.md)), and its objects go with it.
+  Recovery before then clears the mark. A legal hold stops the job
+  ([`082-data-subject-rights.md`](082-data-subject-rights.md) DR6).
 - **A soft-deleted row is still isolation-scoped.** It carries its isolation
   columns like any other row and SD6's predicate still applies. Deleted is not
   a fourth level.
@@ -578,6 +592,17 @@ hold on them:
 - **Ordinary queries exclude it in the query text**, per SD1. The exclusion is
   a `WHERE deleted_at IS NULL` a reviewer can see, never a global filter a
   library applies invisibly.
+
+**Closing an account and asking for erasure are two requests.** Closing an
+account starts the product's recovery window. An erasure request starts the
+grace period of [`082-data-subject-rights.md`](082-data-subject-rights.md)
+DR4, which has a statutory deadline behind it. The screen offers both, and
+says when the data goes in each case. An erasure request made inside a
+recovery window does not wait for the window to end.
+
+**Where one button does both, it is an erasure request.** DR4 then sets the
+longest window it can have. Thirty days does not fit a regime that allows one
+month, because DR4 adds up to 72 hours for the work that follows.
 
 What survives a hard delete is the audit trail, by construction.
 [`080-audit.md`](080-audit.md) AE4 requires the audit row to carry the deleted

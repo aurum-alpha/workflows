@@ -571,10 +571,10 @@ hold on them:
   columns like any other row and SD6's predicate still applies. Deleted is not
   a fourth level.
 - **A soft-deleted row is still personal data.** An erasure request reaches it
-  as it reaches any other row. It does so in the redaction shape
-  [`080-audit.md`](080-audit.md) AE7 defines, and under the
-  [`082-data-subject-rights.md`](082-data-subject-rights.md). Soft delete
-  defers deletion; it does not exempt from it.
+  as it reaches any other row. The row gets the treatment its product
+  declared for it: deleted, anonymised, or retained under a named obligation
+  ([`082-data-subject-rights.md`](082-data-subject-rights.md) DR5). Soft
+  delete defers deletion; it does not exempt from it.
 - **Ordinary queries exclude it in the query text**, per SD1. The exclusion is
   a `WHERE deleted_at IS NULL` a reviewer can see, never a global filter a
   library applies invisibly.

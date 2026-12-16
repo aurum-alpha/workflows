@@ -226,7 +226,7 @@
           "route": "/billing/subscriptions",
           "method": "POST",
           "status": 422,
-          "problem_type": "https://errors.aurumalpha.dev/billing/invalid-request"
+          "problem_type": "https://example.com/problems/invalid-request"
         }
       },
       "valid": true,

@@ -203,7 +203,7 @@
       }
     },
     "problem_slugs": {
-      "rule": "050 HA3 fixes the URI as https://errors.aurumalpha.dev/<service>/<slug>; 060 fixes these slugs. contracts/http/problem-types.json carries each one's title and the URI reserved for it.",
+      "rule": "050 HA3 makes the URI the product's problemTypeBase, a slash and the slug; 060 fixes these slugs. contracts/http/problem-types.json carries each one's title.",
       "values": {
         "not-authenticated": 401,
         "unknown-subject": 403,
@@ -379,6 +379,11 @@
     },
     "audit": {
       "type": "the AuditSink; the no-op when absent. A product builds one from a Recorder through the audit package's identity adapter"
+    },
+    "problemTypeBase": {
+      "type": "the product's base for a problem type URI, an absolute https URI with no query, fragment or trailing slash; required, with no default (050 HA3)",
+      "pattern": "^https://[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[0-9]+)?(/[A-Za-z0-9._~-]+)*$",
+      "rule": "contracts/http/problem.schema.json holds a type to this pattern, a slash and a slug"
     },
     "choosePath": {
       "type": "a client path, or absent"

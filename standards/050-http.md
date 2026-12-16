@@ -147,7 +147,7 @@ defines. The profile:
 
 | Member | Required | What this standard pins |
 |---|---|---|
-| `type` | yes | A **stable URI identifying the error class**, `https://errors.aurumalpha.dev/<service>/<slug>`. RFC 9457 does not require it to resolve, and this standard does not host it today; the form is pinned so it *can* become dereferenceable without changing any client. `about:blank` is admitted only where the status code alone is the whole story. |
+| `type` | yes | A **stable URI identifying the error class**: the product's base, a slash and the slug, as in `https://example.com/problems/out-of-credit`. RFC 9457 does not require it to resolve. `about:blank` is admitted only where the status code alone is the whole story. |
 | `title` | yes | Stable, human-readable, the same string for every instance of that `type`. It names the class, so it groups. |
 | `status` | yes | The HTTP status code, repeated in the body so a logged or forwarded envelope stays complete. |
 | `detail` | yes | **This instance's specific reason**, following the reason-giving rule of [`030-service.md`](030-service.md) SC2: which value, which rule, which limit. Never the bare class again, never a stack trace. |
@@ -161,6 +161,20 @@ is free to. One that changes what `type` means has broken its clients, and
 per PC6 that is a new `type`, not an edited one. HA9 says what a program
 reads from a failure, and how a `type` stays fixed.
 
+**The base belongs to the product that answers.** It is an absolute `https`
+URI, its path included. It has no query, no fragment and no trailing slash.
+The product gives it once, where it sets up its platform library. No standard
+and no library names a domain. A library has no default: a product that gives
+no base fails at start-up, and the failure says why.
+
+**The base is part of every code**, and HA9 holds it as it holds the slug. It
+never changes from the first release that answers it. Every environment uses
+the same one, so a failure has one identifier in staging and in production.
+
+**Services that share a base share one set of slugs.** A slug then names one
+failure across all of them. A service that needs a set of its own puts a
+segment in its base, as in `https://example.com/problems/billing`.
+
 **A slug can be pinned by a standard** where clients of several products
 branch on one class, so that each does not invent a spelling. The first is
 `entitlement-required`, a `403` whose `errors` name the capability or metric
@@ -171,15 +185,14 @@ the tenant's plan lacks, under the [billing standard](075-billing.md) BL4.
 lists every slug a standard pins, with its status, its title and the rule that
 pins it. RFC 9457 section 4 asks a problem type to state those three, and the
 register is where this standard states them. A type that ends in a pinned slug
-carries the register's title and status, under every service segment. A slug
+carries the register's title and status, under every base. A slug
 absent from the register is the service's own, and that service declares it
 (HA9).
 
-**The register reserves one URI for each pinned class.** The service segment
-makes one class a different URI in each service. A client of several services
-then compares the slug, and RFC 9457 section 3.1.1 makes the whole URI the
-identifier. Each entry's `uri` is the one URI that satisfies the RFC. Its
-`wire` member says whether a service writes that URI or its own segment.
+**A client compares the whole `type`.** RFC 9457 section 3.1.1 makes the whole
+URI the identifier. A client knows the base of the product it calls, so it
+compares that base and the slug together. The same slug under another base is
+another product's type.
 
 **The statuses answered `about:blank` are in the register too.** Its
 `about_blank` list names each status where the code is the whole story. They
@@ -467,8 +480,17 @@ Per PC3, under [`contracts/http/`](../contracts/http/):
   a problem, and PC2 takes the standard protocol first. A number beside it
   is a second identifier for one class, and two identifiers can disagree. A
   number also needs one allocator across every service. A URI is already
-  namespaced by its service segment. A slug reads in a log line and a
+  namespaced by its base. A slug reads in a log line and a
   screenshot without a lookup table.
+- **One base for every product, fixed here.** Each product then answers with a
+  domain it does not own. A product handed to a client keeps the old owner's
+  name in every error, and HA9 stops it from changing.
+- **A default base in the library.** A product that forgets the setting
+  releases the default. A start-up failure costs one restart. A released base
+  is permanent.
+- **A service segment the library adds.** A product with one service carries a
+  segment that tells a caller nothing. A product that wants one writes it in
+  its base.
 - **A `code` member that repeats the slug.** It is a copy of `type` inside
   the same envelope. A client that reads one and a log query that reads the
   other disagree the first time a service writes them apart.

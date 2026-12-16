@@ -138,9 +138,9 @@ what already exists, cannot apply it either. The same holds for a database
 restored from a backup taken between apply and record. The version record
 gives ordering and speed; convergence gives recovery.
 
-### SD3. Migrations ship in the product's image and run as a step before rollout
+### SD3. Migrations ship in an image the product builds and run as a step before rollout
 
-Kind: **convention**
+Kind: **convention**; which image: **trade-off**
 
 A migration is in the repository, and the repository is not present where the
 service runs. So the question *how is a migration applied* has one answer.
@@ -151,22 +151,24 @@ names the image and the command. It never holds a migration file, because a
 copy held where the service runs falls behind the moment the next migration
 lands in the repository, and nothing fails when it does.
 
-**The standard shape is the service image carrying its own runner.** The
-image holds the migrations directory beside the bundle. The same binary that
-serves answers a `migrate` subcommand: `node dist/index.js migrate`,
-`cm migrate`, `php spark migrate`. The deployment runs that image once with
-that subcommand, under the owner credential, before the servers and workers
-start. Every stack then runs the identical command from the identical image:
-the local one-shot, CI's e2e job and a deployed stack. That is one runner
-and one copy of the SQL, which is the property this rule exists for.
+**Which image carries them is the product's choice.**
 
-**A separate migrate image is the alternative, not the rule.** A product
-takes it where the runner's dependency closure differs from the service's
-enough to split the image under [`010-ci.md`](010-ci.md). Its `AGENTS.md`
-says so. It is held to the same sentences: built from the same run,
-versioned with the service, the only place the SQL ships. Where another
-standard says *the migrate image*, it means whichever image the migrate
-step runs.
+| Image | Use it when | What it costs |
+|---|---|---|
+| **The service image**, with a `migrate` subcommand | The runner is written in the service's language and needs nothing the service does not already carry. | The server's image holds the SQL and the code that applies it. The database role alone keeps the server from using them. |
+| **A migrate image**, `<service>-migrate` | The server's image is to hold nothing that can change the schema. Or the runner is a tool or a binary of its own. Or it needs dependencies the service does not. | One more image to build, scan and pin. A deployment moves both pins together. |
+
+**Where neither settles it, use the service image.** It is one image fewer.
+The migrations sit beside the bundle, and the binary that serves answers the
+subcommand: `node dist/index.js migrate`, `cm migrate`, `php spark migrate`.
+
+A product that ships a migrate image says so in its **Conventions**. That
+image holds the migrations and their runner and nothing else.
+
+**One image carries the SQL, and every stack runs it.** The local one-shot,
+CI's e2e job and a deployed stack run one command from one image. That is one runner and one copy of the SQL, which is the
+property this rule exists for. Where another standard says *the migrate
+image*, it means whichever image the migrate step runs.
 
 Two rules of [`010-ci.md`](010-ci.md) bind the image either way. Under
 BUILD ONCE it is assembled from what the build job stored, never recompiled.
@@ -182,9 +184,10 @@ applies nothing and exits zero. A run against a half-migrated one finishes
 the job rather than refusing it.
 
 This is [factor XII](https://12factor.net/admin-processes) met in its own
-terms: migrations are run by `docker run <service>:<version> migrate`,
-against any release, with nothing but the image reference. A pipeline step
-and a person at a keyboard run the identical command.
+terms: migrations are run by `docker run <service>:<version> migrate`, or by
+`docker run <service>-migrate:<version>`. Either runs against any release,
+with nothing but the image reference. A pipeline step and a person at a
+keyboard run the identical command.
 
 The migrate step is the first one-shot worker of
 [`035-workers.md`](035-workers.md), and the migration is a `once_ever`,

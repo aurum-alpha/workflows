@@ -563,13 +563,12 @@ product moves its pin to a devkit carrying `c` and `d`, the seed adds
 Each arrives as a user with a grant in a tenant the product does not have. That
 seed maps `c` and `d` onto tenants of its own, or skips them.
 
-**`tools/migrate` is a wrapper, never the runner.** The runner is the
-product's own image's `migrate` subcommand, shipped beside the server with
-the migrations inside the image. A deployed stack runs that image once with
-that subcommand before the server starts
+**`tools/migrate` is a wrapper, never the runner.** The runner ships in an
+image the product builds, with the migrations inside it. That is the server
+image's `migrate` subcommand, or a migrate image of its own. A deployed stack
+runs that image once before the server starts
 ([`025-structured-data.md`](../standards/025-structured-data.md) SD3). A
-product either points this `migrate` service at its server image with that
-command, or has `tools/migrate` call the same subcommand from the checkout.
+product either points this `migrate` service at that image, or has `tools/migrate` call the same subcommand from the checkout.
 A `tools/migrate` that applies SQL on its own, with `psql` over the mounted
 tree, is a second runner. It works here and leaves the deployed stack with
 nothing to run. Whoever deploys the product then copies the SQL out of the

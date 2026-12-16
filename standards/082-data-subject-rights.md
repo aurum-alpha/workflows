@@ -169,6 +169,10 @@ exceeds the shortest statutory deadline it is under. Fourteen days is the
 longest default that leaves room for a failed run and a retry under a
 one-month regime.
 
+**A recovery window for a closed account is a separate clock.** It is the
+product's policy under [`025-structured-data.md`](025-structured-data.md)
+SD12, and it never lengthens this one.
+
 Once grace has ended the request is no longer cancellable (`409
 erasure-not-cancellable`). The data is moving in batches, and a cancellation
 now would leave a state nobody declared.

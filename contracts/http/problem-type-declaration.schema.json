@@ -16,7 +16,7 @@
     "service": {
       "type": "string",
       "pattern": "^[a-z][a-z0-9-]*$",
-      "description": "The segment the service writes in a type of its own: https://errors.aurumalpha.dev/<service>/<slug> (HA3)."
+      "description": "The service's name. It says whose types these are, and is not part of a type URI: the product's base is (HA3)."
     },
     "types": {
       "type": "object",

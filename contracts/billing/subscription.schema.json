@@ -328,8 +328,8 @@
       "properties": {
         "type": {
           "type": "string",
-          "pattern": "^https://errors\\.aurumalpha\\.dev/[a-z][a-z0-9-]*/entitlement-required$",
-          "description": "HA3: the problem type URI, with the service's own segment."
+          "pattern": "^https://[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[0-9]+)?(/[A-Za-z0-9._~-]+)*/entitlement-required$",
+          "description": "HA3: the problem type URI, the product's own base and this slug."
         },
         "title": {
           "type": "string",

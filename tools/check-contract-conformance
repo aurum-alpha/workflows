@@ -36,8 +36,8 @@ every declared permission in the RBAC fixture is `resource.action` (070 RB2),
 so a truncated copy fails here rather than silently covering a different set.
 
 contracts/http/problem-types.json is the register of problem types a standard
-pins (050 HA3). This tool proves each entry is well-formed, each slug and each
-reserved URI is listed once, and every slug the platform vocabulary carries is
+pins (050 HA3). This tool proves each entry is well-formed, each slug is listed
+once, no entry names a host, and every slug the platform vocabulary carries is
 in the register with the same status. The runner check
 problem_type_agrees_with_register then holds an envelope whose type ends in a
 pinned slug to the register's title and status. The register's about_blank
@@ -114,7 +114,6 @@ PROBLEM_REGISTER = pathlib.Path("http") / "problem-types.json"
 VOCABULARY = pathlib.Path("platform") / "vocabulary.json"
 PROBLEM_SLUG = re.compile(r"^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$")
 PROBLEM_MEMBER = re.compile(r"^[a-z][a-z0-9_]{2,}$")
-PROBLEM_WIRE = ("service", "fixed")
 # "RFC 9457" or "RFC 9457 §3.1.3"; an appendix is a letter, as in "§A.1".
 RFC_LABEL = re.compile(r"^RFC ([1-9][0-9]{0,4})(?: §([0-9A-Z]+(?:\.[0-9]+)*))?$")
 RFC_ID = re.compile(r"^rfc([1-9][0-9]{0,4})-")
@@ -397,16 +396,15 @@ class Context:
     def direct(self, message: str) -> None:
         self.findings.append(f"{self.capability}.{self.part}: {message}")
 
-    def problem_types(self) -> tuple[str, dict] | None:
-        """The register's base and its entries by slug, or None where the
-        contracts tree carries no register."""
+    def problem_types(self) -> dict | None:
+        """The register's entries by slug, or None where the contracts tree
+        carries no register."""
         if "problem_types" not in self.cache:
             path = self.contracts / PROBLEM_REGISTER
             data = load_json(path) if path.is_file() else None
             loaded = None
             if isinstance(data, dict) and isinstance(data.get("types"), list):
-                by_slug = {e["slug"]: e for e in data["types"] if isinstance(e, dict) and isinstance(e.get("slug"), str)}
-                loaded = (str(data.get("base", "")), by_slug)
+                loaded = {e["slug"]: e for e in data["types"] if isinstance(e, dict) and isinstance(e.get("slug"), str)}
             self.cache["problem_types"] = loaded
         return self.cache["problem_types"]
 
@@ -610,19 +608,18 @@ def error_message_adds_to_msg(ctx: Context, case: dict, line) -> None:
 def problem_type_agrees_with_register(ctx: Context, case: dict, problem) -> None:
     """050 HA3, RFC 9457 sections 3.1.3 and 4: a type has one title and is
     used with one status. A slug the register pins is one class under every
-    service segment, so an envelope that ends in it carries the register's
+    base, so an envelope that ends in it carries the register's
     title and status. A slug the register does not carry is a service's own."""
-    register = ctx.problem_types()
-    if register is None:
+    by_slug = ctx.problem_types()
+    if by_slug is None:
         if not ctx.cache.get("register_missing_reported"):
             ctx.cache["register_missing_reported"] = True
             ctx.direct(f"names problem_type_agrees_with_register, and {PROBLEM_REGISTER} is not in the contracts tree")
         return
-    base, by_slug = register
     if not isinstance(problem, dict):
         return
     type_uri = problem.get("type")
-    if not isinstance(type_uri, str) or not type_uri.startswith(base + "/"):
+    if not isinstance(type_uri, str) or "/" not in type_uri:
         return
     entry = by_slug.get(type_uri.rsplit("/", 1)[-1])
     if entry is None:
@@ -663,10 +660,9 @@ def declared_slug_is_not_pinned(ctx: Context, case: dict, declaration) -> None:
     types = declaration.get("types") if isinstance(declaration, dict) else None
     if not isinstance(types, dict) or "service" not in declaration:
         return
-    register = ctx.problem_types()
-    if register is None:
+    by_slug = ctx.problem_types()
+    if by_slug is None:
         return
-    _, by_slug = register
     for slug in types:
         if slug in by_slug:
             ctx.reject(f"declares the slug {slug!r}, which {PROBLEM_REGISTER} pins")
@@ -813,8 +809,8 @@ def judge_corpus(ctx_base: dict, capability: str, corpus_path: pathlib.Path) -> 
 
 
 def run_problem_register(contracts: pathlib.Path) -> list[str]:
-    """http/problem-types.json is well-formed, names each slug and each URI
-    once, and agrees with the slugs the platform vocabulary carries. Both
+    """http/problem-types.json is well-formed, names each slug once and no
+    host, and agrees with the slugs the platform vocabulary carries. Both
     files state a status for a slug; this is what keeps them one answer."""
     path = contracts / PROBLEM_REGISTER
     if not path.is_file():
@@ -824,14 +820,12 @@ def run_problem_register(contracts: pathlib.Path) -> list[str]:
     if not isinstance(data, dict):
         return [f"{rel}: the register is not an object"]
     findings: list[str] = []
-    base = data.get("base")
-    if not isinstance(base, str) or not base.startswith("https://") or base.endswith("/"):
-        return [f"{rel}: base is not an https URI without a trailing slash"]
+    if "base" in data:
+        findings.append(f"{rel}: names a base, and the base is the product's")
     types = data.get("types")
     if not isinstance(types, list) or not types:
         return [f"{rel}: types[] is missing or empty"]
     statuses: dict[str, object] = {}
-    uris: set[str] = set()
     for i, entry in enumerate(types):
         if not isinstance(entry, dict):
             findings.append(f"{rel}: types[{i}] is not an object")
@@ -852,15 +846,8 @@ def run_problem_register(contracts: pathlib.Path) -> list[str]:
         rule = entry.get("rule")
         if not isinstance(rule, str) or not rule.strip():
             findings.append(f"{rel}: {slug}: rule does not name the standard that pins it")
-        if entry.get("wire") not in PROBLEM_WIRE:
-            findings.append(f"{rel}: {slug}: wire is not one of {', '.join(PROBLEM_WIRE)}")
-        uri = entry.get("uri")
-        if not isinstance(uri, str) or not re.fullmatch(re.escape(base) + r"/[a-z][a-z0-9-]*/" + re.escape(slug), uri):
-            findings.append(f"{rel}: {slug}: uri {uri!r} is not {base}/<namespace>/{slug}")
-        elif uri in uris:
-            findings.append(f"{rel}: uri {uri} is listed twice")
-        else:
-            uris.add(uri)
+        if "uri" in entry:
+            findings.append(f"{rel}: {slug}: names the uri {entry['uri']!r}, and the base of a type URI is the product's")
         carries = entry.get("carries")
         if not isinstance(carries, list) or not all(isinstance(m, str) and PROBLEM_MEMBER.match(m) for m in carries):
             findings.append(f"{rel}: {slug}: carries is not a list of extension member names")
@@ -1301,7 +1288,8 @@ def self_test() -> int:
     for expected in (
         "not-authenticated is 401 here and 403 in",
         "pins the slug tenant-mismatch, and the register does not carry it",
-        "is not https://errors.aurumalpha.dev/<namespace>/internal-error",
+        "names a base, and the base is the product's",
+        "internal-error: names the uri 'https://example.com/http/internal-error', and the base",
         "slug not-authenticated is listed twice",
     ):
         if not any(expected in finding for finding in register):

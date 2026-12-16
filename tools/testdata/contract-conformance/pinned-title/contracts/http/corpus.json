@@ -7,12 +7,12 @@
     }
   },
   "validity": [
-    { "id": "right-title-and-status", "value": { "type": "https://errors.aurumalpha.dev/billing/not-authenticated", "title": "Not authenticated", "status": 401 }, "valid": true },
-    { "id": "a-service-s-own-slug", "value": { "type": "https://errors.aurumalpha.dev/billing/out-of-credit", "title": "Out of credit", "status": 403 }, "valid": true },
-    { "id": "wrong-title-claimed-valid", "value": { "type": "https://errors.aurumalpha.dev/billing/not-authenticated", "title": "Refused", "status": 401 }, "valid": true },
+    { "id": "right-title-and-status", "value": { "type": "https://example.com/problems/not-authenticated", "title": "Not authenticated", "status": 401 }, "valid": true },
+    { "id": "a-service-s-own-slug", "value": { "type": "https://example.com/problems/out-of-credit", "title": "Out of credit", "status": 403 }, "valid": true },
+    { "id": "wrong-title-claimed-valid", "value": { "type": "https://example.com/problems/not-authenticated", "title": "Refused", "status": 401 }, "valid": true },
     { "id": "about-blank-listed", "value": { "type": "about:blank", "title": "Content Too Large", "status": 413 }, "valid": true },
     { "id": "about-blank-old-phrase-claimed-valid", "value": { "type": "about:blank", "title": "Request Entity Too Large", "status": 413 }, "valid": true },
     { "id": "about-blank-unlisted-status-claimed-valid", "value": { "type": "about:blank", "title": "Internal Server Error", "status": 500 }, "valid": true },
-    { "id": "wrong-status-claimed-valid", "value": { "type": "https://errors.aurumalpha.dev/billing/not-authenticated", "title": "Not authenticated", "status": 403 }, "valid": true }
+    { "id": "wrong-status-claimed-valid", "value": { "type": "https://example.com/problems/not-authenticated", "title": "Not authenticated", "status": 403 }, "valid": true }
   ]
 }

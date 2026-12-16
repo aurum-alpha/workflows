@@ -957,10 +957,10 @@ settled question, drifting from the RFC the moment either moved.
   implementation of the resolver, which is why the resolver is a pure function
   of its arguments.
 
-**The problem slugs are the vocabulary's**. HA3 fixes the type URI as
-`https://errors.aurumalpha.dev/<service>/<slug>` and leaves the slug to the
-service. The identity tier's slugs are one set across every implementation,
-because a client reads them.
+**The problem slugs are the vocabulary's**. HA3 makes the type URI the
+product's base and the slug, and leaves the slug to the service. The identity
+tier's slugs are one set across every implementation, because a client reads
+them.
 
 | Slug | Status | Carries |
 |---|---|---|

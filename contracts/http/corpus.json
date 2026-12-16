@@ -26,7 +26,7 @@
       "rfc": ["RFC 9457 §3.1"],
       "def": "problem",
       "value": {
-        "type": "https://errors.aurumalpha.dev/billing/subscription-not-found",
+        "type": "https://example.com/problems/subscription-not-found",
         "title": "Subscription not found",
         "status": 404,
         "detail": "no subscription with public id sub_8fK2mQ7xW3pLzR exists for this tenant",
@@ -40,7 +40,7 @@
       "rfc": ["RFC 9457 §3.2"],
       "def": "problem",
       "value": {
-        "type": "https://errors.aurumalpha.dev/billing/invalid-request",
+        "type": "https://example.com/problems/invalid-request",
         "title": "Invalid request",
         "status": 422,
         "detail": "2 fields were rejected",
@@ -72,7 +72,7 @@
       "id": "problem-rejects-missing-request-id",
       "def": "problem",
       "value": {
-        "type": "https://errors.aurumalpha.dev/billing/subscription-not-found",
+        "type": "https://example.com/problems/subscription-not-found",
         "title": "Subscription not found",
         "status": 404,
         "detail": "no subscription with public id sub_8fK2mQ7xW3pLzR exists for this tenant"
@@ -84,7 +84,7 @@
       "id": "problem-rejects-missing-detail",
       "def": "problem",
       "value": {
-        "type": "https://errors.aurumalpha.dev/billing/invalid-request",
+        "type": "https://example.com/problems/invalid-request",
         "title": "Invalid request",
         "status": 422,
         "request_id": "01923e8a-7f4e-7cc3-9a2b-3f8d2c1b0a99"
@@ -109,7 +109,7 @@
       "id": "problem-rejects-field-error-without-rule",
       "def": "problem",
       "value": {
-        "type": "https://errors.aurumalpha.dev/billing/invalid-request",
+        "type": "https://example.com/problems/invalid-request",
         "title": "Invalid request",
         "status": 422,
         "detail": "1 field was rejected",
@@ -189,7 +189,7 @@
       "rfc": ["RFC 9457 §3.1.3", "RFC 9457 §4"],
       "def": "problem",
       "value": {
-        "type": "https://errors.aurumalpha.dev/billing/unknown-subject",
+        "type": "https://example.com/problems/unknown-subject",
         "title": "Unknown subject",
         "status": 403,
         "detail": "the identity that signed in has no user in this application",
@@ -197,14 +197,14 @@
         "end_session": "/oauth2/sign_out"
       },
       "valid": true,
-      "note": "a pinned slug is one class in every service, so it carries the title and status problem-types.json states, whatever the service segment (HA3)"
+      "note": "a pinned slug is one class in every service, so it carries the title and status problem-types.json states, whatever the base (HA3)"
     },
     {
       "id": "rfc9457-pinned-type-with-another-title-is-rejected",
       "rfc": ["RFC 9457 §3.1.3"],
       "def": "problem",
       "value": {
-        "type": "https://errors.aurumalpha.dev/billing/unknown-subject",
+        "type": "https://example.com/problems/unknown-subject",
         "title": "Refused",
         "status": 403,
         "detail": "the identity that signed in has no user in this application",
@@ -219,7 +219,7 @@
       "rfc": ["RFC 9457 §4"],
       "def": "problem",
       "value": {
-        "type": "https://errors.aurumalpha.dev/billing/invalid-request",
+        "type": "https://example.com/problems/invalid-request",
         "title": "Invalid request",
         "status": 400,
         "detail": "the body carries no field named text",
@@ -234,7 +234,7 @@
       "rfc": ["RFC 9457 §3.2"],
       "def": "problem",
       "value": {
-        "type": "https://errors.aurumalpha.dev/billing/subscription-not-found",
+        "type": "https://example.com/problems/subscription-not-found",
         "title": "Subscription not found",
         "status": 404,
         "detail": "no subscription with public id sub_8fK2mQ7xW3pLzR exists for this tenant",
@@ -249,7 +249,7 @@
       "rfc": ["RFC 9457 §3.2"],
       "def": "problem",
       "value": {
-        "type": "https://errors.aurumalpha.dev/billing/unknown-subject",
+        "type": "https://example.com/problems/unknown-subject",
         "title": "Unknown subject",
         "status": 403,
         "detail": "the identity that signed in has no user in this application",
@@ -274,17 +274,74 @@
       "note": "a relative type resolves against whatever URL the client happened to fetch, so one class reads as a different identifier on every route (HA3)"
     },
     {
-      "id": "problem-rejects-type-outside-the-portfolio-form",
+      "id": "rfc9457-type-under-a-product-s-own-base-is-accepted",
+      "rfc": ["RFC 9457 §3.1.1"],
       "def": "problem",
       "value": {
-        "type": "https://example.com/probs/out-of-credit",
+        "type": "https://example.com/problems/out-of-credit",
+        "title": "Out of credit",
+        "status": 403,
+        "detail": "the account balance is 30 and the charge is 50",
+        "request_id": "01923e8a-7f4e-7cc3-9a2b-3f8d2c1b0a99"
+      },
+      "valid": true,
+      "note": "the base is the product's, path included, and this standard names no host (HA3)"
+    },
+    {
+      "id": "rfc9457-type-under-a-base-with-no-path-is-accepted",
+      "rfc": ["RFC 9457 §3.1.1"],
+      "def": "problem",
+      "value": {
+        "type": "https://problems.example.com/out-of-credit",
+        "title": "Out of credit",
+        "status": 403,
+        "detail": "the account balance is 30 and the charge is 50",
+        "request_id": "01923e8a-7f4e-7cc3-9a2b-3f8d2c1b0a99"
+      },
+      "valid": true,
+      "note": "a host of its own is a whole base; nothing has to stand between it and the slug (HA3)"
+    },
+    {
+      "id": "rfc9457-pinned-type-under-another-base-with-another-title-is-rejected",
+      "rfc": ["RFC 9457 §3.1.3", "RFC 9457 §4"],
+      "def": "problem",
+      "value": {
+        "type": "https://example.com/problems/not-authenticated",
+        "title": "Please sign in",
+        "status": 401,
+        "detail": "this request carries no session",
+        "request_id": "01923e8a-7f4e-7cc3-9a2b-3f8d2c1b0a99"
+      },
+      "valid": false,
+      "note": "a pinned slug carries the register's title and status under every base (HA3)"
+    },
+    {
+      "id": "rfc9457-type-that-is-not-https-is-rejected",
+      "rfc": ["RFC 9457 §3.1.1"],
+      "def": "problem",
+      "value": {
+        "type": "http://example.com/problems/out-of-credit",
         "title": "Out of credit",
         "status": 403,
         "detail": "the account balance is 30 and the charge is 50",
         "request_id": "01923e8a-7f4e-7cc3-9a2b-3f8d2c1b0a99"
       },
       "valid": false,
-      "note": "HA3 pins the form https://errors.aurumalpha.dev/<service>/<slug>, so the host can serve the documentation without a client changing"
+      "note": "the base is an https URI, so a type that is ever opened is opened over TLS (HA3)"
+    },
+    {
+      "id": "rfc9457-type-with-a-query-is-rejected",
+      "rfc": ["RFC 9457 §3.1.1"],
+      "def": "problem",
+      "value": {
+        "type": "https://example.com/problems?code=out-of-credit",
+        "title": "Out of credit",
+        "status": 403,
+        "detail": "the account balance is 30 and the charge is 50",
+        "request_id": "01923e8a-7f4e-7cc3-9a2b-3f8d2c1b0a99"
+      },
+      "valid": false,
+      "note": "the slug is the last path segment; a program that reads it there finds nothing in a query (HA3)"
     },
     {
       "id": "rfc9457-about-blank-for-a-rate-limit-is-accepted",
@@ -440,7 +497,7 @@
         "types": { "subscription-not-found": { "status": 404, "title": "Subscription not found" } }
       },
       "valid": false,
-      "note": "the service segment is what makes a slug of the service's own a whole type URI (HA3)"
+      "note": "a declaration that names no service does not say whose types it lists (HA9)"
     },
     {
       "id": "declaration-rejects-a-slug-the-register-pins",
@@ -560,6 +617,23 @@
       "stimulus": "draw each answer the implementation writes for an unrouted path, a method a path does not serve, a body over the bound, an undeclared media type and a rate limit",
       "expect": { "body.type": "about:blank", "body.title": "the title problem-types.json lists for that status under about_blank" },
       "note": "one condition answered about:blank by one implementation and under an invented slug by another is two types a client must know (HA3)"
+    },
+    {
+      "id": "rfc9457-every-type-is-under-the-base-the-product-gives",
+      "rfc": ["RFC 9457 §3.1.1"],
+      "stimulus": "give the implementation the base https://example.com/problems and draw every error answer it writes, a refusal by a default guard included",
+      "expect": {
+        "body.type": "about:blank, or https://example.com/problems, a slash and one slug"
+      },
+      "note": "an answer that carries another domain names another organization in the product's errors, and HA9 makes that permanent (HA3)"
+    },
+    {
+      "id": "a-missing-or-malformed-problem-type-base-fails-at-start-up",
+      "stimulus": "set the implementation up with no base, then with each of: http://example.com/problems, /problems, https://example.com/problems/, https://example.com/problems?v=1, https://example.com/problems#v1",
+      "expect": {
+        "start_up": "fails each time, with a reason that names the base and what is wrong with it"
+      },
+      "note": "a default would be released by the product that forgot the setting, and a released type never changes (HA3, HA9)"
     },
     {
       "id": "every-answered-type-is-pinned-or-declared",

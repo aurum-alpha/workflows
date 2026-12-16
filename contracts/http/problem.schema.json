@@ -12,8 +12,8 @@
     "type": {
       "type": "string",
       "format": "uri",
-      "pattern": "^(about:blank|https://errors\\.aurumalpha\\.dev/[a-z][a-z0-9-]*/[a-z][a-z0-9-]*)$",
-      "description": "A stable URI identifying the error CLASS — clients branch on this, so changing what one means is a breaking change and gets a new type rather than an edit (HA3). Portfolio form: https://errors.aurumalpha.dev/<service>/<slug>. RFC 9457 does not require it to resolve; the form is pinned so it can become dereferenceable later without changing a client. 'about:blank' only where the status code is the whole story. A slug a standard pins is in problem-types.json, with its title and status.",
+      "pattern": "^(about:blank|https://[a-z0-9]([a-z0-9.-]*[a-z0-9])?(:[0-9]+)?(/[A-Za-z0-9._~-]+)*/[a-z][a-z0-9-]*)$",
+      "description": "A stable URI identifying the error CLASS — clients branch on this, so changing what one means is a breaking change and gets a new type rather than an edit (HA3). The form is <base>/<slug>: the product's own base, an absolute https URI with no trailing slash, then the slug. This schema fixes no host. RFC 9457 does not require the URI to resolve. 'about:blank' only where the status code is the whole story. A slug a standard pins is in problem-types.json, with its title and status.",
       "minLength": 1
     },
     "title": {

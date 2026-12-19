@@ -226,9 +226,10 @@ library conforms. The implementation page says so in its first paragraph.
 
 ### Changes to the sources
 
-Each change closes a cell that a tool cannot yet read with certainty. Each
-is a gate on the document's form, in the checker that already reads the
-document.
+Changes 1 to 4 and 10 each close a cell that a tool cannot yet read with
+certainty. Each is a gate on the document's form, in the checker that
+already reads the document. Changes 5 to 9 are single edits. Nothing holds
+them after they land, because nothing can drift.
 
 1. **The ledger's Status cell takes a closed vocabulary**: `gated`,
    `audit only`, `review only`, `mixed`, each with an optional footnote mark.

@@ -404,6 +404,10 @@ to satisfy. Add the number to the list above.
 - `standards/`: the numbered documents above.
 - `solutions/`: the acceptable solutions registers. Per standard, what is
   known to satisfy its rules.
+- `designs/`: how the fleet builds a shared function across repositories,
+  above all in the platform modules. A design is the plan until it is built,
+  then it describes the code. [`designs/README.md`](designs/README.md) says
+  what each one carries.
 - `contracts/`: the artifacts behind the application-layer standards. JSON
   Schemas and conformance corpora, one directory per capability.
 - `.github/workflows/job-*.yml`: the shared job catalog. One reusable workflow

@@ -28,7 +28,7 @@ rule and its reason, never the story of its own drafting.
         "previously said", "used to read", "amended", "at the time this was
         written", "learned the hard way", "caught in production"
 
-What it reads: README.md, AGENTS.md, standards/*.md and solutions/*.md by
+What it reads: README.md, AGENTS.md, standards/*.md, solutions/*.md and designs/*.md by
 default, or the paths given. What it skips: fenced code, tables, headings,
 HTML comments, and the target of every link. A list item is its own
 paragraph. A sentence ends at a full stop, a question mark or an exclamation
@@ -163,9 +163,10 @@ def check_inventory(path: pathlib.Path, text: str):
     """D4 reads every line, tables and code included: a repository name in a
     table cell or a code sample is still a repository name in a standard."""
     findings = []
-    if path.name in ("README.md", "AGENTS.md") or path.parent.name == "solutions":
+    if path.name in ("README.md", "AGENTS.md") or path.parent.name in ("solutions", "designs"):
         # The charter and the agent standard address this repository by name,
-        # and the registers name vendors, not repositories. D4 binds standards/.
+        # the registers name vendors, and a design names the repositories that
+        # implement it. D4 binds standards/.
         return findings
     in_fence = False
     for n, line in enumerate(text.split("\n"), 1):
@@ -213,6 +214,7 @@ def default_paths(root: pathlib.Path) -> list[pathlib.Path]:
     out = [root / "README.md", root / "AGENTS.md"]
     out += sorted(root.glob("standards/*.md"))
     out += sorted(root.glob("solutions/*.md"))
+    out += sorted(root.glob("designs/*.md"))
     return [p for p in out if p.exists()]
 
 

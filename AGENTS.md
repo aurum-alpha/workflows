@@ -215,11 +215,15 @@ modules implement the design, so the design sits beside the standards it
 serves. It cites the rule ids and the RFCs that justify each choice.
 
 **Before it is built, a design is the plan. Once built, it describes the
-code.** Its status line says which, and names the repositories and releases
-that implement it. An implementation that lands updates the design to match
-it. A pull request here carries that update, linked from the implementation's
-own pull request. A design that disagrees with shipped code is corrected the
-way any document is: the wrong sentence is replaced.
+code.** Its status line says which. An implementation that lands updates the
+design to match it. A pull request here carries that update, linked from the
+implementation's own pull request. A design that disagrees with shipped code
+is corrected the way any document is: the wrong sentence is replaced.
+
+**A design names no repository and no release that implements it**. Each
+implementation names the design it implements. So the design knows nothing
+of who builds it, and adding or retiring an implementation changes nothing
+here. `tools/check-doc-style` flags a repository named in a design.
 
 **A design ranks below the standards and the contracts, and states no rule.**
 Delete a design and every rule still stands. Where built code departs from a

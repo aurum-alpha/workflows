@@ -64,7 +64,8 @@ BANNED = [
 REPO_SLUGS = [
     "event-manager", "credit-watch", "wardley-mapper", "gofast", "expense-splitter",
     "flight-watch", "hiring-tracker", "gha-runner-controller", "client-manager",
-    "jewelry-factory", "lid-firmware", "aurum-alpha/website",
+    "jewelry-factory", "lid-firmware", "aurum-alpha/website", "lead-qualifier",
+    "platform-go", "platform-ts", "platform-php", "platform-web", "platform-reference",
 ]
 REPO_NAME = re.compile(
     r"aurum-alpha/(?!workflows\b)[A-Za-z0-9_.-]+|\b(?:" + "|".join(re.escape(s) for s in REPO_SLUGS) + r")\b"
@@ -163,10 +164,11 @@ def check_inventory(path: pathlib.Path, text: str):
     """D4 reads every line, tables and code included: a repository name in a
     table cell or a code sample is still a repository name in a standard."""
     findings = []
-    if path.name in ("README.md", "AGENTS.md") or path.parent.name in ("solutions", "designs"):
+    if path.name in ("README.md", "AGENTS.md") or path.parent.name == "solutions":
         # The charter and the agent standard address this repository by name,
-        # the registers name vendors, and a design names the repositories that
-        # implement it. D4 binds standards/.
+        # and the registers name vendors, not repositories. D4 binds standards/
+        # and designs/: a design knows nothing of the repositories that
+        # implement it.
         return findings
     in_fence = False
     for n, line in enumerate(text.split("\n"), 1):

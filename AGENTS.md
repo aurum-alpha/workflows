@@ -207,6 +207,27 @@ the commit message hold that. A correction replaces the wrong sentence; it
 does not annotate it. `tools/check-doc-style` flags the phrases history
 arrives in.
 
+**A design that spans repositories is written here, under `designs/`.**
+Some shared functions are built once in each platform module and used by
+every product. A rate limiter is one. That needs one reference for how the
+fleet builds it, and no single module's doc comment can hold it. The platform
+modules implement the design, so the design sits beside the standards it
+serves. It cites the rule ids and the RFCs that justify each choice.
+
+**Before it is built, a design is the plan. Once built, it describes the
+code.** Its status line says which, and names the repositories and releases
+that implement it. An implementation that lands updates the design to match
+it. A pull request here carries that update, linked from the implementation's
+own pull request. A design that disagrees with shipped code is corrected the
+way any document is: the wrong sentence is replaced.
+
+**A design ranks below the standards and the contracts, and states no rule.**
+Delete a design and every rule still stands. Where built code departs from a
+design and keeps every standard, the design is the defect. Where it breaks a
+standard, the code is the defect, whatever the design says. A module's README
+and doc comments say what that module does, and any departure the language
+forces. They point to the design for the rest and never restate it.
+
 ### 4. Gates pass before commit, and hooks are never skipped
 
 Every gate in the repository's **Quality gates** section passes before a commit,
@@ -394,6 +415,6 @@ source*, not against length.
 
 What the checker cannot prove stays a review question. That is whether the
 work queue is honoured, the approval gate respected, and a correction landed
-in the docs. The gate runs inside each repository's own CI, so calling the job is the
+in the docs. So is whether a built design was updated to match its code. The gate runs inside each repository's own CI, so calling the job is the
 adoption. A repository with standing debt says so through the job's `warn_only`
 input, in its own `ci.yml`.

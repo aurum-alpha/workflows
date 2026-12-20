@@ -300,7 +300,7 @@ request for each step:
    in `ci.yml` and not yet deployed. Built.
 4. The publish job, Pages enabled, and the Enforcement column removed from
    the index. Built.
-5. The contract, RFC, catalog, solutions and designs pages.
+5. The contract, RFC, catalog, solutions and designs pages. Built.
 6. The `standard` field on each corpus, the `--report` flag and the report
    schema.
 7. The implementation pages.

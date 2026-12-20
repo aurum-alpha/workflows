@@ -1,0 +1,38 @@
+---
+// Every register of acceptable solutions, with the rules it cites.
+import Page from "../../layouts/Page.astro";
+import { loadModel, pageFor, rootOf, slugOf } from "../../lib/model.mjs";
+
+const model = loadModel();
+const base = import.meta.env.BASE_URL;
+const root = rootOf(base);
+const ruleHref = (id) => {
+  const rule = model.rules.find((r) => r.id === id);
+  const page = rule && pageFor(model, rule.document, base);
+  return page ? `${page}#${rule.anchor}` : undefined;
+};
+---
+<Page title="Solutions">
+  <h1>Acceptable solutions</h1>
+  <p>
+    A register names the products and libraries that meet a standard, and the
+    rules each one answers. Each rule it cites links back here from its
+    heading.
+  </p>
+  <table>
+    <thead>
+      <tr><th scope="col">Register</th><th scope="col">Rules it cites</th></tr>
+    </thead>
+    <tbody>
+      {model.registers.map((register) => (
+        <tr>
+          <td><a href={`${root}solutions/${slugOf(register.document)}/`}>{register.title}</a></td>
+          <td>{register.rules.map((id, i) => {
+            const href = ruleHref(id);
+            return <span>{i ? ", " : ""}{href ? <a href={href}><code>{id}</code></a> : <code>{id}</code>}</span>;
+          })}</td>
+        </tr>
+      ))}
+    </tbody>
+  </table>
+</Page>

@@ -329,6 +329,12 @@ guess, and every client guesses differently and wrongly. A service that is
 temporarily unable answers `503`, with `Retry-After` where the duration is
 knowable.
 
+RFC 6585 lets a `429` omit `Retry-After`. This standard does not, because a
+service refusing for a rate always knows when the caller's budget returns. A
+refusal whose end the server cannot know is not a rate limit. It is `503`
+when the service is overloaded, and `403` when the caller is refused
+outright.
+
 Clients retry **only** requests that are idempotent by method (`GET`,
 `PUT`, `DELETE`) or carry an idempotency key (HA6). They retry with
 **exponential backoff plus jitter**, a stated maximum attempt count, and an

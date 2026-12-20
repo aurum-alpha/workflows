@@ -437,14 +437,9 @@ The declaration does two jobs. A client takes its set of codes from it, so a
 misspelt code fails a type check. A gate compares it with the default
 branch, so a removed or changed code fails a build.
 
-**The rule holds wherever a reason travels.** A success body can say why: a
-job failed, a row was skipped, an item is held. That reason is two fields. A
-program reads the first, a closed enum the OpenAPI document declares (HA2).
-A person reads the second, prose beside it. The enum's values are immutable
-as a code is.
-
-A stream event or a message that reports a failure carries the same pair, in
-the envelope HA1 has that protocol define.
+**A failure outside HTTP carries a code too.** A stream event or a message
+can report one. It carries a code and its prose, in the envelope HA1 has
+that protocol define. That code is immutable, as a type is.
 
 **Text from an upstream is classified once, inside the service.** Some
 upstreams answer prose and no code. The adapter that calls such an upstream

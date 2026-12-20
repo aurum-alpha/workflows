@@ -312,10 +312,24 @@ Kind: **requirement**
 
 Every non-idempotent endpoint accepts an **`Idempotency-Key`** request
 header: a `POST` that creates, anything that charges, sends, or dispatches.
-The header's value is a client-generated identifier in an admitted format
-([`020-identifiers.md`](020-identifiers.md) IP2). It is a header rather
-than a body field: it is metadata about the request, and a header survives
-a body the server never parses.
+The header's value is a client-generated key in a form
+[`020-identifiers.md`](020-identifiers.md) IP7 admits: a UUIDv4 by default.
+It is a header rather than a body field. It is metadata about the request,
+and a header survives a body the server never parses.
+
+The field is the one `draft-ietf-httpapi-idempotency-key-header` specifies:
+a Structured Field String, quoted on the wire. A client sends that form:
+`Idempotency-Key: "8e03978e-40d5-43e8-bc93-6894a57f9324"`. A server also
+accepts the key bare, without the quotes. A UUID holds no character the
+quotes protect, and a bare key is the same key. A key in any form IP7 does
+not admit answers `422` `invalid-request`, its error naming the header.
+
+**A stored key belongs to the caller that sent it.** The store's key is the
+authenticated caller, inside its tenant, and the key.
+Two callers that send one key have sent two keys, and neither is ever
+answered with the other's outcome. The draft's security section asks for
+this composite key. Without it, a key another caller guesses, rebuilds or
+reads in a log replays that caller's response.
 
 The server stores the key against the outcome for a **stated window**,
 named in the endpoint's documentation. A repeat within that window
@@ -492,6 +506,10 @@ Per PC3, under [`contracts/http/`](../contracts/http/):
   own form, and no two products build the same one.
 - **Page numbers alone.** A sync that walks page numbers misses a row each time
   an earlier one is deleted. It reports success.
+
+- **A server that accepts only the draft's quoted form.** Quoted and bare, the
+  key is one key. Refusing the bare form protects nothing. It
+  would refuse every client that sends the key bare, on the day it shipped.
 
 - **A numeric errno beside `type`.** RFC 9457 makes `type` the identifier of
   a problem, and PC2 takes the standard protocol first. A number beside it

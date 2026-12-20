@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://contracts.aurumalpha.dev/identifiers/primitives.schema.json",
   "title": "Aurum Alpha primitive representations",
-  "description": "Wire-form definitions for identifiers, timestamps, dates, durations, and money. Governed by standards/020-identifiers.md; other contracts reference these $defs instead of restating patterns. schemaVersion 1 — evolves additively per PC6.",
+  "description": "Wire-form definitions for identifiers, idempotency keys, timestamps, dates, durations, and money. Governed by standards/020-identifiers.md; other contracts reference these $defs instead of restating patterns. schemaVersion 1 — evolves additively per PC6.",
   "$defs": {
     "schemaVersion": {
       "const": 1
@@ -33,6 +33,19 @@
         { "$ref": "#/$defs/uuidv7" },
         { "$ref": "#/$defs/uuidv4" },
         { "$ref": "#/$defs/nanoid" }
+      ]
+    },
+    "uuidv5": {
+      "type": "string",
+      "description": "RFC 9562 UUIDv5, name-based, lowercase canonical hyphenated wire form. Admitted only as an idempotency key a caller rebuilds from the call itself (IP7); never a row public id (IP2).",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    },
+    "idempotencyKey": {
+      "description": "An Idempotency-Key value (IP7, 050 HA6): a UUIDv4 by default, a UUIDv7 where the client's generator already mints one, or a UUIDv5 a stateless caller rebuilds from the call. The format is the whole limit: no other string is admitted at any length. Not a display handle and not a nanoid. Opaque to the server (IP3), and stored per caller (HA6).",
+      "anyOf": [
+        { "$ref": "#/$defs/uuidv4" },
+        { "$ref": "#/$defs/uuidv7" },
+        { "$ref": "#/$defs/uuidv5" }
       ]
     },
     "timestamp": {

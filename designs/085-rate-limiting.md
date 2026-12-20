@@ -159,7 +159,15 @@ whole second. A counter whose instant has passed holds nothing, and a store can
 drop it.
 
 The arithmetic is in whole milliseconds. That is the finest instant every
-language holds, and it is the grain of the shared cases.
+language holds, and it is the grain of the shared cases. T is the period over
+the count, rounded up to a whole millisecond, so a limit never admits more
+than its count. A period is weeks, days, hours, minutes and seconds, with a
+day as 86400 seconds.
+
+The shared cases are a contract, [`contracts/ratelimit/`](../contracts/ratelimit/).
+Its corpus fixes the period, the counting rule and the counter key, and every
+implementation passes it by case id. The vocabulary carries the limit's
+names.
 
 ### The counter key
 
@@ -184,7 +192,7 @@ one secret and one limit name count one client together, whatever language
 each is written in. The shared cases fix the bytes.
 
 The secret is the product's, declared under 032 and passed to the limiter.
-The library reads no environment.
+Its UTF-8 bytes key the HMAC. The library reads no environment.
 
 ### The client address
 
@@ -210,7 +218,8 @@ map is full of live counters, the oldest is dropped, and that client can send
 again. It serves a single process and a test.
 
 **The SQL store** serves a service on more than one instance. Its table is a
-contract, `contracts/ratelimit/table.<engine>.sql`, for Postgres and MySQL:
+contract, `contracts/ratelimit/table.<engine>.sql`, for Postgres and MySQL.
+The table is `rate_limit_counters`:
 
 | Column | Type |
 |---|---|
@@ -283,6 +292,9 @@ outage of sign-up and invitations, and the edge still limits in front of it.
 | A two-phase take that counts nothing on refusal | It doubles the store's round trips on every request. Listing the broadest limit first keeps the cost of the simple rule small. |
 | A key by HTTP method or path pattern | A different budget for one method is another limit on that handler. A key by pattern would put routing inside the limiter. |
 | A tenant budget as the plan's quota | A quota is billing's metering under 075, counted and shown to the tenant. A rate limit only protects the service. |
+| An interval rounded down, or kept as a fraction | Rounding down admits more than the count in a period. A fraction is no whole millisecond, and two languages would round it apart. |
+| A period in months or years | Neither has a fixed length, so the interval would move with the calendar. |
+| The secret as encoded bytes, such as hex | A secret arrives as text under 032. Its UTF-8 bytes key the HMAC, so no language decodes it first. |
 
 ## Per language
 
@@ -297,12 +309,8 @@ a declared limit of one request a second per address.
 
 ## Open questions
 
-1. **The shared cases and the tables are a new contract,
-   `contracts/ratelimit/`.** It holds the rule's cases, the counter-key
-   cases and the two table files. The vocabulary gains the limit's names. All
-   of it lands before any implementation.
-2. **Whether two services share one secret.** Counting one client together
+1. **Whether two services share one secret.** Counting one client together
    across services needs one. Each product decides, and the design admits
    either.
-3. **Whether 64 is the right default IPv6 prefix.** Some providers assign a
+2. **Whether 64 is the right default IPv6 prefix.** Some providers assign a
    /56 to one customer, which a /64 counts as 256 clients.

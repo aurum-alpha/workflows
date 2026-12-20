@@ -54,6 +54,12 @@
       "php": "Platform\\Audit",
       "note": "080's envelope, recorder port and SQL store. A leaf: it depends on no other package, so rbac and auth/keycloak can record through it."
     },
+    "ratelimit": {
+      "go": "ratelimit",
+      "ts": "ratelimit",
+      "php": "Platform\\RateLimit",
+      "note": "designs/085-rate-limiting.md's limit, counting rule and memory store. The SQL store is ratelimit/ratelimitsql in Go, ratelimit/sql in TypeScript and Platform\\RateLimit\\Sql in PHP. The bindings are named for their framework beneath it: a net/http middleware in Go, ratelimit/express and ratelimit/nest in TypeScript, Platform\\RateLimit\\CodeIgniter in PHP."
+    },
     "log": {
       "go": "log",
       "ts": "log",
@@ -287,6 +293,72 @@
         "rate_limited"
       ]
     },
+    "ratelimit_limit_members": {
+      "rule": "designs/085-rate-limiting.md. A limit is data, so its members are spelled exactly in every language. burst is count when absent, and ipv6_prefix is 64.",
+      "values": [
+        "name",
+        "count",
+        "period",
+        "burst",
+        "key_by",
+        "ipv6_prefix"
+      ]
+    },
+    "ratelimit_key_by": {
+      "rule": "designs/085-rate-limiting.md. The one part a limit counts by, and the part a counter key names. principal falls back to address, and tenant to principal, then address.",
+      "values": [
+        "address",
+        "key",
+        "principal",
+        "tenant",
+        "every_caller"
+      ]
+    },
+    "ratelimit_limiter_members": {
+      "rule": "designs/085-rate-limiting.md. What a product passes to the limiter beside its limits. store_failure_retry_after is an ISO 8601 duration, and absent the 503 carries no Retry-After.",
+      "values": [
+        "on_store_failure",
+        "store_failure_retry_after"
+      ]
+    },
+    "ratelimit_on_store_failure": {
+      "rule": "designs/085-rate-limiting.md. allow is the default. refuse answers 503 about:blank.",
+      "values": [
+        "allow",
+        "refuse"
+      ]
+    },
+    "ratelimit_log": {
+      "rule": "designs/085-rate-limiting.md, 030 SC2. A refusal is one line at warn with type rate_limited. A store failure is one line at error with type unavailable, the cause intact. Both types are log_error_types'. A key the route marks secret never appears in either line.",
+      "values": {
+        "rate_limited": {
+          "level": "warn",
+          "fields": [
+            "limit",
+            "part",
+            "counter",
+            "wait_ms"
+          ]
+        },
+        "unavailable": {
+          "level": "error",
+          "fields": [
+            "limit",
+            "on_store_failure"
+          ]
+        }
+      }
+    },
+    "ratelimit_table": {
+      "rule": "designs/085-rate-limiting.md. contracts/ratelimit/table.<engine>.sql.",
+      "values": {
+        "table": "rate_limit_counters",
+        "columns": [
+          "counter",
+          "arrives_at"
+        ]
+      }
+    },
     "grants_option_members": {
       "rule": "060 AU8, grants.schema.json. scope_name is the product's name for the place a grant's scope names: absent for global and wherever the product supplies none, never null, never empty.",
       "values": [
@@ -456,6 +528,9 @@
       "revokeAppAccess",
       "sendInvitation",
       "changeLoginEmail"
+    ],
+    "CounterStore": [
+      "take"
     ]
   },
   "types": {
@@ -520,6 +595,13 @@
       "Recorder",
       "Names"
     ],
+    "ratelimit": [
+      "Limit",
+      "Limiter",
+      "CounterStore",
+      "MemoryStore",
+      "SqlStore"
+    ],
     "auth/binding": [
       "Routes"
     ]
@@ -569,6 +651,9 @@
     ],
     "Recorder": [
       "record"
+    ],
+    "Limiter": [
+      "take"
     ]
   }
 }

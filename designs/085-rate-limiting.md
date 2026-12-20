@@ -29,7 +29,8 @@ wherever a request can reach it without passing an edge.
 | Specification | What this design takes from it |
 |---|---|
 | RFC 6585 section 4 | The `429` status. A cache never stores it, which `Cache-Control: no-store` already says. |
-| RFC 9110 section 10.2.3 | `Retry-After` as delay-seconds: a whole number, never zero. |
+| RFC 9110 section 10.2.3 | `Retry-After` in its delay-seconds form: a non-negative whole number of seconds. |
+| RFC 9110 section 15.6.4 | `503 Service Unavailable` for a server temporarily unable to handle the request. It lets a 503 carry `Retry-After`, and does not require one. |
 | RFC 9457 section 4.2.1 | `about:blank` with the status phrase as the title: `Too Many Requests`. |
 | RFC 2104 | HMAC, so a counter key never holds the value it counts. |
 | RFC 4291 sections 2.5.4 and 2.5.5.2 | An IPv6 client holds a /64, and an IPv4-mapped address is an IPv4 address. |
@@ -153,8 +154,8 @@ refuse otherwise, store nothing, and wait new − tau − now
 ```
 
 A refusal leaves the counter as it was, so a client retrying hard does not
-lengthen its own wait. `Retry-After` is the wait in seconds, rounded up, and
-at least 1. A counter whose instant has passed holds nothing, and a store can
+lengthen its own wait. `Retry-After` is the wait, rounded up to the next
+whole second. A counter whose instant has passed holds nothing, and a store can
 drop it.
 
 The arithmetic is in whole milliseconds. That is the finest instant every
@@ -247,7 +248,12 @@ not an audit event: no permission was asked, so AE3 has nothing to record.
 | Value | The request | The log |
 |---|---|---|
 | `allow`, the default | It goes on. | One line at `error`, type `unavailable`, the cause intact, and that it was allowed. |
-| `refuse` | `503`, with `Retry-After`. | The same line, saying it was refused. |
+| `refuse` | `503`, `about:blank`. `Retry-After` only where the product sets `store_failure_retry_after`. | The same line, saying it was refused. |
+
+RFC 9110 lets a 503 carry `Retry-After` and leaves it optional. The limiter
+cannot know how long a store failure lasts, so it sends none of its own. A
+product that has a delay to suggest sets `store_failure_retry_after`, an ISO
+8601 duration, and the limiter sends it.
 
 The default allows. A limiter that fails shut turns a database blip into an
 outage of sign-up and invitations, and the edge still limits in front of it.
@@ -291,14 +297,12 @@ a declared limit of one request a second per address.
 
 ## Open questions
 
-1. **`refuse` answers `503`, and the register has no class at that status.**
-   Either `503` joins the register's `about_blank` list, or `refuse` waits.
-2. **The shared cases and the tables are a new contract,
+1. **The shared cases and the tables are a new contract,
    `contracts/ratelimit/`.** It holds the rule's cases, the counter-key
    cases and the two table files. The vocabulary gains the limit's names. All
    of it lands before any implementation.
-3. **Whether two services share one secret.** Counting one client together
+2. **Whether two services share one secret.** Counting one client together
    across services needs one. Each product decides, and the design admits
    either.
-4. **Whether 64 is the right default IPv6 prefix.** Some providers assign a
+3. **Whether 64 is the right default IPv6 prefix.** Some providers assign a
    /56 to one customer, which a /64 counts as 256 clients.

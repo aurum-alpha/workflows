@@ -1,0 +1,999 @@
+{
+  "contract": "ratelimit",
+  "schemaVersion": 1,
+  "description": "The conformance corpus for designs/085-rate-limiting.md. Three parts, each judged by running an implementation; no schema decides them. 'periods' turns a limit's ISO 8601 period into whole milliseconds: weeks, days, hours, minutes and seconds to three decimals, with a day as 86400 seconds. A period with years or months, finer than a millisecond, or zero, is refused. 'counting' is GCRA. T is the period over the count, rounded up to a whole millisecond, and tau is T times the burst, which is the count when absent. Each case starts from 'stored', the counter's instant or null, and applies each take at 'at' in order. Instants are whole milliseconds since the Unix epoch. A take expects 'admitted', the instant the counter holds after it, and on a refusal 'wait_ms' and 'retry_after' in whole seconds. 'counter_keys' derives the counter key. The part counted follows key_by and its fallbacks, and the value is normalised. The counter is lowercase hex HMAC-SHA-256 keyed by the UTF-8 bytes of 'secret' over the name, 0x00, the part, 0x00 and the value, each as UTF-8. 'message_hex' is that message, so a mismatch shows whether the bytes or the HMAC differ. ipv6_prefix is 64 when absent. A key limit with no key refuses to run, and the case says so as 'refused'.",
+  "periods": [
+    {
+      "id": "period-pt1s-is-1000-ms",
+      "period": "PT1S",
+      "valid": true,
+      "why": "one second",
+      "ms": 1000
+    },
+    {
+      "id": "period-pt1m-is-60000-ms",
+      "period": "PT1M",
+      "valid": true,
+      "why": "one minute",
+      "ms": 60000
+    },
+    {
+      "id": "period-pt1h-is-3600000-ms",
+      "period": "PT1H",
+      "valid": true,
+      "why": "one hour",
+      "ms": 3600000
+    },
+    {
+      "id": "period-p1d-is-86400000-ms",
+      "period": "P1D",
+      "valid": true,
+      "why": "a day is 24 hours: a limit has no calendar",
+      "ms": 86400000
+    },
+    {
+      "id": "period-p1w-is-604800000-ms",
+      "period": "P1W",
+      "valid": true,
+      "why": "a week is seven days",
+      "ms": 604800000
+    },
+    {
+      "id": "period-p1dt12h-is-129600000-ms",
+      "period": "P1DT12H",
+      "valid": true,
+      "why": "date and time parts add",
+      "ms": 129600000
+    },
+    {
+      "id": "period-pt1-5s-is-1500-ms",
+      "period": "PT1.5S",
+      "valid": true,
+      "why": "a fraction of a second down to the millisecond",
+      "ms": 1500
+    },
+    {
+      "id": "period-pt0-001s-is-1-ms",
+      "period": "PT0.001S",
+      "valid": true,
+      "why": "one millisecond, the finest grain",
+      "ms": 1
+    },
+    {
+      "id": "period-pt0-0005s-is-refused",
+      "period": "PT0.0005S",
+      "valid": false,
+      "why": "finer than a millisecond: the rule has no such grain"
+    },
+    {
+      "id": "period-p1m-is-refused",
+      "period": "P1M",
+      "valid": false,
+      "why": "a month has no fixed length"
+    },
+    {
+      "id": "period-p1y-is-refused",
+      "period": "P1Y",
+      "valid": false,
+      "why": "a year has no fixed length"
+    },
+    {
+      "id": "period-pt0s-is-refused",
+      "period": "PT0S",
+      "valid": false,
+      "why": "a zero period admits no interval to earn back"
+    },
+    {
+      "id": "period-pt-is-refused",
+      "period": "PT",
+      "valid": false,
+      "why": "no part at all"
+    },
+    {
+      "id": "period-60s-is-refused",
+      "period": "60s",
+      "valid": false,
+      "why": "not an ISO 8601 duration"
+    }
+  ],
+  "counting": [
+    {
+      "id": "a-fresh-counter-admits-and-stores-now-plus-the-interval",
+      "why": "An absent counter reads as now, so the first take stores now plus T and is admitted.",
+      "limit": {
+        "count": 10,
+        "period": "PT1M"
+      },
+      "interval_ms": 6000,
+      "tau_ms": 60000,
+      "stored": null,
+      "takes": [
+        {
+          "at": 1767225600000,
+          "expect": {
+            "admitted": true,
+            "stored_after": 1767225606000
+          }
+        }
+      ]
+    },
+    {
+      "id": "burst-requests-at-one-instant-are-admitted-and-the-next-is-refused",
+      "why": "Absent, burst is count. Three takes at one instant fill tau exactly; the fourth is refused with one interval to wait.",
+      "limit": {
+        "count": 3,
+        "period": "PT3S"
+      },
+      "interval_ms": 1000,
+      "tau_ms": 3000,
+      "stored": null,
+      "takes": [
+        {
+          "at": 1767225600000,
+          "expect": {
+            "admitted": true,
+            "stored_after": 1767225601000
+          }
+        },
+        {
+          "at": 1767225600000,
+          "expect": {
+            "admitted": true,
+            "stored_after": 1767225602000
+          }
+        },
+        {
+          "at": 1767225600000,
+          "expect": {
+            "admitted": true,
+            "stored_after": 1767225603000
+          }
+        },
+        {
+          "at": 1767225600000,
+          "expect": {
+            "admitted": false,
+            "wait_ms": 1000,
+            "retry_after": 1,
+            "stored_after": 1767225603000
+          }
+        }
+      ]
+    },
+    {
+      "id": "a-refusal-leaves-the-counter-as-it-was",
+      "why": "A refused take stores nothing, so retrying hard shortens the wait each time and never lengthens it. The take at the end of the wait is admitted.",
+      "limit": {
+        "count": 3,
+        "period": "PT3S"
+      },
+      "interval_ms": 1000,
+      "tau_ms": 3000,
+      "stored": null,
+      "takes": [
+        {
+          "at": 1767225600000,
+          "expect": {
+            "admitted": true,
+            "stored_after": 1767225601000
+          }
+        },
+        {
+          "at": 1767225600000,
+          "expect": {
+            "admitted": true,
+            "stored_after": 1767225602000
+          }
+        },
+        {
+          "at": 1767225600000,
+          "expect": {
+            "admitted": true,
+            "stored_after": 1767225603000
+          }
+        },
+        {
+          "at": 1767225600100,
+          "expect": {
+            "admitted": false,
+            "wait_ms": 900,
+            "retry_after": 1,
+            "stored_after": 1767225603000
+          }
+        },
+        {
+          "at": 1767225600500,
+          "expect": {
+            "admitted": false,
+            "wait_ms": 500,
+            "retry_after": 1,
+            "stored_after": 1767225603000
+          }
+        },
+        {
+          "at": 1767225600900,
+          "expect": {
+            "admitted": false,
+            "wait_ms": 100,
+            "retry_after": 1,
+            "stored_after": 1767225603000
+          }
+        },
+        {
+          "at": 1767225601000,
+          "expect": {
+            "admitted": true,
+            "stored_after": 1767225604000
+          }
+        }
+      ]
+    },
+    {
+      "id": "a-burst-smaller-than-the-count-admits-only-the-burst-at-once",
+      "why": "burst 2 makes tau two intervals, so two takes at one instant are admitted and the third waits one interval.",
+      "limit": {
+        "count": 10,
+        "period": "PT10S",
+        "burst": 2
+      },
+      "interval_ms": 1000,
+      "tau_ms": 2000,
+      "stored": null,
+      "takes": [
+        {
+          "at": 1767225600000,
+          "expect": {
+            "admitted": true,
+            "stored_after": 1767225601000
+          }
+        },
+        {
+          "at": 1767225600000,
+          "expect": {
+            "admitted": true,
+            "stored_after": 1767225602000
+          }
+        },
+        {
+          "at": 1767225600000,
+          "expect": {
+            "admitted": false,
+            "wait_ms": 1000,
+            "retry_after": 1,
+            "stored_after": 1767225602000
+          }
+        }
+      ]
+    },
+    {
+      "id": "a-burst-larger-than-the-count-admits-the-burst-at-once",
+      "why": "burst 5 on one a second admits five at one instant; the sixth waits one second.",
+      "limit": {
+        "count": 1,
+        "period": "PT1S",
+        "burst": 5
+      },
+      "interval_ms": 1000,
+      "tau_ms": 5000,
+      "stored": null,
+      "takes": [
+        {
+          "at": 1767225600000,
+          "expect": {
+            "admitted": true,
+            "stored_after": 1767225601000
+          }
+        },
+        {
+          "at": 1767225600000,
+          "expect": {
+            "admitted": true,
+            "stored_after": 1767225602000
+          }
+        },
+        {
+          "at": 1767225600000,
+          "expect": {
+            "admitted": true,
+            "stored_after": 1767225603000
+          }
+        },
+        {
+          "at": 1767225600000,
+          "expect": {
+            "admitted": true,
+            "stored_after": 1767225604000
+          }
+        },
+        {
+          "at": 1767225600000,
+          "expect": {
+            "admitted": true,
+            "stored_after": 1767225605000
+          }
+        },
+        {
+          "at": 1767225600000,
+          "expect": {
+            "admitted": false,
+            "wait_ms": 1000,
+            "retry_after": 1,
+            "stored_after": 1767225605000
+          }
+        }
+      ]
+    },
+    {
+      "id": "a-counter-whose-instant-has-passed-reads-as-now",
+      "why": "max(stored, now): an instant a minute in the past holds nothing, and the take stores now plus T.",
+      "limit": {
+        "count": 10,
+        "period": "PT1M"
+      },
+      "interval_ms": 6000,
+      "tau_ms": 60000,
+      "stored": 1767225540000,
+      "takes": [
+        {
+          "at": 1767225600000,
+          "expect": {
+            "admitted": true,
+            "stored_after": 1767225606000
+          }
+        }
+      ]
+    },
+    {
+      "id": "a-take-landing-exactly-on-tau-is-admitted",
+      "why": "The test is new minus now at most tau. A take that lands on tau exactly is admitted; one millisecond before the wait ends is refused with one millisecond left, and Retry-After rounds that up to one second.",
+      "limit": {
+        "count": 2,
+        "period": "PT2S"
+      },
+      "interval_ms": 1000,
+      "tau_ms": 2000,
+      "stored": null,
+      "takes": [
+        {
+          "at": 1767225600000,
+          "expect": {
+            "admitted": true,
+            "stored_after": 1767225601000
+          }
+        },
+        {
+          "at": 1767225600000,
+          "expect": {
+            "admitted": true,
+            "stored_after": 1767225602000
+          }
+        },
+        {
+          "at": 1767225600000,
+          "expect": {
+            "admitted": false,
+            "wait_ms": 1000,
+            "retry_after": 1,
+            "stored_after": 1767225602000
+          }
+        },
+        {
+          "at": 1767225600999,
+          "expect": {
+            "admitted": false,
+            "wait_ms": 1,
+            "retry_after": 1,
+            "stored_after": 1767225602000
+          }
+        },
+        {
+          "at": 1767225601000,
+          "expect": {
+            "admitted": true,
+            "stored_after": 1767225603000
+          }
+        }
+      ]
+    },
+    {
+      "id": "a-period-the-count-does-not-divide-rounds-the-interval-up",
+      "why": "T is the period over the count, rounded up to a whole millisecond: 1000 over 3 is 334, so tau is 1002 and three a second never becomes four.",
+      "limit": {
+        "count": 3,
+        "period": "PT1S"
+      },
+      "interval_ms": 334,
+      "tau_ms": 1002,
+      "stored": null,
+      "takes": [
+        {
+          "at": 1767225600000,
+          "expect": {
+            "admitted": true,
+            "stored_after": 1767225600334
+          }
+        },
+        {
+          "at": 1767225600000,
+          "expect": {
+            "admitted": true,
+            "stored_after": 1767225600668
+          }
+        },
+        {
+          "at": 1767225600000,
+          "expect": {
+            "admitted": true,
+            "stored_after": 1767225601002
+          }
+        },
+        {
+          "at": 1767225600000,
+          "expect": {
+            "admitted": false,
+            "wait_ms": 334,
+            "retry_after": 1,
+            "stored_after": 1767225601002
+          }
+        }
+      ]
+    },
+    {
+      "id": "retry-after-is-the-wait-rounded-up-to-whole-seconds",
+      "rfc": [
+        "RFC 9110 §10.2.3"
+      ],
+      "why": "A wait of 59999 ms is 60 seconds; 1000 ms is one; 999 ms is one, never zero.",
+      "limit": {
+        "count": 1,
+        "period": "PT1M"
+      },
+      "interval_ms": 60000,
+      "tau_ms": 60000,
+      "stored": null,
+      "takes": [
+        {
+          "at": 1767225600000,
+          "expect": {
+            "admitted": true,
+            "stored_after": 1767225660000
+          }
+        },
+        {
+          "at": 1767225600001,
+          "expect": {
+            "admitted": false,
+            "wait_ms": 59999,
+            "retry_after": 60,
+            "stored_after": 1767225660000
+          }
+        },
+        {
+          "at": 1767225659000,
+          "expect": {
+            "admitted": false,
+            "wait_ms": 1000,
+            "retry_after": 1,
+            "stored_after": 1767225660000
+          }
+        },
+        {
+          "at": 1767225659001,
+          "expect": {
+            "admitted": false,
+            "wait_ms": 999,
+            "retry_after": 1,
+            "stored_after": 1767225660000
+          }
+        },
+        {
+          "at": 1767225660000,
+          "expect": {
+            "admitted": true,
+            "stored_after": 1767225720000
+          }
+        }
+      ]
+    },
+    {
+      "id": "a-steady-rate-at-the-interval-is-admitted-and-a-faster-one-is-not",
+      "why": "burst 1 makes tau one interval. A take every 500 ms is admitted; one at 499 ms after the last is refused with one millisecond to wait.",
+      "limit": {
+        "count": 2,
+        "period": "PT1S",
+        "burst": 1
+      },
+      "interval_ms": 500,
+      "tau_ms": 500,
+      "stored": null,
+      "takes": [
+        {
+          "at": 1767225600000,
+          "expect": {
+            "admitted": true,
+            "stored_after": 1767225600500
+          }
+        },
+        {
+          "at": 1767225600500,
+          "expect": {
+            "admitted": true,
+            "stored_after": 1767225601000
+          }
+        },
+        {
+          "at": 1767225600999,
+          "expect": {
+            "admitted": false,
+            "wait_ms": 1,
+            "retry_after": 1,
+            "stored_after": 1767225601000
+          }
+        },
+        {
+          "at": 1767225601000,
+          "expect": {
+            "admitted": true,
+            "stored_after": 1767225601500
+          }
+        }
+      ]
+    },
+    {
+      "id": "a-counter-recovers-one-request-per-interval",
+      "why": "After a full burst, waiting two intervals earns back two takes and not a third.",
+      "limit": {
+        "count": 5,
+        "period": "PT5S"
+      },
+      "interval_ms": 1000,
+      "tau_ms": 5000,
+      "stored": null,
+      "takes": [
+        {
+          "at": 1767225600000,
+          "expect": {
+            "admitted": true,
+            "stored_after": 1767225601000
+          }
+        },
+        {
+          "at": 1767225600000,
+          "expect": {
+            "admitted": true,
+            "stored_after": 1767225602000
+          }
+        },
+        {
+          "at": 1767225600000,
+          "expect": {
+            "admitted": true,
+            "stored_after": 1767225603000
+          }
+        },
+        {
+          "at": 1767225600000,
+          "expect": {
+            "admitted": true,
+            "stored_after": 1767225604000
+          }
+        },
+        {
+          "at": 1767225600000,
+          "expect": {
+            "admitted": true,
+            "stored_after": 1767225605000
+          }
+        },
+        {
+          "at": 1767225602000,
+          "expect": {
+            "admitted": true,
+            "stored_after": 1767225606000
+          }
+        },
+        {
+          "at": 1767225602000,
+          "expect": {
+            "admitted": true,
+            "stored_after": 1767225607000
+          }
+        },
+        {
+          "at": 1767225602000,
+          "expect": {
+            "admitted": false,
+            "wait_ms": 1000,
+            "retry_after": 1,
+            "stored_after": 1767225607000
+          }
+        }
+      ]
+    }
+  ],
+  "counter_keys": [
+    {
+      "id": "an-ipv4-address-is-counted-whole",
+      "why": "An IPv4 address is counted whole, in dotted decimal.",
+      "secret": "rate-limit-test-secret",
+      "name": "login_by_address",
+      "key_by": "address",
+      "request": {
+        "address": "203.0.113.24"
+      },
+      "expect": {
+        "part": "address",
+        "value": "203.0.113.24",
+        "message_hex": "6c6f67696e5f62795f616464726573730061646472657373003230332e302e3131332e3234",
+        "counter": "6a0289adbc08fbaa36d7151535c4ddab910a77e6b7ace1a10e49982be82cd9dc"
+      }
+    },
+    {
+      "id": "an-ipv4-mapped-ipv6-address-is-counted-as-ipv4",
+      "rfc": [
+        "RFC 4291 §2.5.5.2"
+      ],
+      "why": "RFC 4291 2.5.5.2: an IPv4-mapped address is the IPv4 address it maps, so it shares the IPv4 counter.",
+      "secret": "rate-limit-test-secret",
+      "name": "login_by_address",
+      "key_by": "address",
+      "request": {
+        "address": "::ffff:203.0.113.24"
+      },
+      "expect": {
+        "part": "address",
+        "value": "203.0.113.24",
+        "message_hex": "6c6f67696e5f62795f616464726573730061646472657373003230332e302e3131332e3234",
+        "counter": "6a0289adbc08fbaa36d7151535c4ddab910a77e6b7ace1a10e49982be82cd9dc"
+      }
+    },
+    {
+      "id": "an-ipv4-mapped-address-ignores-the-ipv6-prefix",
+      "rfc": [
+        "RFC 4291 §2.5.5.2"
+      ],
+      "why": "The prefix applies to IPv6 alone; a mapped address is IPv4 and is counted whole.",
+      "secret": "rate-limit-test-secret",
+      "name": "login_by_address",
+      "key_by": "address",
+      "ipv6_prefix": 48,
+      "request": {
+        "address": "::ffff:198.51.100.7"
+      },
+      "expect": {
+        "part": "address",
+        "value": "198.51.100.7",
+        "message_hex": "6c6f67696e5f62795f616464726573730061646472657373003139382e35312e3130302e37",
+        "counter": "1198b0fb61a3d694b3c577ca623e7629732bc238bc97b69ebbfd837c698dcb32"
+      }
+    },
+    {
+      "id": "an-ipv6-address-is-counted-by-its-64-bit-prefix",
+      "rfc": [
+        "RFC 4291 §2.5.4"
+      ],
+      "why": "RFC 4291 2.5.4: a client holds a /64, so every address in it is one counter.",
+      "secret": "rate-limit-test-secret",
+      "name": "login_by_address",
+      "key_by": "address",
+      "request": {
+        "address": "2001:db8:85a3:42:8a2e:370:7334:1"
+      },
+      "expect": {
+        "part": "address",
+        "value": "2001:db8:85a3:42::/64",
+        "message_hex": "6c6f67696e5f62795f61646472657373006164647265737300323030313a6462383a383561333a34323a3a2f3634",
+        "counter": "f83754ea55deef9baa9ebf613c84795441fc0c0e488e89618bbb6d4d94dd9eed"
+      }
+    },
+    {
+      "id": "two-addresses-in-one-ipv6-64-share-a-counter",
+      "rfc": [
+        "RFC 4291 §2.5.4"
+      ],
+      "why": "The same /64 as the case before, another interface id, the same counter.",
+      "secret": "rate-limit-test-secret",
+      "name": "login_by_address",
+      "key_by": "address",
+      "request": {
+        "address": "2001:db8:85a3:42::abcd"
+      },
+      "expect": {
+        "part": "address",
+        "value": "2001:db8:85a3:42::/64",
+        "message_hex": "6c6f67696e5f62795f61646472657373006164647265737300323030313a6462383a383561333a34323a3a2f3634",
+        "counter": "f83754ea55deef9baa9ebf613c84795441fc0c0e488e89618bbb6d4d94dd9eed"
+      }
+    },
+    {
+      "id": "ipv6-text-is-rfc-5952-lowercase-and-compressed",
+      "rfc": [
+        "RFC 5952 §4"
+      ],
+      "why": "RFC 5952: lowercase, no leading zeros, the longest run of zero fields as ::.",
+      "secret": "rate-limit-test-secret",
+      "name": "login_by_address",
+      "key_by": "address",
+      "request": {
+        "address": "2001:0DB8:0000:0000:0000:0000:0000:0001"
+      },
+      "expect": {
+        "part": "address",
+        "value": "2001:db8::/64",
+        "message_hex": "6c6f67696e5f62795f61646472657373006164647265737300323030313a6462383a3a2f3634",
+        "counter": "b553d09d2e8590c6b54e4f5260d876835e88427b5f6166cb19737e49c1aeb589"
+      }
+    },
+    {
+      "id": "rfc-5952-never-compresses-a-single-zero-field",
+      "rfc": [
+        "RFC 5952 §4.2.2"
+      ],
+      "why": "RFC 5952 4.2.2: one zero field stays 0; only the trailing run becomes ::.",
+      "secret": "rate-limit-test-secret",
+      "name": "login_by_address",
+      "key_by": "address",
+      "request": {
+        "address": "2001:db8:0:1:1:1:1:1"
+      },
+      "expect": {
+        "part": "address",
+        "value": "2001:db8:0:1::/64",
+        "message_hex": "6c6f67696e5f62795f61646472657373006164647265737300323030313a6462383a303a313a3a2f3634",
+        "counter": "7724352e75e2615d7c70ea86a1cf39fef5b1c628c9940020d41bda38c593da1a"
+      }
+    },
+    {
+      "id": "rfc-5952-compresses-the-first-of-two-equal-runs",
+      "rfc": [
+        "RFC 5952 §4.2.3"
+      ],
+      "why": "RFC 5952 4.2.3: of two equal longest runs, the first is compressed.",
+      "secret": "rate-limit-test-secret",
+      "name": "login_by_address",
+      "key_by": "address",
+      "ipv6_prefix": 128,
+      "request": {
+        "address": "2001:db8:0:0:1:0:0:1"
+      },
+      "expect": {
+        "part": "address",
+        "value": "2001:db8::1:0:0:1/128",
+        "message_hex": "6c6f67696e5f62795f61646472657373006164647265737300323030313a6462383a3a313a303a303a312f313238",
+        "counter": "2fd339d83fbdc60ff2edb545872f7d825b4e638604398cca69c8cb437f0c7300"
+      }
+    },
+    {
+      "id": "ipv6-prefix-56-masks-the-address",
+      "why": "ipv6_prefix 56 counts the /56; the network address keeps eight bits of the fourth field.",
+      "secret": "rate-limit-test-secret",
+      "name": "login_by_address",
+      "key_by": "address",
+      "ipv6_prefix": 56,
+      "request": {
+        "address": "2001:db8:abcd:12ff::1"
+      },
+      "expect": {
+        "part": "address",
+        "value": "2001:db8:abcd:1200::/56",
+        "message_hex": "6c6f67696e5f62795f61646472657373006164647265737300323030313a6462383a616263643a313230303a3a2f3536",
+        "counter": "cdd2276812c0ab0852bab7eab207a14c3e6cef53265c5cabd1f2a46d099c6c4b"
+      }
+    },
+    {
+      "id": "the-ipv6-loopback-is-counted-by-its-prefix",
+      "why": "::1 under a /64 is the all-zero network, written ::/64.",
+      "secret": "rate-limit-test-secret",
+      "name": "login_by_address",
+      "key_by": "address",
+      "request": {
+        "address": "::1"
+      },
+      "expect": {
+        "part": "address",
+        "value": "::/64",
+        "message_hex": "6c6f67696e5f62795f616464726573730061646472657373003a3a2f3634",
+        "counter": "a3360303034381af6ab7d406e5873a1ffbc5ce8ecb7990cecefbc6167888e4c5"
+      }
+    },
+    {
+      "id": "a-key-is-counted-as-given",
+      "why": "The route normalises the key; the limiter hashes its bytes as given.",
+      "secret": "rate-limit-test-secret",
+      "name": "login_by_key",
+      "key_by": "key",
+      "request": {
+        "address": "203.0.113.24",
+        "key": "dana@example.com"
+      },
+      "expect": {
+        "part": "key",
+        "value": "dana@example.com",
+        "message_hex": "6c6f67696e5f62795f6b6579006b65790064616e61406578616d706c652e636f6d",
+        "counter": "6520b9ad1677af73323a59f3504ed4f4002834da609d455107072fbef3cb9ad7"
+      }
+    },
+    {
+      "id": "a-key-is-hashed-as-utf-8",
+      "why": "A key outside ASCII is hashed as its UTF-8 bytes.",
+      "secret": "rate-limit-test-secret",
+      "name": "login_by_key",
+      "key_by": "key",
+      "request": {
+        "address": "203.0.113.24",
+        "key": "zoë@example.com"
+      },
+      "expect": {
+        "part": "key",
+        "value": "zoë@example.com",
+        "message_hex": "6c6f67696e5f62795f6b6579006b6579007a6fc3ab406578616d706c652e636f6d",
+        "counter": "aeb3b428b7f170a8fb7eb2fda285d2d31063471b82d03deffa0d592d79fa2d77"
+      }
+    },
+    {
+      "id": "a-key-limit-with-no-key-refuses-to-run",
+      "why": "The route refuses to run a key limit without a key. There is no fallback.",
+      "secret": "rate-limit-test-secret",
+      "name": "login_by_key",
+      "key_by": "key",
+      "request": {
+        "address": "203.0.113.24"
+      },
+      "expect": {
+        "refused": "no_key"
+      }
+    },
+    {
+      "id": "a-principal-is-counted-by-the-user-public-id",
+      "why": "020 IP2: the user's row public id, never a provider subject.",
+      "secret": "rate-limit-test-secret",
+      "name": "exports",
+      "key_by": "principal",
+      "request": {
+        "address": "203.0.113.24",
+        "principal": "01923e01-1111-7000-8000-000000000001"
+      },
+      "expect": {
+        "part": "principal",
+        "value": "01923e01-1111-7000-8000-000000000001",
+        "message_hex": "6578706f727473007072696e636970616c0030313932336530312d313131312d373030302d383030302d303030303030303030303031",
+        "counter": "56798046a0c1ef17e09752fbb2ec3b21c37c8beb22e8e599b309afdb60d4c3de"
+      }
+    },
+    {
+      "id": "an-anonymous-caller-on-a-principal-limit-counts-by-address",
+      "why": "With no principal the counter names the part it fell back to, address.",
+      "secret": "rate-limit-test-secret",
+      "name": "exports",
+      "key_by": "principal",
+      "request": {
+        "address": "203.0.113.24"
+      },
+      "expect": {
+        "part": "address",
+        "value": "203.0.113.24",
+        "message_hex": "6578706f7274730061646472657373003230332e302e3131332e3234",
+        "counter": "2916842972dc96aa7785af6cd96bc8fb626e0938bb42d7aaf778f16552cb40e0"
+      }
+    },
+    {
+      "id": "a-tenant-is-counted-by-the-tenant-id",
+      "why": "The active grant's tenant, as audit's tenant_id names it.",
+      "secret": "rate-limit-test-secret",
+      "name": "reports",
+      "key_by": "tenant",
+      "request": {
+        "address": "203.0.113.24",
+        "principal": "01923e01-1111-7000-8000-000000000001",
+        "tenant": "01923e01-9999-7000-8000-00000000000f"
+      },
+      "expect": {
+        "part": "tenant",
+        "value": "01923e01-9999-7000-8000-00000000000f",
+        "message_hex": "7265706f7274730074656e616e740030313932336530312d393939392d373030302d383030302d303030303030303030303066",
+        "counter": "71b9a1ee5deb0f106f1b9559c1eb356e55c124b723af44d402dff47ab90e6318"
+      }
+    },
+    {
+      "id": "a-session-in-no-tenant-counts-by-principal",
+      "why": "No tenant falls back to the principal.",
+      "secret": "rate-limit-test-secret",
+      "name": "reports",
+      "key_by": "tenant",
+      "request": {
+        "address": "203.0.113.24",
+        "principal": "01923e01-1111-7000-8000-000000000001"
+      },
+      "expect": {
+        "part": "principal",
+        "value": "01923e01-1111-7000-8000-000000000001",
+        "message_hex": "7265706f727473007072696e636970616c0030313932336530312d313131312d373030302d383030302d303030303030303030303031",
+        "counter": "e629875af8bb024fc23e1216975f846ab5e7b1eaa9ff2bb2f57d02e39c099cd0"
+      }
+    },
+    {
+      "id": "an-anonymous-caller-on-a-tenant-limit-counts-by-address",
+      "why": "No tenant and no principal falls back to the address.",
+      "secret": "rate-limit-test-secret",
+      "name": "reports",
+      "key_by": "tenant",
+      "request": {
+        "address": "2001:db8:85a3:42::abcd"
+      },
+      "expect": {
+        "part": "address",
+        "value": "2001:db8:85a3:42::/64",
+        "message_hex": "7265706f727473006164647265737300323030313a6462383a383561333a34323a3a2f3634",
+        "counter": "9e4fd820b6ea5ff94a4a403d8d323f1a96580eb86eba0f20d522b4cc39a50af4"
+      }
+    },
+    {
+      "id": "every-caller-shares-one-counter-with-an-empty-value",
+      "why": "every_caller hashes the name, the part and an empty value: one counter for everyone.",
+      "secret": "rate-limit-test-secret",
+      "name": "invitation_mail",
+      "key_by": "every_caller",
+      "request": {
+        "address": "203.0.113.24",
+        "principal": "01923e01-1111-7000-8000-000000000001"
+      },
+      "expect": {
+        "part": "every_caller",
+        "value": "",
+        "message_hex": "696e7669746174696f6e5f6d61696c0065766572795f63616c6c657200",
+        "counter": "22ceee352b0e34864e22b77194bc2013da122ee0ed8d517cbba8a6448da43a84"
+      }
+    },
+    {
+      "id": "every-caller-is-the-same-counter-for-another-caller",
+      "why": "Another caller, the same counter as the case before.",
+      "secret": "rate-limit-test-secret",
+      "name": "invitation_mail",
+      "key_by": "every_caller",
+      "request": {
+        "address": "198.51.100.7"
+      },
+      "expect": {
+        "part": "every_caller",
+        "value": "",
+        "message_hex": "696e7669746174696f6e5f6d61696c0065766572795f63616c6c657200",
+        "counter": "22ceee352b0e34864e22b77194bc2013da122ee0ed8d517cbba8a6448da43a84"
+      }
+    },
+    {
+      "id": "one-address-under-two-names-is-two-counters",
+      "why": "The counter belongs to the limit's name: the address of the first case, another name.",
+      "secret": "rate-limit-test-secret",
+      "name": "signup_and_invites",
+      "key_by": "address",
+      "request": {
+        "address": "203.0.113.24"
+      },
+      "expect": {
+        "part": "address",
+        "value": "203.0.113.24",
+        "message_hex": "7369676e75705f616e645f696e76697465730061646472657373003230332e302e3131332e3234",
+        "counter": "8b0f68a835ae6d9abb0cc01219dc60ce50cde225a7608ce565b4fdf08031c40b"
+      }
+    },
+    {
+      "id": "another-secret-is-another-counter",
+      "rfc": [
+        "RFC 2104"
+      ],
+      "why": "The secret keys the HMAC, so two services count together only where they hold one secret.",
+      "secret": "another-secret",
+      "name": "login_by_address",
+      "key_by": "address",
+      "request": {
+        "address": "203.0.113.24"
+      },
+      "expect": {
+        "part": "address",
+        "value": "203.0.113.24",
+        "message_hex": "6c6f67696e5f62795f616464726573730061646472657373003230332e302e3131332e3234",
+        "counter": "6e5ba1aa492d9a752691c142407cd4084ec23ad20bd39e848a0db7b64df056e3"
+      }
+    }
+  ]
+}

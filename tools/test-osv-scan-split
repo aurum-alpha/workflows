@@ -10,14 +10,25 @@ root="$(cd "$(dirname "$0")/.." && pwd)"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 script="${work}/split.sh"
-python3 - "${root}/.github/workflows/job-osv-scan.yml" "$script" <<'PY'
-import sys, yaml
-doc = yaml.safe_load(open(sys.argv[1]))
-steps = doc["jobs"]["split"]["steps"]
-[step] = [s for s in steps if s.get("id") == "split"]
-open(sys.argv[2], "w").write(step["run"])
+python3 -I -S - "${root}/.github/workflows/job-osv-scan.yml" "$script" <<'PY'
+# Standard library only, as the catalog's other tools: the runner has no
+# YAML parser. The step is the one whose `id: split` precedes a `run: |`
+# block, and the block is every line indented deeper than `run:`.
+import sys
+lines = open(sys.argv[1]).read().split("\n")
+start = next(i for i, l in enumerate(lines) if l.strip() == "id: split")
+run = next(i for i in range(start, len(lines)) if lines[i].strip() == "run: |")
+indent = len(lines[run]) - len(lines[run].lstrip())
+body = []
+for l in lines[run + 1:]:
+    if l.strip() and len(l) - len(l.lstrip()) <= indent:
+        break
+    body.append(l)
+while body and not body[-1].strip():
+    body.pop()
+depth = min(len(l) - len(l.lstrip()) for l in body if l.strip())
+open(sys.argv[2], "w").write("\n".join(l[depth:] for l in body) + "\n")
 PY
-
 fails=0
 pass() { echo "  ok  $1"; }
 fail() { echo "FAIL  $1"; fails=$((fails + 1)); }

@@ -125,8 +125,8 @@ def standards(model: Model) -> list[dict]:
     found, listed = [], set()
     for n, cells in table(lines, "| # | Prefix | Document |"):
         where = f"README.md:{n}"
-        if len(cells) < 4:
-            model.find(where, "an index row needs # | Prefix | Document | Covers")
+        if len(cells) != 4:
+            model.find(where, "an index row has four cells: # | Prefix | Document | Covers")
             continue
         number = none_if_dash(cells[0].strip("`"))
         document = link_target(model, where, cells[2], ".")

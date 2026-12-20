@@ -408,7 +408,6 @@ jobs:
   # The standards site (designs/999-standards-site.md), built on every pull
   # request so a broken link or an unreadable document turns ci-ok red. The
   # build is the catalog's own job, called by local path like the canaries.
-  # Nothing deploys it yet.
   site-build:
     permissions:
       contents: read
@@ -416,6 +415,17 @@ jobs:
     uses: ./.github/workflows/job-build-js-astro.yml
     with:
       workdir: site
+
+  # The site's publish. It runs on every pull request, so the path from the
+  # built directory to the artifact Pages reads is proved before the push
+  # that needs it. Only its deploy step waits for the default branch (D5).
+  site-pages-publish:
+    needs: [site-build, conformance]
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/job-pages-publish.yml
 
   contract-conformance:
     uses: ./.github/workflows/job-contract-conformance.yml
@@ -590,7 +600,7 @@ jobs:
     # version_changed, and the release that did not happen would be reported
     # as fine (rule D6). version-release is in here so a failed tag on the
     # default branch turns this check red. A pull request does not count it.
-    needs: [lint, conformance, setup-builder-farm, workflows-canary, workflows-canary-starts, swift-spm-canary, site-build, contract-conformance, secret-scan, version-gate, version-read, publish-npm, version-release]
+    needs: [lint, conformance, setup-builder-farm, workflows-canary, workflows-canary-starts, swift-spm-canary, site-build, site-pages-publish, contract-conformance, secret-scan, version-gate, version-read, publish-npm, version-release]
     if: always()
     runs-on: ${{ vars.RUNNER || 'ubuntu-26.04' }}
     steps:

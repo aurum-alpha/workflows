@@ -388,6 +388,9 @@ CALLEE_NEEDS = {
     # Reads a release's digest from ghcr before pinning it. Its writes go to
     # another repository, through an App token the caller never holds.
     "job-deploy-pin": {"packages": "read"},
+    # The deploy request, and the Actions ID token it carries. Both are used
+    # only on the default branch, and the caller still has to hold them.
+    "job-pages-publish": {"pages": "write", "id-token": "write"},
 }
 PERM_RANK = {"none": 0, "read": 1, "write": 2}
 

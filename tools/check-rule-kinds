@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Assert that every rule states its kind, and that the ledger agrees.
+"""Assert that every rule states its kind, that the ledger agrees, and that
+every ledger row can be read by a tool.
 
 The charter (README.md, "Three kinds") gives a rule one of three kinds:
 requirement, convention or trade-off. The kind is written twice, under the
@@ -12,19 +13,36 @@ one text.
           Kind: **convention**; redaction: **requirement**
   K2  a ledger row's Kind cell holds the same text, without the bold
   K3  a rule has a ledger row, and a row with a standard's rule id has a rule
-  K4  the rule and the first ledger row with its id state the same kind
+  K4  the rule and the ledger row with its id state the same kind
 
-A principle of the CI standard can have several ledger rows, one per clause.
-Each carries its own kind, and the first is the principle's.
+The charter's paragraph on rule ids gives every ledger row an id, unique in
+the ledger, and "Three tiers" names the words a Status cell holds. A row is
+then one address and one tier, which is what lets a tool read the ledger.
+
+  K5  a row carries an id, in one of three forms, and no other row has it:
+          18, AU5       the rule's own row
+          18b, D13b     a further clause of that rule
+          CI.7, AU.2    a row with no numbered rule in its document
+  K6  a clause id follows a row with its rule's id, and a prefix id carries
+      a prefix some standard numbers its rules by, or CI
+  K7  a Status cell holds gated, audit only, review only or mixed, with any
+      bold and a footnote mark around it
+  K8  a review-only row marks its proposed gate (proposed), or says resists
+
+K8 is audit only (ledger row D13b). It is counted on every run and listed
+with --audit, and it fails nothing until every row meets the form. Making it
+fail is the change that moves D13b's row.
 
 The charter's D rows and the agent standard's A rows are kinds in the ledger
 alone: their documents do not number their rules by those ids.
 
-What it cannot decide: whether a kind is the right one, and whether a
-trade-off says when each option fits. Those are review questions.
+What it cannot decide: whether a kind is the right one, whether a trade-off
+says when each option fits, and whether a proposed gate is a real one. Those
+are review questions.
 
-Run:   tools/check-rule-kinds
-Exit:  0 clean, 1 findings, 2 could not ask
+Run:            tools/check-rule-kinds
+List K8 rows:   tools/check-rule-kinds --audit
+Exit:           0 clean, 1 findings, 2 could not ask
 """
 
 from __future__ import annotations
@@ -37,8 +55,12 @@ import sys
 KINDS = ("requirement", "convention", "trade-off")
 LEDGER = "999-enforcement.md"
 HEADING = re.compile(r"^### ([A-Z]{2}\d+|\d+)(?:\.| —) ")
-ROW = re.compile(r"^\| ([A-Z]{1,2}\d+|\d+|—) \| ")
+ROW_ID = re.compile(
+    r"^(?:(?P<rule>[A-Z]{1,2}\d+|\d+)(?P<clause>[b-z])?|(?P<prefix>[A-Z]{1,2})\.[1-9]\d*)$")
 LEDGER_ONLY = re.compile(r"^[AD]\d+$")
+TIERS = ("gated", "audit only", "review only", "mixed")
+FOOTNOTE = re.compile(r"[¹²³⁴⁵⁶⁷⁸⁹⁰]+$")
+MARKED = re.compile(r"\(proposed\)|\bresists\b")
 
 
 def well_formed(kind: str) -> bool:
@@ -72,33 +94,70 @@ def rules(root: pathlib.Path) -> tuple[dict[str, tuple[str, str]], list[str]]:
     return found, findings
 
 
-def check(root: pathlib.Path) -> tuple[int, int, list[str]]:
+def ledger_rows(lines: list[str]):
+    """(line number, cells) for every row of a table headed `| # |`."""
+    in_table = False
+    for n, line in enumerate(lines, 1):
+        if line.startswith("| # |"):
+            in_table = True
+        elif not line.startswith("|"):
+            in_table = False
+        elif in_table and not line.startswith("|---"):
+            yield n, [cell.strip() for cell in line.strip().strip("|").split(" | ")]
+
+
+def tier(status: str) -> str:
+    return FOOTNOTE.sub("", status.replace("**", "").strip())
+
+
+def check(root: pathlib.Path) -> tuple[int, int, list[str], list[str]]:
     stated, findings = rules(root)
+    prefixes = {re.match(r"[A-Z]+", rule)[0] for rule in stated if not rule.isdigit()} | {"CI"}
+    audit: list[str] = []
     rows = 0
     seen: set[str] = set()
+    ids: dict[str, int] = {}
     ledger = (root / "standards" / LEDGER).read_text(encoding="utf-8").splitlines()
-    for n, line in enumerate(ledger, 1):
-        match = ROW.match(line)
-        if not match:
-            continue
+    for n, cells in ledger_rows(ledger):
         rows += 1
-        where, rule = f"standards/{LEDGER}:{n}", match[1]
-        cells = line.split(" | ")
+        where, rid = f"standards/{LEDGER}:{n}", cells[0]
         kind = cells[2] if len(cells) > 2 else ""
         if not well_formed(kind):
-            findings.append(f"{where}: K2 row {rule} has no kind in its Kind column")
-        if rule == "—" or LEDGER_ONLY.match(rule):
+            findings.append(f"{where}: K2 row {rid} has no kind in its Kind column")
+        status = tier(cells[-1])
+        if status not in TIERS:
+            findings.append(f"{where}: K7 row {rid} has status '{cells[-1]}', not one of {', '.join(TIERS)}")
+        elif status == "review only" and not MARKED.search(" | ".join(cells[3:-1])):
+            audit.append(f"{where}: K8 row {rid} is review only, and marks no proposed gate and says no resists")
+        match = ROW_ID.match(rid)
+        if not match:
+            findings.append(f"{where}: K5 row '{rid}' has no id in one of the three forms")
+            continue
+        if rid in ids:
+            findings.append(f"{where}: K5 row {rid} repeats the id of line {ids[rid]}")
+            continue
+        ids[rid] = n
+        if match["prefix"]:
+            if match["prefix"] not in prefixes:
+                findings.append(f"{where}: K6 row {rid} carries a prefix no standard numbers its rules by")
+            continue
+        rule = match["rule"]
+        if match["clause"]:
+            if rule not in ids:
+                findings.append(f"{where}: K6 row {rid} is a clause of {rule}, and no row above has that id")
+            continue
+        if LEDGER_ONLY.match(rule):
             continue
         if rule not in stated:
             findings.append(f"{where}: K3 row {rule} names a rule no standard holds")
-        elif rule not in seen and stated[rule][1] and well_formed(kind) and kind != stated[rule][1]:
+        elif stated[rule][1] and well_formed(kind) and kind != stated[rule][1]:
             findings.append(
                 f"{where}: K4 row {rule} says '{kind}', and {stated[rule][0]} says '{stated[rule][1]}'")
         seen.add(rule)
     for rule, (where, _) in stated.items():
         if rule not in seen:
             findings.append(f"{where}: K3 rule {rule} has no row in standards/{LEDGER}")
-    return len(stated), rows, findings
+    return len(stated), rows, findings, audit
 
 
 def main() -> int:
@@ -106,17 +165,26 @@ def main() -> int:
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--root", type=pathlib.Path,
                         default=pathlib.Path(__file__).resolve().parent.parent)
-    root = parser.parse_args().root
+    parser.add_argument("--audit", action="store_true",
+                        help="list each row K8 counts; K8 fails nothing either way")
+    args = parser.parse_args()
+    root = args.root
     if not (root / "standards" / LEDGER).is_file():
         print(f"no standards/{LEDGER} under {root}", file=sys.stderr)
         return 2
-    count, rows, findings = check(root)
+    count, rows, findings, audit = check(root)
     if not count or not rows:
         print(f"found {count} rules and {rows} ledger rows under {root}; nothing was checked",
               file=sys.stderr)
         return 2
     for finding in findings:
         print(finding)
+    if args.audit:
+        for line in audit:
+            print(line)
+    if audit:
+        print(f"audit: {len(audit)} review-only row(s) mark no proposed gate and say no resists "
+              f"(K8, ledger row D13b); --audit lists them")
     if findings:
         print(f"FAIL: {len(findings)} finding(s)")
         return 1

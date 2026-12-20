@@ -93,6 +93,11 @@ Write rules against acts, then make something fail when the act is wrong.
   quietly assumed. A rule that resists a checker gets the next best thing: a
   review question someone has to answer, not a line someone has to remember.
 
+A ledger row's Status cell holds one of four words: **gated**, **audit only**,
+**review only** or **mixed**. A row is **mixed** where its clauses hold
+different tiers. Its Enforced by cell says which clause holds which. A
+footnote carries anything more.
+
 ### Three kinds, and what each one asks of a product
 
 The tier says how a rule is held. The **kind** says what breaking it costs. A
@@ -136,6 +141,9 @@ stall. So the sequence is fixed:
 2. Each rule names, in that ledger, **the gate it is eventually getting**. Or it
    states plainly that it resists one and will stay review-only.
 3. Promoting a rule to gated is its own change, and the ledger row moves with it.
+
+In the ledger, a proposed gate carries the mark `(proposed)`. A rule that
+resists one says `resists`. A tool can then tell the two apart.
 
 A rule that lands review-only with no proposed gate and no admission that it
 cannot have one is not finished. That is exactly the failure the law above
@@ -312,6 +320,12 @@ holds the rule and its reasoning. It also names a row in the ledger, which
 holds the mechanism that enforces it and the tier it actually holds. Document
 number plus rule id is a full citation. `060 AU5` names one rule in one
 document, and still will after ten more standards land.
+
+**Every ledger row has an id too, unique in the ledger.** The first row of a
+rule carries the rule's id. A further clause of that rule takes the id and a
+letter, starting at `b`: `18b`. A row with no numbered rule in its document
+takes the standard's prefix, a full stop and a number: `AU.2`. In the CI
+standard that prefix is `CI`. A row id is never reused and never moves.
 
 | # | Prefix | Document | Covers | Enforcement |
 |---|---|---|---|---|

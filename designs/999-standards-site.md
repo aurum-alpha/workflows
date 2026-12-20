@@ -6,7 +6,7 @@ the ledger, because the ledger is the register it renders.
 
 ## Status
 
-planned
+building
 
 ## What it answers
 
@@ -114,7 +114,7 @@ Two axes. The site never merges them into one score.
 | | written: a document with numbered rules | `standards/` |
 | | contracted: a schema and a corpus exist | `contracts/` |
 | Enforcement, per rule | review only, audit only, gated, mixed | the ledger's Status cell |
-| | proposed gate named, or resistance stated | the ledger's Enforced by cell |
+| | proposed gate named, resistance stated, or neither | the ledger's Enforced by cell |
 | Implementation, per release | the corpora a library answers for | the library's conformance report |
 | | the cases its tests name, against the current corpus | the report and `contracts/` |
 
@@ -227,22 +227,23 @@ library conforms. The implementation page says so in its first paragraph.
 ### Changes to the sources
 
 Changes 1 to 4 and 10 each close a cell that a tool cannot yet read with
-certainty. Each is a gate on the document's form, in the checker that
-already reads the document. Changes 5 to 9 are single edits. Nothing holds
+certainty. Each is a check on the document's form, in the checker that
+already reads the document. Change 2 is audit only until every row meets its
+form. Changes 5 to 9 are single edits. Nothing holds
 them after they land, because nothing can drift.
 
 1. **The ledger's Status cell takes a closed vocabulary**: `gated`,
    `audit only`, `review only`, `mixed`, each with an optional footnote mark.
-   A row that says more moves the extra words to a footnote.
+   A row that says more says it in its Enforced by cell or a footnote.
    `tools/check-rule-kinds` holds it.
 2. **A review-only row names its proposed gate or states that it resists.**
    The charter requires this already. The form becomes fixed: the mechanism
-   in backticks followed by `(proposed)`, or the word `resists`.
-   `tools/check-rule-kinds` holds it.
-3. **Every ledger row carries an id that is unique in the ledger.** Some
-   rows carry a dash today, and some share one principle's number. The
-   table below gives the form. The charter's paragraph on rule ids states
-   the form first, because a design states no rule.
+   followed by `(proposed)`, or the word `resists`. `tools/check-rule-kinds`
+   counts each row that marks neither, and fails nothing. Rewriting a row to
+   the form is a judgment about that rule, so the check becomes a gate once
+   every row is rewritten.
+3. **Every ledger row carries an id that is unique in the ledger.** The
+   charter states the form, and the table below repeats it.
    `tools/check-rule-kinds` holds it.
 4. **A corpus names its standard.** Each corpus carries `contract` today. It
    gains `standard`, the document number. Most contract directories share a
@@ -282,8 +283,8 @@ Nothing else changes. No standard is rewritten, renumbered or split.
 The work in this repository lands in this order, one issue and one pull
 request for each step:
 
-1. The ledger's closed vocabulary, the proposed-gate form and the row ids,
-   with their checks.
+1. The ledger's closed vocabulary and the row ids, each a gate, and the
+   proposed-gate form, counted and failing nothing.
 2. `tools/render-standards-model` and the model schema.
 3. `site/` with the home page, the standard pages and the ledger page, built
    in `ci.yml` and not yet deployed.
@@ -294,9 +295,12 @@ request for each step:
    schema.
 7. The implementation pages.
 8. The `rules` list on each case, and the cases shown for each rule.
+9. Every review-only row rewritten to the proposed-gate form, and that check
+   made a gate.
 
 Steps 1 to 5 are the first release, and need nothing from any other
-repository. Steps 6 to 8 follow when an implementation is public.
+repository. Steps 6 to 8 follow when an implementation is public. Step 9
+needs only step 1, and the site shows a row that marks neither until then.
 
 ## Decisions
 

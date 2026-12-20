@@ -33,13 +33,13 @@ can disagree eventually will.
 | 4 | Standard runner line | convention | `check-ci-conformance` P4 | gated |
 | 5 | Ephemeral-runner assumptions | requirement | — | **review only** |
 | 6 | Concurrency everywhere | requirement | `check-ci-conformance` P6 | gated |
-| 6 | A main run has its own concurrency group, so none waits to be replaced | requirement | — `check-ci-conformance` P6 reads `cancel-in-progress` only. Review question: *does the group end in `github.run_id` on main*. Moves to gated once every caller carries it | **review only** |
+| 6b | A main run has its own concurrency group, so none waits to be replaced | requirement | — `check-ci-conformance` P6 reads `cancel-in-progress` only. Review question: *does the group end in `github.run_id` on main*. Moves to gated once every caller carries it | **review only** |
 | 7 | BUILD ONCE | requirement | — | **review only** |
 | 8 | No multi-stage prod Dockerfiles | convention | — | **review only** |
 | 9 | Canonical script names | convention | `check-package-scripts` | gated¹ |
 | 10 | Lint output through standard channels | convention | — | **review only** |
 | 11 | Registry auth in user-level npmrc | requirement | `check-dependency-versions` refuses a credential in a unit's `.npmrc` | gated¹ |
-| 11 | A unit installing `@aurum-alpha/*` routes the scope in its own `.npmrc` | convention | `check-dependency-versions` | gated¹ |
+| 11b | A unit installing `@aurum-alpha/*` routes the scope in its own `.npmrc` | convention | `check-dependency-versions` | gated¹ |
 | 12 | One way per capability | convention | `check-ci-conformance` | gated¹ |
 | 13 | Provenance in every artifact | convention | — | **review only** |
 | 14 | A version is a commit, not a tag | convention | `job-version-gate` + `job-version-release` (partly) | mixed² |
@@ -47,52 +47,52 @@ can disagree eventually will.
 | 16 | A version is required where consumed, and allowed anywhere | convention | — | **review only** |
 | 17 | Release is promotion, not production | requirement | `check-ci-conformance` D4, D5, REL | gated |
 | 18 | One workflow per repo | convention | `check-ci-conformance` P18 | gated |
-| 18 | A fork names its inherited workflows, and the list names files that exist | convention | `check-ci-conformance` UP | gated |
-| 18 | No rule reads a fork's inherited workflows | convention | `check-ci-conformance` skips them in P18, LOCK and RET; `job-ci-conformance` leaves them out of actionlint | gated |
-| 18 | A fork disables the inherited workflows that act, requires the ones that test what it ships, and repeats none of them in `ci.yml` | convention | — settings and duplication the checker cannot read. Review question: *is each listed workflow that acts disabled, is each that tests what ships required, and does any `ci.yml` job run what one of them runs* | **review only** |
-| 18 | A fork builds with its upstream's toolchain | convention | `job-ci-conformance` skips `check-dependency-versions` and `check-exact-pins` when `upstream_workflows` is set | gated |
+| 18b | A fork names its inherited workflows, and the list names files that exist | convention | `check-ci-conformance` UP | gated |
+| 18c | No rule reads a fork's inherited workflows | convention | `check-ci-conformance` skips them in P18, LOCK and RET; `job-ci-conformance` leaves them out of actionlint | gated |
+| 18d | A fork disables the inherited workflows that act, requires the ones that test what it ships, and repeats none of them in `ci.yml` | convention | — settings and duplication the checker cannot read. Review question: *is each listed workflow that acts disabled, is each that tests what ships required, and does any `ci.yml` job run what one of them runs* | **review only** |
+| 18e | A fork builds with its upstream's toolchain | convention | `job-ci-conformance` skips `check-dependency-versions` and `check-exact-pins` when `upstream_workflows` is set | gated |
 | 19 | The catalog is the default; a local job is a claim | convention | `check-ci-conformance` ADOPT (half) | mixed⁴ |
 | 20 | Production is the default; a job id marks the exception | convention | — resists a checker: whether an output is allowed to ship is not written in the workflow. Review question: *can a reader tell from the job id alone that the output never ships* | **review only** |
 | 21 | A dependency tree that ships is a build output, and one that does not is a cache | requirement | — Review question: *is a tree the image contains published as an artifact, never passed through a cache* | **review only** |
-| — | A job's kind is read off the workflow it calls | convention | `check-ci-conformance` ROLE, DECL | gated |
-| — | A job id ends in the capability it calls | convention | `check-ci-conformance` ID | gated |
-| — | With two callers of one catalog job, neither id is bare | convention | `check-ci-conformance` ID | gated |
-| — | The catalog's own job ids follow the same grammar | convention | — | **review only**⁵ |
-| — | Standard job DAG (build first) | convention | `check-ci-conformance` D1–D3 | gated |
-| — | Every job blocks something | requirement | `check-ci-conformance` D6 | gated |
-| — | Something runs the image | requirement | `check-ci-conformance` D7 | gated |
-| — | `needs.<id>` expressions resolve | requirement | `check-ci-conformance` D8 | gated |
-| — | `workdir` names a shape, not a path | convention | `check-ci-conformance` WD | gated |
-| — | Every upload declares `retention-days` | convention | `check-ci-conformance` RET | gated⁹ |
-| — | Per-stack DAG in multi-codebase repos | convention | — | **review only** |
-| — | Third-party actions SHA-pinned with a version comment | requirement | `check-ci-conformance` PIN | gated |
-| — | First-party catalog referenced at `@main`, never pinned | convention | `check-ci-conformance` PIN | gated |
-| — | `ci-ok` is the only required check | convention | — | **review only**⁸ |
-| — | Branches up to date before merging | requirement | — | **review only**⁸ |
-| — | Squash is the merge method, and merge commits are disabled | convention | — | **review only**⁸ |
-| — | A merged pull request's head branch is deleted | convention | — | **review only**⁸ |
-| — | The `ci-ok` body is the one the pull request ships | convention | — | **review only** |
-| — | Standard pnpm version | convention | `check-dependency-versions` | gated¹ |
-| — | Every Node unit carries its own `.node-version` | convention | `check-dependency-versions` | gated¹ |
-| — | Standard Node, Go, PHP and Python versions, read from each pin file | convention | `check-dependency-versions` | gated¹ |
-| — | Standard tag for each converged third-party image | convention | `check-dependency-versions` | gated¹ |
-| — | Each converged package declared at an exact version inside its interval | convention | `check-dependency-versions` | gated¹ |
-| — | An interval's floor rises to the lowest version any repository declares | convention | `raise-dependency-floors` | **run by hand**¹³ |
-| — | Shared lint and format configs unedited (`.oxlintrc.json`, `.prettierrc.yaml`) | convention | `check-lint-configs` | gated¹ |
-| — | Caller `with:` matches the shared job's inputs | requirement | `check-ci-conformance` IN | gated |
-| — | One shared `ci-ok` rollup, not eleven copies | convention | `check-ci-conformance` RU | gated |
-| — | The version moves forward, or not at all | requirement | `job-version-gate` | gated² |
-| — | A release pull request changes only the version file and prose | convention | `job-version-gate` | gated² |
-| — | The version file is never deleted | convention | `job-version-gate` | gated² |
-| — | Only a version change mints the tag and the GitHub release | convention | `job-version-release` | gated³ |
-| — | Only a version change mints a `v<version>` image tag or package version | requirement | — | **review only** |
-| — | A version or artifact name built for a package manager obeys that manager's semantics | requirement | — | **review only** |
-| — | A Go release's major matches the module path suffix | requirement | `job-version-gate`, `job-go-build`, `tools/check-go-module-version` | gated¹¹ |
-| — | A pull request's later push builds only on a head holding the base's tip | convention | `job-freshness-gate` | gated¹² |
-| — | Caller permissions cover shared jobs | requirement | `check-caller-permissions` | gated¹ |
-| — | Overrides use pnpm's key alone, not npm's or yarn's | requirement | `check-overrides` | gated¹ |
-| — | Every override carries a reason, and no reason outlives its override | convention | `check-overrides` | gated¹ |
-| — | The reason is true, still true, and names a real retirement condition | convention | — | **review only** |
+| CI.1 | A job's kind is read off the workflow it calls | convention | `check-ci-conformance` ROLE, DECL | gated |
+| CI.2 | A job id ends in the capability it calls | convention | `check-ci-conformance` ID | gated |
+| CI.3 | With two callers of one catalog job, neither id is bare | convention | `check-ci-conformance` ID | gated |
+| CI.4 | The catalog's own job ids follow the same grammar | convention | — | **review only**⁵ |
+| CI.5 | Standard job DAG (build first) | convention | `check-ci-conformance` D1–D3 | gated |
+| CI.6 | Every job blocks something | requirement | `check-ci-conformance` D6 | gated |
+| CI.7 | Something runs the image | requirement | `check-ci-conformance` D7 | gated |
+| CI.8 | `needs.<id>` expressions resolve | requirement | `check-ci-conformance` D8 | gated |
+| CI.9 | `workdir` names a shape, not a path | convention | `check-ci-conformance` WD | gated |
+| CI.10 | Every upload declares `retention-days` | convention | `check-ci-conformance` RET | gated⁹ |
+| CI.11 | Per-stack DAG in multi-codebase repos | convention | — | **review only** |
+| CI.12 | Third-party actions SHA-pinned with a version comment | requirement | `check-ci-conformance` PIN | gated |
+| CI.13 | First-party catalog referenced at `@main`, never pinned | convention | `check-ci-conformance` PIN | gated |
+| CI.14 | `ci-ok` is the only required check | convention | — | **review only**⁸ |
+| CI.15 | Branches up to date before merging | requirement | — | **review only**⁸ |
+| CI.16 | Squash is the merge method, and merge commits are disabled | convention | — | **review only**⁸ |
+| CI.17 | A merged pull request's head branch is deleted | convention | — | **review only**⁸ |
+| CI.18 | The `ci-ok` body is the one the pull request ships | convention | — | **review only** |
+| CI.19 | Standard pnpm version | convention | `check-dependency-versions` | gated¹ |
+| CI.20 | Every Node unit carries its own `.node-version` | convention | `check-dependency-versions` | gated¹ |
+| CI.21 | Standard Node, Go, PHP and Python versions, read from each pin file | convention | `check-dependency-versions` | gated¹ |
+| CI.22 | Standard tag for each converged third-party image | convention | `check-dependency-versions` | gated¹ |
+| CI.23 | Each converged package declared at an exact version inside its interval | convention | `check-dependency-versions` | gated¹ |
+| CI.24 | An interval's floor rises to the lowest version any repository declares | convention | `raise-dependency-floors` | **audit only**¹³ |
+| CI.25 | Shared lint and format configs unedited (`.oxlintrc.json`, `.prettierrc.yaml`) | convention | `check-lint-configs` | gated¹ |
+| CI.26 | Caller `with:` matches the shared job's inputs | requirement | `check-ci-conformance` IN | gated |
+| CI.27 | One shared `ci-ok` rollup, not eleven copies | convention | `check-ci-conformance` RU | gated |
+| CI.28 | The version moves forward, or not at all | requirement | `job-version-gate` | gated² |
+| CI.29 | A release pull request changes only the version file and prose | convention | `job-version-gate` | gated² |
+| CI.30 | The version file is never deleted | convention | `job-version-gate` | gated² |
+| CI.31 | Only a version change mints the tag and the GitHub release | convention | `job-version-release` | gated³ |
+| CI.32 | Only a version change mints a `v<version>` image tag or package version | requirement | — | **review only** |
+| CI.33 | A version or artifact name built for a package manager obeys that manager's semantics | requirement | — | **review only** |
+| CI.34 | A Go release's major matches the module path suffix | requirement | `job-version-gate`, `job-go-build`, `tools/check-go-module-version` | gated¹¹ |
+| CI.35 | A pull request's later push builds only on a head holding the base's tip | convention | `job-freshness-gate` | gated¹² |
+| CI.36 | Caller permissions cover shared jobs | requirement | `check-caller-permissions` | gated¹ |
+| CI.37 | Overrides use pnpm's key alone, not npm's or yarn's | requirement | `check-overrides` | gated¹ |
+| CI.38 | Every override carries a reason, and no reason outlives its override | convention | `check-overrides` | gated¹ |
+| CI.39 | The reason is true, still true, and names a real retirement condition | convention | — | **review only** |
 
 ¹ Gated in every repository whose `ci.yml` calls `job-ci-conformance`, which
 runs these checkers. The row claims what the mechanism can do. This repository
@@ -201,7 +201,7 @@ Rules from [`015-commands.md`](015-commands.md).
 | DC5 | A script never reaches a local binary through the package manager | convention | `check-package-scripts` S4 | gated¹ |
 | DC6 | An added command follows the same rules | convention | `check-package-scripts` S3, S4 | gated¹ |
 | DC7 | A document naming a command names one that exists | convention | — | **review only**⁷ |
-| — | `test:unit` reproduces the gate's verdict, not its coverage telemetry | convention | `check-package-scripts` S2 | gated¹ |
+| DC.1 | `test:unit` reproduces the gate's verdict, not its coverage telemetry | convention | `check-package-scripts` S2 | gated¹ |
 ## Local development standard
 
 Rules from [`016-local-development.md`](016-local-development.md).
@@ -215,13 +215,13 @@ Rules from [`016-local-development.md`](016-local-development.md).
 | LD5 | The development image says so in its name, and it never ships | convention; it never ships: requirement | `check-dev-stack` DS3, over the compose `build` key. A one-shot and a profiled service are outside it, and LD5 says why | **gated** |
 | LD6 | The development image installs from the lockfile, with the pinned package manager | convention | `check-dev-stack` DS5: a hand-written package-manager version, or an install naming no lockfile | **gated** |
 | LD7 | The dependency tree is a named volume the container populates | convention | `check-dev-stack` DS4: an anonymous volume over the dependency directory is the finding | **gated** |
-| LD8 | A clean clone reaches a working stack in one command | convention | — **resists a checker**: proving it means running the stack, which no conformance job does. Review question: *did you run `docker compose down -v && docker compose up` on a clean tree, and did an edit show up* | **gated nowhere, and the row says so** |
+| LD8 | A clean clone reaches a working stack in one command | convention | — **resists a checker**: proving it means running the stack, which no conformance job does. Review question: *did you run `docker compose down -v && docker compose up` on a clean tree, and did an edit show up* | **review only** |
 | LD9 | The local session cookie drops `__Host-` and `Secure` | convention | `check-devkit-nginx` pins both oauth2-proxy cookie profiles on the catalog source. A product renders `dev/` with the package's command, whose default is the local profile, and `check-devkit-render` keeps a rendered `dev/` out of git | **gated** |
-| LD10 | A debugger or profiler is opt-in in the development image and absent from every CI image | convention | `tools/test-devtools-toggles` holds the mechanism in this repository's CI: the toggle's state, the refusal, the rollback on a failed build, and `DX_DEBUG`/`DX_PROFILE` on every compose call. Whether a product's CI image installs a debugger is not read by any checker. Review question: *does any Dockerfile a CI job builds install Xdebug, SPX or another debugger or profiler* | **gated in the catalog; review only in products** |
-| — | No two recorded blocks overlap | convention | `check-dev-stack --registry`, reading [`../ports.json`](../ports.json). **This one runs in this repository alone**, because it is the only question a single clone cannot answer | **gated** |
-| — | No client build config names a port from the block | convention | `check-dev-stack` DS6, over the client build config, comparing against the block DS2 derives from the same clone. It covers the port the server binds and the port the browser is told to reach | **gated** |
-| — | A product renders its development stack from the devkit package and commits none of it | convention | `check-devkit-render`: where a repository has a root `devkit.json`, the renderer's own `read_record` accepts it, a `package.json` at the root or one directory below declares `@aurum-alpha/devkit`, and git tracks nothing under `dev/` (#819). The version pinned is `check-dependency-versions`' question, held to a window like every other package. Nothing compares a render: a product renders what its pin says, and moving the pin is a Dependabot pull request in that product | gated¹ |
-| — | The development stack's shared nginx configuration parses | requirement | `check-devkit-nginx`, rendering `devkit/` with throwaway inputs and running `nginx -t` under the image the fragment itself starts. **It runs in this repository alone**: the question is about the source, and a product re-validating a file it may not edit learns nothing | gated |
+| LD10 | A debugger or profiler is opt-in in the development image and absent from every CI image | convention | `tools/test-devtools-toggles` holds the mechanism in this repository's CI: the toggle's state, the refusal, the rollback on a failed build, and `DX_DEBUG`/`DX_PROFILE` on every compose call. Whether a product's CI image installs a debugger is not read by any checker. Review question: *does any Dockerfile a CI job builds install Xdebug, SPX or another debugger or profiler* | **mixed** |
+| LD.1 | No two recorded blocks overlap | convention | `check-dev-stack --registry`, reading [`../ports.json`](../ports.json). **This one runs in this repository alone**, because it is the only question a single clone cannot answer | **gated** |
+| LD.2 | No client build config names a port from the block | convention | `check-dev-stack` DS6, over the client build config, comparing against the block DS2 derives from the same clone. It covers the port the server binds and the port the browser is told to reach | **gated** |
+| LD.3 | A product renders its development stack from the devkit package and commits none of it | convention | `check-devkit-render`: where a repository has a root `devkit.json`, the renderer's own `read_record` accepts it, a `package.json` at the root or one directory below declares `@aurum-alpha/devkit`, and git tracks nothing under `dev/` (#819). The version pinned is `check-dependency-versions`' question, held to a window like every other package. Nothing compares a render: a product renders what its pin says, and moving the pin is a Dependabot pull request in that product | gated¹ |
+| LD.4 | The development stack's shared nginx configuration parses | requirement | `check-devkit-nginx`, rendering `devkit/` with throwaway inputs and running `nginx -t` under the image the fragment itself starts. **It runs in this repository alone**: the question is about the source, and a product re-validating a file it may not edit learns nothing | gated |
 ## Agent standard
 
 Rules from [`../AGENTS.md`](../AGENTS.md).
@@ -307,6 +307,8 @@ entirely from here.
 | D10 | A document is written in Simplified Technical English: one idea per sentence; at most 25 words in a descriptive sentence and 20 in an instruction; at most six sentences in a paragraph; active voice; no *should*, *may* or *ensure*; no dash joining two clauses | convention | `tools/check-doc-style` measures the mechanical half: sentence length, paragraph length, the banned words, dashes in prose. It runs in this repository's CI in warn-only mode. It gates when the documents are under the threshold, and that promotion is its own change. One idea per sentence, active voice and one meaning per word are review questions | **audit only** |
 | D11 | A document carries no history of its own drafting; the pull request holds that | convention | `tools/check-doc-style` D11: the phrases history arrives in (*an earlier draft*, *used to read*, *amended on*, *learned the hard way*) are findings, warn-only beside D4 and D10. Whether a sentence is history or reason is the review question on every diff | **audit only** |
 | D12 | Every rule states its kind, and the ledger agrees | convention | `tools/check-rule-kinds`, in this repository's CI: a numbered rule with no kind, a ledger row with none, a rule with no row, and a row that disagrees with its rule. Whether the kind is the right one is the review question, and so is whether a trade-off says when each option fits | gated |
+| D13 | Every ledger row carries an id unique in the ledger, and its Status cell names one of four tiers | convention | `tools/check-rule-kinds` K5 to K7, in this repository's CI: a row with no id or a repeated one, a clause id with no row for its rule, a prefix id whose prefix no standard carries, and a status outside the four | gated |
+| D13b | A review-only row marks its proposed gate `(proposed)`, or states that it `resists` | convention | `tools/check-rule-kinds` K8 reports each review-only row that marks neither, and fails nothing. It becomes the gate once every row meets the form | **audit only** |
 
 ## Service standard
 
@@ -365,10 +367,10 @@ Rules from [`060-auth.md`](060-auth.md).
 | AU8 | A session is an authentication into exactly one tenant | requirement | **two live behaviour cases** (proposed): a session made on one tenant's entry presented to another tenant's resource is refused with `403` and audited, and a login response on a tenant host carries a `Set-Cookie` with no `Domain=`. A third, where a product admits a change of active grant: the change rebinds the session record and emits `auth.grant_activated`. That the binding is read from the session and not from the request resists a checker, because a gate reading routes for it would be the PC4 violation. It stays the review question: *how does a request's tenant get chosen, and by whom* | **review only** |
 | AU9 | The gateway routes, and where a route goes is how it is authenticated | convention | `check-devkit-nginx` renders a table carrying one route of every shape and proves the result parses under the pinned nginx; `render-devkit` renders a product's gateway from its own `devkit.json`, and `check-devkit-render` holds the record to what the renderer accepts. Whether a service authenticates what reaches it, and runs its check on every route, is the review question. A catalog gate reading routes for it would be the PC4 violation, so each repository carries that assertion itself | **review only** |
 | AU10 | Each identity field has one master, and the application renders read-only what it does not master | convention | — **resists a checker**: which field a provider masters is that provider's configuration, and a gate here would read a deployment rather than this repository. Two review questions: *does the application write `email_verified`, ever*, and *does any screen in it post a password*. Both are a grep in the application and neither is a boundary a corpus reaches | **review only** |
-| — | The auth corpus decides the token and the client identity document | requirement | `job-contract-conformance` running [`../contracts/auth/corpus.json`](../contracts/auth/corpus.json). **The two halves run in different places and the row states both.** The `validity` half is static: each case validates against `me.schema.json` and reaches its stated verdict, with nothing running. The token has no validity case, because this repository describes no shape for it. The `behaviour` half needs a live stack with a provider behind it, so it runs in each platform module's own suite, and `check-corpus-coverage` holds the set | gated¹⁰ |
-| — | One corpus judges every implementation of the active-grant resolver | requirement | each platform module's own tests running [`../contracts/tenancy/resolution.json`](../contracts/tenancy/resolution.json): a fixture, then how a session resolves, how a switch is answered and what the grants view says, each with the outcome AU8 and 092 TH1–TH3 fix. Static, and it needs no service, because the resolver is a pure function of its arguments | **review only** |
-| — | Every name an implementation carries is the vocabulary's | convention | each platform module's own test asserting the names in [`../contracts/platform/vocabulary.json`](../contracts/platform/vocabulary.json) are present under the language's casing and no name outside it is exported for the same concept. A name a module invents is a second answer to a question the file answers once | **review only** |
-| — | Every corpus case a module answers for is named by a test | convention | `check-corpus-coverage`, from `job-ci-conformance`: for each corpus a module lists in `contracts/ANSWERS`, every case id appears in a test file. A loop that runs whatever a corpus hands it names nothing, and a test suite that hand-picks ids executes a different set from the next module's; a table naming every id that the runner asserts is the corpus's whole set satisfies both. A repository with no `ANSWERS` has adopted no corpus and passes | gated¹ |
+| AU.1 | The auth corpus decides the token and the client identity document | requirement | `job-contract-conformance` running [`../contracts/auth/corpus.json`](../contracts/auth/corpus.json). **The two halves run in different places and the row states both.** The `validity` half is static: each case validates against `me.schema.json` and reaches its stated verdict, with nothing running. The token has no validity case, because this repository describes no shape for it. The `behaviour` half needs a live stack with a provider behind it, so it runs in each platform module's own suite, and `check-corpus-coverage` holds the set | gated¹⁰ |
+| AU.2 | One corpus judges every implementation of the active-grant resolver | requirement | each platform module's own tests running [`../contracts/tenancy/resolution.json`](../contracts/tenancy/resolution.json): a fixture, then how a session resolves, how a switch is answered and what the grants view says, each with the outcome AU8 and 092 TH1–TH3 fix. Static, and it needs no service, because the resolver is a pure function of its arguments | **review only** |
+| AU.3 | Every name an implementation carries is the vocabulary's | convention | each platform module's own test asserting the names in [`../contracts/platform/vocabulary.json`](../contracts/platform/vocabulary.json) are present under the language's casing and no name outside it is exported for the same concept. A name a module invents is a second answer to a question the file answers once | **review only** |
+| AU.4 | Every corpus case a module answers for is named by a test | convention | `check-corpus-coverage`, from `job-ci-conformance`: for each corpus a module lists in `contracts/ANSWERS`, every case id appears in a test file. A loop that runs whatever a corpus hands it names nothing, and a test suite that hand-picks ids executes a different set from the next module's; a table naming every id that the runner asserts is the corpus's whole set satisfies both. A repository with no `ANSWERS` has adopted no corpus and passes | gated¹ |
 ## MCP endpoint standard
 
 Rules from [`065-mcp.md`](065-mcp.md).
@@ -401,7 +403,7 @@ Rules from [`070-rbac.md`](070-rbac.md).
 | RB9 | A cached decision is keyed by everything the decision depends on | requirement | **two corpus cases, one per term a key loses**: the same permission checked in two scopes, allowed in the first and denied in the second; and the same permission at one scope under two active grants, denied in the first and allowed in the second. Each runs its first half as a `before`, so a cache missing scope fails the one and a cache missing the active grant fails the other | gated¹⁰ |
 | RB10 | The scope of a request comes from the authenticated session, never from the request | requirement | **one live behaviour case**: a request carrying a tenant header or hostname for a tenant the session is not bound to, against a resource the subject would be allowed in that tenant, must be refused. An implementation reading scope from the request passes every single-tenant test and fails this one. Where the argument is actually read from resists a static checker honestly and is the review question | gated¹⁰ |
 | RB11 | A role's permission can be conditional on the object, and the library decides it | convention | the condition cases of the decision corpus, [`../contracts/rbac/decisions.json`](../contracts/rbac/decisions.json), run by each platform module's own tests. That a handler writes no ownership check of its own is the review question | **review only** |
-| — | One corpus judges every implementation of `check` | requirement | `job-contract-conformance` running [`../contracts/rbac/decisions.json`](../contracts/rbac/decisions.json). Static, and it needs no service: the fixture, an active grant per case, and the decision each case expects. **It decides the one thing nothing else can, that an implementation in one language and an implementation in another return the same decision**, because both read this file rather than each other | gated¹⁰ |
+| RB.1 | One corpus judges every implementation of `check` | requirement | `job-contract-conformance` running [`../contracts/rbac/decisions.json`](../contracts/rbac/decisions.json). Static, and it needs no service: the fixture, an active grant per case, and the decision each case expects. **It decides the one thing nothing else can, that an implementation in one language and an implementation in another return the same decision**, because both read this file rather than each other | gated¹⁰ |
 ## Audit standard
 
 Rules from [`080-audit.md`](080-audit.md).
@@ -653,4 +655,4 @@ Rules from [`075-billing.md`](075-billing.md).
 | BL8 | A trial is a subscription state with an end date | convention | the trial-contributes-the-full-plan and expired-trial-is-suspended cases are in the corpus; the job's declaration is JB3's schema; the Conventions declaration is a grep. That the notification category exists is NF5's row | **review only** |
 | BL9 | Sign-up creates the tenant, its first administrator and its subscription in one transaction | requirement | resists a checker honestly: one transaction is a property of a code path, and a gate proving it would read source. The observable half (a tenant row with no subscription row) is a proposed schema invariant under SD10 (a foreign key the migration carries) | **review only** |
 | BL10 | Money events are audit events, and billing history is exportable | convention | the event-per-row is AE8's transaction test and AE5's proposed floor check over the `subscription.*` permissions; the inventory entries are DR1's schema. That the retention basis is genuine is a review question | **review only** |
-| — | One corpus judges every implementation of `entitlementsFor` | requirement | `job-contract-conformance` running [`../contracts/billing/entitlements.json`](../contracts/billing/entitlements.json). Static, and it needs no service: the catalog, the ledger, the checks and the rejections. **It decides the one thing nothing else can, that an implementation in one language and an implementation in another return the same decision**, because both read this file rather than each other. Each product still executes the function itself | gated¹⁰ |
+| BL.1 | One corpus judges every implementation of `entitlementsFor` | requirement | `job-contract-conformance` running [`../contracts/billing/entitlements.json`](../contracts/billing/entitlements.json). Static, and it needs no service: the catalog, the ledger, the checks and the rejections. **It decides the one thing nothing else can, that an implementation in one language and an implementation in another return the same decision**, because both read this file rather than each other. Each product still executes the function itself | gated¹⁰ |

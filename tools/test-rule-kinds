@@ -17,7 +17,7 @@ failures = 0
 
 
 def case(name: str, *, rule="Kind: **requirement**", row="| ZZ1 | A rule | requirement | — | **review only** |",
-         want_rc: int, want_text: str) -> None:
+         args: tuple[str, ...] = (), want_rc: int, want_text: str, not_text: str = "") -> None:
     global failures
     with tempfile.TemporaryDirectory() as t:
         standards = pathlib.Path(t) / "standards"
@@ -25,13 +25,14 @@ def case(name: str, *, rule="Kind: **requirement**", row="| ZZ1 | A rule | requi
         (standards / "500-example.md").write_text(f"# Example\n\n### ZZ1. A rule\n\n{rule}\n\nThe text.\n")
         (standards / "999-enforcement.md").write_text(
             f"| # | Rule | Kind | Enforced by | Status |\n|---|---|---|---|---|\n{row}\n")
-        run = subprocess.run([sys.executable, str(CHECK), "--root", t], capture_output=True, text=True)
+        run = subprocess.run([sys.executable, str(CHECK), "--root", t, *args], capture_output=True, text=True)
     output = run.stdout + run.stderr
-    if run.returncode == want_rc and want_text in output:
+    if run.returncode == want_rc and want_text in output and not (not_text and not_text in output):
         print(f"  ok   {name}")
         return
     failures += 1
-    print(f"  FAIL {name}: exit {run.returncode}, wanted {want_rc} with {want_text!r}\n{output}")
+    print(f"  FAIL {name}: exit {run.returncode}, wanted {want_rc} with {want_text!r}"
+          f"{f' and without {not_text!r}' if not_text else ''}\n{output}")
 
 
 CLAUSE = "| ZZ1 | A rule | convention; redaction: requirement | — | **review only** |"
@@ -48,13 +49,52 @@ case("a ledger row with no kind", row="| ZZ1 | A rule | — | **review only** |"
 case("a row for a rule no standard holds",
      row="| ZZ1 | A rule | requirement | — | gated |\n| ZZ2 | Another | convention | — | gated |",
      want_rc=1, want_text="K3 row ZZ2")
-case("a rule with no row", row="| — | Something else | convention | — | gated |",
+case("a rule with no row", row="| ZZ.1 | Something else | convention | — | gated |",
      want_rc=1, want_text="K3 rule ZZ1")
 case("a row that disagrees with its rule", row="| ZZ1 | A rule | convention | — | gated |",
      want_rc=1, want_text="K4 row ZZ1")
 case("a clause the row leaves out", rule="Kind: **requirement**; the number: **convention**",
      want_rc=1, want_text="K4 row ZZ1")
 case("a ledger with no rows", row="", want_rc=2, want_text="nothing was checked")
+
+# K5 to K7: every row is one address and one tier.
+RULE_ROW = "| ZZ1 | A rule | requirement | — | gated |"
+case("a row with no id", row=RULE_ROW + "\n| — | Something else | convention | — | gated |",
+     want_rc=1, want_text="K5 row '—' has no id")
+case("an id in none of the three forms", row=RULE_ROW + "\n| ZZ1.b | Something else | convention | — | gated |",
+     want_rc=1, want_text="K5 row 'ZZ1.b' has no id")
+case("an id two rows carry", row=RULE_ROW + "\n| ZZ1 | A clause | requirement | — | gated |",
+     want_rc=1, want_text="K5 row ZZ1 repeats the id of line 3")
+case("a clause after its rule's row", row=RULE_ROW + "\n| ZZ1b | A clause | convention | — | gated |",
+     want_rc=0, want_text="ok  1 rules")
+case("a clause with no row for its rule", row=RULE_ROW + "\n| ZZ2b | A clause | convention | — | gated |",
+     want_rc=1, want_text="K6 row ZZ2b is a clause of ZZ2")
+case("a clause above its rule's row", row="| ZZ1b | A clause | convention | — | gated |\n" + RULE_ROW,
+     want_rc=1, want_text="K6 row ZZ1b is a clause of ZZ1")
+case("a prefix id a standard carries", row=RULE_ROW + "\n| ZZ.1 | Something else | convention | — | gated |",
+     want_rc=0, want_text="ok  1 rules")
+case("the CI prefix", row=RULE_ROW + "\n| CI.1 | Something else | convention | — | gated |",
+     want_rc=0, want_text="ok  1 rules")
+case("a prefix no standard carries", row=RULE_ROW + "\n| QQ.1 | Something else | convention | — | gated |",
+     want_rc=1, want_text="K6 row QQ.1 carries a prefix")
+case("a ledger-only rule and its clause", row=RULE_ROW + "\n| D1 | A charter rule | convention | — | gated |"
+     "\n| D1b | Its clause | convention | — | gated |", want_rc=0, want_text="ok  1 rules")
+case("a status outside the four", row="| ZZ1 | A rule | requirement | — | run by hand |",
+     want_rc=1, want_text="K7 row ZZ1 has status 'run by hand'")
+case("each of the four, bold or with a footnote mark",
+     row="| ZZ1 | A rule | requirement | — | **gated**¹ |\n| ZZ1b | A | convention | — | audit only |"
+     "\n| ZZ1c | B | convention | — resists | **review only**¹³ |\n| ZZ1d | C | convention | — | mixed⁶ |",
+     want_rc=0, want_text="ok  1 rules", not_text="K7")
+
+# K8 counts and lists, and fails nothing.
+case("a review-only row that marks nothing is counted, not failed", want_rc=0,
+     want_text="audit: 1 review-only row(s)")
+case("--audit lists the row", args=("--audit",), want_rc=0, want_text="K8 row ZZ1 is review only")
+case("a proposed gate marked", row="| ZZ1 | A rule | requirement | `check-zz` (proposed) | **review only** |",
+     want_rc=0, want_text="ok  1 rules", not_text="audit:")
+case("a rule that resists", row="| ZZ1 | A rule | requirement | — resists honestly | **review only** |",
+     want_rc=0, want_text="ok  1 rules", not_text="audit:")
+case("a gated row is never counted", row=RULE_ROW, want_rc=0, want_text="ok  1 rules", not_text="audit:")
 
 print("FAIL" if failures else "ok  test-rule-kinds")
 sys.exit(1 if failures else 0)

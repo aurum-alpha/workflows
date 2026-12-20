@@ -198,7 +198,10 @@ Its UTF-8 bytes key the HMAC. The library reads no environment.
 
 The address is the socket peer, unless the peer is the edge `TRUSTED_PROXY`
 declares. Then it is that edge's `X-Real-IP`. The parse is the one AE10
-already uses, and a framework's own proxy setting is never read.
+already uses, and a framework's own proxy setting is never read. The socket
+peer is the connection's own address. A framework setting that rewrites it
+from a forwarding header resolves the peer twice, so a product leaves that
+setting unset.
 
 Before it is counted, the address is normalised:
 
@@ -226,15 +229,25 @@ The table is `rate_limit_counters`:
 | `counter` | 64 hex characters, the primary key |
 | `arrives_at` | an instant with microseconds |
 
+Every take reads the database's own clock, so instances with drifting clocks
+still agree. A refusal reads the stored instant to work out the wait.
+
 The Postgres table is unlogged. A crash forgets the counters, which a rate
-limit can afford, and a write skips the WAL. One upsert applies the rule and
-reads the database's own clock, so instances with drifting clocks still
-agree. A refusal reads the stored instant to work out the wait.
+limit can afford, and a write skips the WAL. On Postgres a take is one
+statement, which applies the rule and returns the instant it leaves.
+
+MySQL has no `RETURNING`. An upsert's row count cannot tell an insert from a
+refusal, either. So on MySQL a take reads the stored instant and the clock,
+applies the rule in the service, then writes. The write inserts where no row
+exists, or updates only the row holding the instant it read. A take that
+loses that race reads again, a bounded number of times.
 
 The application role holds `SELECT`, `INSERT`, `UPDATE` and `DELETE` on the
 table, granted in the contract file. The store prunes its own table. A take
-that finds the last prune over a minute old deletes up to a thousand passed
-counters after its own statement. No product schedules anything.
+that finds the last prune over a minute old also deletes up to a thousand
+passed counters, never its own. The schedule is kept per process and per
+table, so a store built per request still prunes once a minute. No product
+schedules anything.
 
 ### The refusal
 
@@ -300,9 +313,9 @@ outage of sign-up and invitations, and the edge still limits in front of it.
 
 | Language | Where it sits | Departure the language forces |
 |---|---|---|
-| Go | A `ratelimit` package holds the limit, the rule and the memory store. `ratelimit/ratelimitsql` holds the SQL store over `database/sql`'s `ExecContext`, importing no driver. A `net/http` middleware wraps a handler. | A period is a `time.Duration`, read from the ISO string once. |
+| Go | A `ratelimit` package holds the limit, the rule and the memory store. `ratelimit/ratelimitsql` holds the SQL store over `database/sql`'s `QueryContext`, because a take reads the instant back, and imports no driver. A `net/http` middleware wraps a handler. | A period is a `time.Duration`, read from the ISO string once. The vocabulary's `SqlStore` is `ratelimitsql.Store`, since a Go name does not repeat its package. An unset `Burst` or `IPv6Prefix` takes its default, because Go has no absent integer. |
 | TypeScript | A `ratelimit` entry point holds the core and the memory store, and `ratelimit/sql` the SQL store over a one-method query handle. `ratelimit/express` is a middleware, and `ratelimit/nest` a guard with a decorator. Each framework is an optional peer. | A `Date` holds milliseconds, which is the grain of the rule. |
-| PHP | `Platform\RateLimit` holds the core and the memory store, and `Platform\RateLimit\Sql` the SQL store over the `Sql\Connection` port audit uses. `Platform\RateLimit\CodeIgniter` is a filter. | Each FPM worker is its own process, so a memory store counts per worker. A PHP service uses the SQL store, and the memory store serves tests. |
+| PHP | `Platform\RateLimit` holds the core and the memory store, and `Platform\RateLimit\Sql` the SQL store, `Sql\SqlStore`, over audit's `Sql\Connection` port with a `query()` added for the read. `Platform\RateLimit\CodeIgniter` is a filter. | Each FPM worker is its own process, so a memory store counts per worker. A PHP service uses the SQL store, and the memory store serves tests. |
 
 The `POST /api/client-errors` limiter in each module moves onto this one, as
 a declared limit of one request a second per address.

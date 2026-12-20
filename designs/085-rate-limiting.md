@@ -18,6 +18,9 @@ request that reaches the origin by another path is still limited.
 | [050 HA3](../standards/050-http.md) | The RFC 9457 envelope with `request_id`. A rate limit is answered `about:blank`, per [`contracts/http/problem-types.json`](../contracts/http/problem-types.json). |
 | [080 AE10](../standards/080-audit.md) | The client address: the socket peer, unless the peer is the edge `TRUSTED_PROXY` declares. |
 | [020 IP6](../standards/020-identifiers.md) | A limit's period is an ISO 8601 duration. |
+| [020 IP2](../standards/020-identifiers.md) | A principal is counted by the user's row public id, never a provider subject. |
+| [060 AU9](../standards/060-auth.md) | The anonymous principal and the link principal, which count by address. |
+| [075](../standards/075-billing.md) | A plan's quota is metering, so a tenant limit is never one. |
 | [032](../standards/032-secrets.md) | The key that hashes a counter is a secret, declared and passed in by the product. |
 | [030 SC2](../standards/030-service.md) | A store failure is one log line carrying its cause intact. |
 | [090 WC5](../standards/090-web-client.md) | `POST /api/client-errors` is one limit like any other, at one request a second per address. |
@@ -45,16 +48,95 @@ A limit is data the route holds, never code it writes.
 | `count` | How many requests the period admits. |
 | `period` | An ISO 8601 duration, such as `PT1M`. |
 | `burst` | How many can arrive at once. Absent, it is `count`. |
-| `key_by` | `address`, `key` or `both`. |
+| `key_by` | One part a caller is counted by: `address`, `key`, `principal`, `tenant` or `every_caller`. |
 | `ipv6_prefix` | The prefix length an IPv6 address is counted by. Absent, it is 64. |
 
-`key_by: key` takes a value the route hands over for each request: an email,
-or a token. The route normalises it first, for instance by lowercasing an
-email. The limiter takes the bytes as given.
+### What a caller is counted by
 
-`key_by: both` is two counters, one per part. A request passes only when both
-admit it, and `Retry-After` is the longer wait. It is SB5's address and
-identifier pair for an authentication route.
+A limit counts by one part. Each part but `every_caller` gives every caller a
+budget of their own.
+
+| `key_by` | One counter per | Where it is absent |
+|---|---|---|
+| `address` | Client address, read as below | Never absent |
+| `key` | Value the route hands over for the request | The route refuses to run without one |
+| `principal` | Signed-in user, by their public id | Counts by `address` |
+| `tenant` | Tenant of the active grant, as audit's `tenant_id` names it | Counts by `principal`, then by `address` |
+| `every_caller` | Limit itself: one counter that every caller shares | Never absent |
+
+**`key`** is a value the route takes from the request: the email typed into a
+login form, or the hash of an invitation token. The route normalises it
+first, for instance by lowercasing an email. The limiter takes the bytes as
+given. A `key` is what a caller presented, so it is never proof of who they
+are.
+
+**`principal`** is read from the verified principal the authenticator
+produced, never from the request. An anonymous principal and a link principal
+count by address. A link principal's subject is the same synthetic value for
+every holder of a link, so counting by it would make every viewer one caller.
+
+**`tenant`** gives each customer organisation one budget, for fairness between
+customers. A session acting in no tenant counts by principal. A plan's quota
+is billing's metering under 075, never a rate limit.
+
+**`every_caller`** is one total for everyone, such as at most 500 invitation
+emails a minute whoever sends them. It protects a downstream budget, such as
+a mail provider's quota. It never stands alone: one caller could spend the
+whole budget and lock every other caller out. So a route carrying an
+`every_caller` limit carries a per-caller limit too, and a binding refuses at
+start-up a route whose limits are all `every_caller`.
+
+### Several limits on one route
+
+A route carries a list of limits, and each is a counter of its own. They are
+taken in the order the route lists them. The first that refuses answers the
+request, and the limits after it are not taken. A limit taken before the
+refusal keeps the request it counted. So a route lists its broadest limit
+first.
+
+SB5's authentication pair is two limits, because SB5 gives them different
+numbers. One counts by address at ten a minute. The other counts by `key`,
+the identifier presented, at five a minute.
+
+### One name, one counter
+
+The counter belongs to the limit's name, never to the route. **The same
+limit on several routes is one budget across all of them**. That is how a
+group of routes is limited together: sign-up, accepting an invitation and
+resending one can share `signup_and_invites`.
+
+A name declared twice with different settings is refused at start-up. Two
+routes would otherwise share a counter by accident and disagree on its size.
+
+A limit mounted on a router, a path prefix or the whole service covers every
+route beneath it, under one counter. Such a mount exempts `/healthz` and
+`/readyz` unless the product says otherwise. SB5 exempts the probes, and a
+platform probe would otherwise spend a budget that real callers share.
+
+### Where each limit runs in a request
+
+A limit runs as early as the part it counts by is known:
+
+| Part | Runs |
+|---|---|
+| `address`, `every_caller` | First: before authentication, and before the body is read |
+| `principal`, `tenant` | Right after the authenticator, before the body is read |
+| `key` | Once the body is parsed, inside 085 SB6's size bound, before the handler |
+
+So a flood of anonymous requests is refused before a token is verified. A
+signed-in caller is refused before their body is read.
+
+### The default key for each kind of route
+
+| Route | Limits |
+|---|---|
+| Unauthenticated | `address`, at SB5's floor |
+| Authentication: login, credential reset, token and code endpoints | `address` and `key`, as SB5 numbers them |
+| `POST /api/client-errors` | `address`, one a second, per WC5 |
+| Signed in, where the product limits it | `principal`, or `tenant` for fairness between customers |
+| A route that spends a shared downstream budget | Its per-caller limit, then `every_caller` |
+
+A product tightens these in its **Conventions**, as SB5 lets it.
 
 ### The counting rule
 
@@ -84,8 +166,15 @@ hex HMAC-SHA-256 over the limit's name, the part and the value:
 
 ```text
 counter = lowercase hex of HMAC-SHA-256(secret, name 0x00 part 0x00 value)
-part    = "address" or "key"
+part    = the part actually counted: "address", "key", "principal",
+          "tenant" or "every_caller"
+value   = the address, key, user public id or tenant id, and empty
+          for "every_caller"
 ```
+
+Where a part falls back, the counter names the part it fell back to. An
+anonymous caller on a `principal` limit therefore shares the address counter
+of that limit's name.
 
 The address is hashed as well as the key. An address is personal data, and a
 counter table full of them is a list of who visited. Two services that hold
@@ -138,8 +227,7 @@ counters after its own statement. No product schedules anything.
 
 ### The refusal
 
-A refused request is answered before its body is read and before it is
-authenticated:
+A refused request is answered at the point its limit runs, as above:
 
 - **Status** `429`, `Content-Type: application/problem+json`.
 - **Body** `type: about:blank`, `title: Too Many Requests`, `status`,
@@ -181,6 +269,12 @@ outage of sign-up and invitations, and the edge still limits in front of it.
 | An audit event per refusal | A refusal decides no permission, and the log line carries what an operator needs. |
 | A pruning job each product schedules | Every product would wire the same schedule. The store prunes itself in bounded batches. |
 | A per-process shared memory extension in PHP | It is an extension dependency, and it still counts per host. |
+| `key_by: both`, two parts on one limit | SB5 numbers the address and the identifier differently, and one limit has one count. Two limits say it plainly. |
+| The address as the key for a signed-in caller | Many people share one address behind an office network or a carrier's address sharing. One person moves between addresses. The verified principal is the caller. |
+| An `every_caller` limit on its own | One caller could spend the whole budget and lock everyone else out, which makes the limiter a denial of service. |
+| A two-phase take that counts nothing on refusal | It doubles the store's round trips on every request. Listing the broadest limit first keeps the cost of the simple rule small. |
+| A key by HTTP method or path pattern | A different budget for one method is another limit on that handler. A key by pattern would put routing inside the limiter. |
+| A tenant budget as the plan's quota | A quota is billing's metering under 075, counted and shown to the tenant. A rate limit only protects the service. |
 
 ## Per language
 

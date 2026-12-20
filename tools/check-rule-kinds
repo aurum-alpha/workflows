@@ -29,9 +29,7 @@ then one address and one tier, which is what lets a tool read the ledger.
       bold and a footnote mark around it
   K8  a review-only row marks its proposed gate (proposed), or says resists
 
-K8 is audit only (ledger row D13b). It is counted on every run and listed
-with --audit, and it fails nothing until every row meets the form. Making it
-fail is the change that moves D13b's row.
+Every one of K1 to K8 is a finding, and a finding fails the run.
 
 The charter's D rows and the agent standard's A rows are kinds in the ledger
 alone: their documents do not number their rules by those ids.
@@ -41,7 +39,6 @@ says when each option fits, and whether a proposed gate is a real one. Those
 are review questions.
 
 Run:            tools/check-rule-kinds
-List K8 rows:   tools/check-rule-kinds --audit
 Exit:           0 clean, 1 findings, 2 could not ask
 """
 
@@ -110,10 +107,9 @@ def tier(status: str) -> str:
     return FOOTNOTE.sub("", status.replace("**", "").strip())
 
 
-def check(root: pathlib.Path) -> tuple[int, int, list[str], list[str]]:
+def check(root: pathlib.Path) -> tuple[int, int, list[str]]:
     stated, findings = rules(root)
     prefixes = {re.match(r"[A-Z]+", rule)[0] for rule in stated if not rule.isdigit()} | {"CI"}
-    audit: list[str] = []
     rows = 0
     seen: set[str] = set()
     ids: dict[str, int] = {}
@@ -128,7 +124,7 @@ def check(root: pathlib.Path) -> tuple[int, int, list[str], list[str]]:
         if status not in TIERS:
             findings.append(f"{where}: K7 row {rid} has status '{cells[-1]}', not one of {', '.join(TIERS)}")
         elif status == "review only" and not MARKED.search(" | ".join(cells[3:-1])):
-            audit.append(f"{where}: K8 row {rid} is review only, and marks no proposed gate and says no resists")
+            findings.append(f"{where}: K8 row {rid} is review only, and marks no proposed gate and says no resists")
         match = ROW_ID.match(rid)
         if not match:
             findings.append(f"{where}: K5 row '{rid}' has no id in one of the three forms")
@@ -157,7 +153,7 @@ def check(root: pathlib.Path) -> tuple[int, int, list[str], list[str]]:
     for rule, (where, _) in stated.items():
         if rule not in seen:
             findings.append(f"{where}: K3 rule {rule} has no row in standards/{LEDGER}")
-    return len(stated), rows, findings, audit
+    return len(stated), rows, findings
 
 
 def main() -> int:
@@ -165,26 +161,18 @@ def main() -> int:
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--root", type=pathlib.Path,
                         default=pathlib.Path(__file__).resolve().parent.parent)
-    parser.add_argument("--audit", action="store_true",
-                        help="list each row K8 counts; K8 fails nothing either way")
     args = parser.parse_args()
     root = args.root
     if not (root / "standards" / LEDGER).is_file():
         print(f"no standards/{LEDGER} under {root}", file=sys.stderr)
         return 2
-    count, rows, findings, audit = check(root)
+    count, rows, findings = check(root)
     if not count or not rows:
         print(f"found {count} rules and {rows} ledger rows under {root}; nothing was checked",
               file=sys.stderr)
         return 2
     for finding in findings:
         print(finding)
-    if args.audit:
-        for line in audit:
-            print(line)
-    if audit:
-        print(f"audit: {len(audit)} review-only row(s) mark no proposed gate and say no resists "
-              f"(K8, ledger row D13b); --audit lists them")
     if findings:
         print(f"FAIL: {len(findings)} finding(s)")
         return 1

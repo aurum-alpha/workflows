@@ -228,8 +228,7 @@ library conforms. The implementation page says so in its first paragraph.
 
 Changes 1 to 4 and 10 each close a cell that a tool cannot yet read with
 certainty. Each is a check on the document's form, in the checker that
-already reads the document. Change 2 is audit only until every row meets its
-form. Changes 5 to 9 are single edits. Nothing holds
+already reads the document. Changes 5 to 9 are single edits. Nothing holds
 them after they land, because nothing can drift.
 
 1. **The ledger's Status cell takes a closed vocabulary**: `gated`,
@@ -238,10 +237,8 @@ them after they land, because nothing can drift.
    `tools/check-rule-kinds` holds it.
 2. **A review-only row names its proposed gate or states that it resists.**
    The charter requires this already. The form becomes fixed: the mechanism
-   followed by `(proposed)`, or the word `resists`. `tools/check-rule-kinds`
-   counts each row that marks neither, and fails nothing. Rewriting a row to
-   the form is a judgment about that rule, so the check becomes a gate once
-   every row is rewritten.
+   followed by `(proposed)`, or the word `resists` with the reason.
+   `tools/check-rule-kinds` holds it, and fails a row that marks neither.
 3. **Every ledger row carries an id that is unique in the ledger.** The
    charter states the form, and the table below repeats it.
    `tools/check-rule-kinds` holds it.
@@ -283,8 +280,7 @@ Nothing else changes. No standard is rewritten, renumbered or split.
 The work in this repository lands in this order, one issue and one pull
 request for each step:
 
-1. The ledger's closed vocabulary and the row ids, each a gate, and the
-   proposed-gate form, counted and failing nothing.
+1. The ledger's closed vocabulary and the row ids, each a gate. Built.
 2. `tools/render-standards-model` and the model schema.
 3. `site/` with the home page, the standard pages and the ledger page, built
    in `ci.yml` and not yet deployed.
@@ -295,12 +291,11 @@ request for each step:
    schema.
 7. The implementation pages.
 8. The `rules` list on each case, and the cases shown for each rule.
-9. Every review-only row rewritten to the proposed-gate form, and that check
-   made a gate.
+9. Every review-only row rewritten to the proposed-gate form, and that form
+   made a gate. Built.
 
 Steps 1 to 5 are the first release, and need nothing from any other
-repository. Steps 6 to 8 follow when an implementation is public. Step 9
-needs only step 1, and the site shows a row that marks neither until then.
+repository. Steps 6 to 8 follow when an implementation is public.
 
 ## Decisions
 

@@ -16,8 +16,8 @@ CHECK = pathlib.Path(__file__).resolve().parent / "check-rule-kinds"
 failures = 0
 
 
-def case(name: str, *, rule="Kind: **requirement**", row="| ZZ1 | A rule | requirement | — | **review only** |",
-         args: tuple[str, ...] = (), want_rc: int, want_text: str, not_text: str = "") -> None:
+def case(name: str, *, rule="Kind: **requirement**", row="| ZZ1 | A rule | requirement | — resists | **review only** |",
+         want_rc: int, want_text: str, not_text: str = "") -> None:
     global failures
     with tempfile.TemporaryDirectory() as t:
         standards = pathlib.Path(t) / "standards"
@@ -25,7 +25,7 @@ def case(name: str, *, rule="Kind: **requirement**", row="| ZZ1 | A rule | requi
         (standards / "500-example.md").write_text(f"# Example\n\n### ZZ1. A rule\n\n{rule}\n\nThe text.\n")
         (standards / "999-enforcement.md").write_text(
             f"| # | Rule | Kind | Enforced by | Status |\n|---|---|---|---|---|\n{row}\n")
-        run = subprocess.run([sys.executable, str(CHECK), "--root", t, *args], capture_output=True, text=True)
+        run = subprocess.run([sys.executable, str(CHECK), "--root", t], capture_output=True, text=True)
     output = run.stdout + run.stderr
     if run.returncode == want_rc and want_text in output and not (not_text and not_text in output):
         print(f"  ok   {name}")
@@ -35,7 +35,7 @@ def case(name: str, *, rule="Kind: **requirement**", row="| ZZ1 | A rule | requi
           f"{f' and without {not_text!r}' if not_text else ''}\n{output}")
 
 
-CLAUSE = "| ZZ1 | A rule | convention; redaction: requirement | — | **review only** |"
+CLAUSE = "| ZZ1 | A rule | convention; redaction: requirement | — resists | **review only** |"
 
 case("a rule and a row that agree", want_rc=0, want_text="ok  1 rules")
 case("a clause of another kind", rule="Kind: **convention**; redaction: **requirement**", row=CLAUSE,
@@ -86,15 +86,20 @@ case("each of the four, bold or with a footnote mark",
      "\n| ZZ1c | B | convention | — resists | **review only**¹³ |\n| ZZ1d | C | convention | — | mixed⁶ |",
      want_rc=0, want_text="ok  1 rules", not_text="K7")
 
-# K8 counts and lists, and fails nothing.
-case("a review-only row that marks nothing is counted, not failed", want_rc=0,
-     want_text="audit: 1 review-only row(s)")
-case("--audit lists the row", args=("--audit",), want_rc=0, want_text="K8 row ZZ1 is review only")
+# K8 fails a review-only row that marks no proposed gate and says no resists.
+case("a review-only row that marks nothing", row="| ZZ1 | A rule | requirement | — | **review only** |",
+     want_rc=1, want_text="K8 row ZZ1 is review only")
+case("a proposed gate named without the mark",
+     row="| ZZ1 | A rule | requirement | proposed `check-zz` | **review only** |",
+     want_rc=1, want_text="K8 row ZZ1 is review only")
 case("a proposed gate marked", row="| ZZ1 | A rule | requirement | `check-zz` (proposed) | **review only** |",
-     want_rc=0, want_text="ok  1 rules", not_text="audit:")
+     want_rc=0, want_text="ok  1 rules", not_text="K8")
 case("a rule that resists", row="| ZZ1 | A rule | requirement | — resists honestly | **review only** |",
-     want_rc=0, want_text="ok  1 rules", not_text="audit:")
-case("a gated row is never counted", row=RULE_ROW, want_rc=0, want_text="ok  1 rules", not_text="audit:")
+     want_rc=0, want_text="ok  1 rules", not_text="K8")
+case("resists inside another word is no mark",
+     row="| ZZ1 | A rule | requirement | the code resistsor | **review only** |",
+     want_rc=1, want_text="K8 row ZZ1 is review only")
+case("a gated row needs no mark", row=RULE_ROW, want_rc=0, want_text="ok  1 rules", not_text="K8")
 
 print("FAIL" if failures else "ok  test-rule-kinds")
 sys.exit(1 if failures else 0)

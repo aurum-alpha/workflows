@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.aurumalpha.dev/fixture/declaration.schema.json",
+  "title": "A declaration a repository commits, found by its x-repository-file annotation",
+  "x-repository-file": {
+    "name": "fixture-declaration.json",
+    "home": "The root of the directory that holds the service.",
+    "instance": "document"
+  },
+  "type": "object",
+  "properties": {
+    "schema_version": { "const": 1 },
+    "service": { "type": "string", "pattern": "^[a-z][a-z0-9-]*$" }
+  },
+  "required": ["schema_version", "service"],
+  "additionalProperties": false
+}

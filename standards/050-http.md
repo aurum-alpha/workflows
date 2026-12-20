@@ -312,10 +312,32 @@ Kind: **requirement**
 
 Every non-idempotent endpoint accepts an **`Idempotency-Key`** request
 header: a `POST` that creates, anything that charges, sends, or dispatches.
-The header's value is a client-generated identifier in an admitted format
-([`020-identifiers.md`](020-identifiers.md) IP2). It is a header rather
-than a body field: it is metadata about the request, and a header survives
-a body the server never parses.
+The header's value is a client-generated key in a form
+[`020-identifiers.md`](020-identifiers.md) IP7 admits: a UUIDv4 by default.
+It is a header rather than a body field. It is metadata about the request,
+and a header survives a body the server never parses.
+
+The field is the one `draft-ietf-httpapi-idempotency-key-header` specifies:
+an RFC 9651 Item whose value is a String, quoted on the wire. A client
+sends that form: `Idempotency-Key: "<uuid>"`, where `<uuid>` is the key.
+The key is the String's content, without the quotes.
+
+A key the server cannot accept answers **`400` `malformed-idempotency-key`**.
+Three cases reach it:
+
+- a field that does not parse as an RFC 9651 Item;
+- a value that is not a String, such as a bare, unquoted UUID;
+- a String in a form IP7 does not admit.
+
+The draft makes the String a MUST. A client that sends the bare form learns
+so on its first request, in any environment.
+
+**A stored key belongs to the caller that sent it.** The store's key is the
+authenticated caller, inside its tenant, and the key. Two callers that send
+one key have sent two keys, and neither is ever answered with the other's
+outcome. The draft's security section asks for
+this composite key. Without it, a key another caller guesses, rebuilds or
+reads in a log replays that caller's response.
 
 The server stores the key against the outcome for a **stated window**,
 named in the endpoint's documentation. A repeat within that window
@@ -492,6 +514,15 @@ Per PC3, under [`contracts/http/`](../contracts/http/):
   own form, and no two products build the same one.
 - **Page numbers alone.** A sync that walks page numbers misses a row each time
   an earlier one is deleted. It reports success.
+
+- **A server that also accepts the bare, unquoted key.** A client that sends
+  it would never learn it breaks the draft. Each
+  server would carry a second parser for one header. Refusing it costs a
+  client one fix, found on its first request.
+- **A `422` for a key in an unadmitted form.** A wrong key is a defect in the
+  client's generator, whatever its shape. The draft answers a missing key
+  with `400`. One type for every key the server cannot accept gives the
+  caller one thing to handle.
 
 - **A numeric errno beside `type`.** RFC 9457 makes `type` the identifier of
   a problem, and PC2 takes the standard protocol first. A number beside it

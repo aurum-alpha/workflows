@@ -541,6 +541,32 @@
       "note": "silently serving the first response to a second, different request is worse than refusing (HA6)"
     },
     {
+      "id": "idempotency-key-in-an-unadmitted-form-is-refused",
+      "stimulus": "POST a mutating endpoint with Idempotency-Key: \"cus_V1StGXR8Z5jdHi6Bmy\", a quoted String holding a display handle",
+      "expect": { "status_code": 400, "headers.content-type": "application/problem+json", "body.type": "malformed-idempotency-key", "side_effect": "none" },
+      "note": "the formats are the whole limit: a String holding anything but a form 020 IP7 admits is refused at any length (HA6)"
+    },
+    {
+      "id": "idempotency-key-unquoted-is-refused",
+      "rfc": ["RFC 9651 §3.3.3"],
+      "stimulus": "POST a mutating endpoint with Idempotency-Key: 8e03978e-40d5-43e8-bc93-6894a57f9324, a bare UUID without the quotes",
+      "expect": { "status_code": 400, "headers.content-type": "application/problem+json", "body.type": "malformed-idempotency-key", "side_effect": "none" },
+      "note": "draft-ietf-httpapi-idempotency-key-header makes the field a String, and a bare UUID is not one; the client learns on its first request (HA6)"
+    },
+    {
+      "id": "idempotency-key-quoted-string-is-the-key",
+      "rfc": ["RFC 9651 §3.3.3"],
+      "stimulus": "POST twice with Idempotency-Key: \"8e03978e-40d5-43e8-bc93-6894a57f9324\" and an identical body",
+      "expect": { "second_response": "byte-identical status and body to the first", "side_effect": "performed exactly once", "stored_key": "8e03978e-40d5-43e8-bc93-6894a57f9324, the String's content without the quotes" },
+      "note": "the client sends the draft's quoted form; the key is what the quotes enclose (HA6, 020 IP7)"
+    },
+    {
+      "id": "idempotency-key-is-scoped-to-the-caller",
+      "stimulus": "two callers in one tenant POST the same endpoint with the same Idempotency-Key and the same body",
+      "expect": { "second_response": "the second caller's own outcome, never the first caller's stored response", "side_effect": "performed once per caller" },
+      "note": "the composite store key the Idempotency-Key draft's security section asks for: a key another caller guesses, rebuilds or reads in a log replays nothing of its owner's (HA6)"
+    },
+    {
       "id": "throttling-carries-retry-after",
       "rfc": ["RFC 6585 §4", "RFC 9110 §10.2.3"],
       "stimulus": "exceed the endpoint's rate limit",

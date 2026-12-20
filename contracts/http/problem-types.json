@@ -76,6 +76,13 @@
       "carries": ["errors"]
     },
     {
+      "slug": "malformed-idempotency-key",
+      "status": 400,
+      "title": "Malformed Idempotency-Key",
+      "rule": "050 HA6",
+      "carries": []
+    },
+    {
       "slug": "internal-error",
       "status": 500,
       "title": "Internal error",

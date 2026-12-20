@@ -367,6 +367,7 @@
       "id": "retry-reuses-the-idempotency-key",
       "stimulus": "make a mutating call that fails with 503, and let the client retry",
       "expect": {
+        "first_request": "Idempotency-Key is a UUIDv4 from crypto.randomUUID() (020 IP7), sent as the draft's quoted String (050 HA6)",
         "second_request": "same Idempotency-Key as the first"
       },
       "note": "a fresh key on the retry defeats the mechanism entirely and duplicates the charge (WC3, HA6)"

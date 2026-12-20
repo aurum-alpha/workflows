@@ -1,0 +1,37 @@
+---
+// A standard: the document, rendered, with each rule heading carrying its
+// kind, its tier and its mechanism from the ledger (the rules plugin puts
+// them there).
+import { getEntry, render } from "astro:content";
+import Page from "../../layouts/Page.astro";
+import TierBar from "../../components/TierBar.astro";
+import { githubBase, loadModel, rootOf } from "../../lib/model.mjs";
+import { definition, rowsOf } from "../../lib/state.mjs";
+
+export function getStaticPaths() {
+  return loadModel().standards.map((standard) => ({ params: { slug: standard.slug }, props: { standard } }));
+}
+
+const { standard } = Astro.props;
+const model = loadModel();
+const root = rootOf(import.meta.env.BASE_URL);
+const entry = await getEntry("documents", standard.document);
+const { Content } = await render(entry);
+const rows = rowsOf(model, standard.document);
+const source = `${githubBase()}/blob/${model.commit}/${standard.document}`;
+---
+<Page title={standard.title}>
+  <aside class="standard-state">
+    <p>
+      {standard.number ? <span><code>{standard.number}</code> · </span> : null}
+      {standard.prefix ? <span>prefix <code>{standard.prefix}</code> · </span> : null}
+      <span class={`definition definition-${definition(model, standard)}`}>{definition(model, standard)}</span>
+      · <a href={source}>source</a>
+      {rows.length ? <span> · <a href={`${root}ledger/?document=${encodeURIComponent(standard.document)}`}>{rows.length} ledger rows</a></span> : null}
+    </p>
+    <TierBar rows={rows} />
+  </aside>
+  <article class="document">
+    <Content />
+  </article>
+</Page>

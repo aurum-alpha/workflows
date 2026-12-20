@@ -426,6 +426,10 @@ to satisfy. Add the number to the list above.
   Schemas and conformance corpora, one directory per capability.
 - `.github/workflows/job-*.yml`: the shared job catalog. One reusable workflow
   per capability, consumed by every repository that has that capability.
+- `site/`: the standards site. It renders these documents and the state of
+  every rule from the model `tools/render-standards-model` derives.
+  [`designs/999-standards-site.md`](designs/999-standards-site.md) says how
+  it is built.
 - `tools/check-*`: the conformance checkers. Each runs both inside a
   repository's own CI and as a portfolio-wide sweep, from one source.
 - `config/`, `setup/`: shared configuration and composite actions.

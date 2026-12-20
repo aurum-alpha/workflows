@@ -95,6 +95,11 @@ BUILD_SERVER = (
     "--outfile=dist/index.js"
 )
 
+# job-build-js-astro.yml    : pnpm exec astro build
+# A static site is not a Vite client, and it carries no client beside it, so
+# it takes `build` with its own body.
+BUILD_SITE = "astro build"
+
 # job-build-ts-lib.yml      : pnpm exec tsc -b tsconfig.build.json
 # A library is not a Vite client, so it cannot take `build` — that name is
 # the client's. `build:lib` is the same shape as `build:server`.
@@ -179,6 +184,7 @@ VIA_PACKAGE_MANAGER = re.compile(r"(^|&&\s*|\|\|\s*|;\s*)(pnpm|npm|npx|yarn)\s")
 # check-dependency-versions and taught this repo not to keep one.
 JOBS = {
     "vite": "job-build-js-vite.yml",
+    "astro": "job-build-js-astro.yml",
     "esbuild": "job-build-js-esbuild.yml",
     "tslib": "job-build-ts-lib.yml",
     "oxlint": "job-lint-js-oxlint.yml",
@@ -227,6 +233,9 @@ def expected(pkg_dir: pathlib.Path, calls: list) -> dict[str, object]:
     if "vite" in kinds or (pkg_dir / "vite.config.ts").is_file():
         want["dev:client"] = DEV_CLIENT
         want["build"] = BUILD
+
+    if "astro" in kinds:
+        want["build"] = BUILD_SITE
 
     if "esbuild" in kinds:
         want["build:server"] = BUILD_SERVER

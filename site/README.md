@@ -34,8 +34,11 @@ pull request.
 
 ## What the build adds
 
-- `brand/logo/`: the logo lockups the header loads, copied from the installed
-  package.
+Copied from the installed package:
+
+- `brand/logo/`: the logo lockups the header and footer load.
+- `brand/favicon/`: the favicons every page links.
+- `brand/social/`: the image every page names as its `og:image`.
 - `licenses/`: the OFL texts of the two typefaces the stylesheet bundles.
 
 No brand file is committed here, and the repository's licence covers none of

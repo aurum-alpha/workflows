@@ -17,58 +17,48 @@
 
 body { margin: 0; }
 
-h1, h2, h3, h4 {
+/* The site's own elements, outside the rendered documents. Each rule sits in
+   :where(), so it weighs nothing: prose.css styles a document inside
+   .aa-prose, and a design-system component's own styles win wherever one
+   is drawn. */
+:where(h1, h2, h3, h4) {
   font-family: var(--font-display);
   font-weight: var(--weight-bold);
   line-height: var(--leading-heading);
   letter-spacing: var(--tracking-heading);
   color: var(--text-heading);
 }
-h1 { font-size: var(--text-h1); }
-h2 { font-size: var(--text-h2); }
-h3 { font-size: var(--text-h3); }
-h4 { font-size: var(--text-body-lg); }
+:where(h1) { font-size: var(--text-h1); }
+:where(h2) { font-size: var(--text-h2); }
+:where(h3) { font-size: var(--text-h3); }
+:where(h4) { font-size: var(--text-body-lg); }
 
-a { color: var(--text-link); text-decoration-thickness: var(--border-hairline-width); text-underline-offset: 0.15em; }
-a:hover { text-decoration-color: var(--rule-signal); text-decoration-thickness: var(--border-accent-width); }
-a:focus-visible { outline: var(--focus-ring-width) solid var(--focus-ring); outline-offset: var(--focus-ring-offset); }
+:where(a) { color: var(--text-link); text-decoration-thickness: var(--border-hairline-width); text-underline-offset: var(--space-1); }
+:where(a:hover) { text-decoration-color: var(--text-link-hover); text-decoration-thickness: var(--border-accent-width); }
+:where(a:focus-visible) { outline: var(--focus-ring-width) solid var(--focus-ring); outline-offset: var(--focus-ring-offset); }
 
-code { background: var(--surface-sunken); padding: 0 var(--space-2); border-radius: var(--radius-sm); }
-pre { background: var(--surface-sunken); padding: var(--space-4) var(--space-5); overflow-x: auto; border-radius: var(--radius-md); }
-pre code { padding: 0; background: none; }
+:where(code) { font-family: var(--font-mono); background: var(--surface-sunken); padding: 0 var(--space-2); border-radius: var(--radius-sm); }
+:where(pre) { font-family: var(--font-mono); background: var(--surface-sunken); padding: var(--space-4) var(--space-5); overflow-x: auto; border-radius: var(--radius-md); }
+:where(pre code) { padding: 0; background: none; }
 
-/* The header: the logo on Midnight Brief, the signal only on the current section. */
-.site-header {
-  display: flex; gap: var(--space-5) var(--space-8); align-items: center; flex-wrap: wrap;
-  padding: var(--space-5) var(--gutter-page);
-  background: var(--surface-inverse);
-}
-.site-home { display: flex; gap: var(--space-4); align-items: center; text-decoration: none; }
-.site-name {
-  font-family: var(--font-display); font-weight: var(--weight-bold); font-size: var(--text-body-lg);
-  color: var(--text-on-inverse); padding-left: var(--space-4); border-left: var(--border-hairline-width) solid var(--border-on-inverse);
-}
-.site-header nav { display: flex; gap: var(--space-3) var(--space-6); flex-wrap: wrap; }
-.site-header nav a {
-  color: var(--text-on-inverse-muted); text-decoration: none; font-size: var(--text-body-sm);
-  padding: var(--space-2) 0; border-bottom: var(--border-accent-width) solid transparent;
-}
-.site-header nav a:hover { color: var(--text-on-inverse); }
-.site-header nav a[aria-current="page"] { color: var(--text-on-inverse); border-bottom-color: var(--rule-signal); }
-
-.site-footer {
-  padding: var(--space-6) var(--gutter-page); border-top: var(--border-hairline-width) solid var(--border-hairline);
-  color: var(--text-meta); font-size: var(--text-body-sm);
-}
+/* The footer's small print: the version and the commit, in the footer's own
+   colour on Midnight Brief. */
+.small-print a { color: inherit; }
+.small-print code { background: none; padding: 0; color: inherit; }
 
 .content { max-width: 50rem; margin: 0 auto; padding: var(--space-5) var(--gutter-page) var(--space-12); }
 .content.wide { max-width: var(--content-max); }
 
-table { border-collapse: collapse; width: 100%; margin: var(--space-5) 0; font-size: var(--text-body-sm); background: var(--surface-card); }
-th, td { border-bottom: var(--border-hairline-width) solid var(--border-hairline); padding: var(--space-3) var(--space-4); text-align: left; vertical-align: top; }
-th { background: var(--surface-sunken); color: var(--text-heading); font-weight: var(--weight-bold); }
+/* The site's own tables. A document's tables take the DataTable form from
+   prose.css, so none of these reaches inside .aa-prose. */
+:where(table):not(.aa-prose *) { border-collapse: collapse; width: 100%; margin: var(--space-5) 0; font-size: var(--text-body-sm); background: var(--surface-card); }
+:where(th, td):not(.aa-prose *) { border-bottom: var(--border-hairline-width) solid var(--border-hairline); padding: var(--space-3) var(--space-4); text-align: left; vertical-align: top; }
+:where(th):not(.aa-prose *) { background: var(--surface-sunken); color: var(--text-heading); font-weight: var(--weight-bold); }
 td.num, th.num { text-align: right; white-space: nowrap; }
-.document table { display: block; overflow-x: auto; }
+/* A document's table wider than the measure scrolls in its box (the tables
+   plugin in astro.config.mjs). The box takes the table's spacing below. */
+.table-scroll { overflow-x: auto; margin: 0 0 var(--space-6); }
+.table-scroll > table { margin: 0; }
 
 .muted { color: var(--text-meta); }
 
@@ -90,6 +80,8 @@ td.num, th.num { text-align: right; white-space: nowrap; }
 /* The rule state sits inside the design system's Callout. */
 .rule-state { font-size: var(--text-body-sm); font-weight: var(--weight-regular); color: var(--text-body); }
 .rule-state p { margin: var(--space-2) 0; }
+/* Code in the rule state is set at the size prose.css gives code in a table. */
+.rule-state code { font-size: var(--text-caption); }
 .rule-register { font-size: var(--text-body-sm); }
 
 .standard-state {

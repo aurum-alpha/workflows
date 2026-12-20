@@ -152,15 +152,27 @@ publishes under the `@aurum-alpha/*` scope. No brand file is committed here.
 - **Tokens and fonts.** Every page imports the package's `styles.css`. The
   site's own stylesheet holds layout, and reads every colour, font and size
   from a token.
+- **The chrome is the package's.** Every page's header is its `SiteHeader`,
+  on Midnight Brief, with the logo and the navigation as plain links. Every
+  footer is its `SiteFooter`, and its small print names the version and the
+  commit.
+- **A document is set as prose.** A rendered document sits inside
+  `.aa-prose`, and the package's prose stylesheet styles it. That gives the
+  measure, the heading and body faces, and the rule under each `h2`. A table
+  takes the DataTable's form, in a box that scrolls, so a wide table never
+  widens the page. The site writes no prose styles of its own.
 - **Components, rendered at build time.** The pages use the package's
-  document-tier React components: `Logo`, `Badge`, `Callout`, `Breadcrumbs`.
-  Astro renders them to HTML, and none is hydrated. The rules plugin renders
-  the same `Callout` and `Badge` to markup for each rule's state.
+  document-tier React components: `SiteHeader`, `SiteFooter`, `Badge`,
+  `Callout`, `Breadcrumbs`. Astro renders them to HTML, and none is
+  hydrated. The rules plugin renders the same `Callout` and `Badge` to
+  markup for each rule's state.
 - **The tiers keep the brand's signal meanings.** Gated is good, mixed is
   data, audit only is risk, and review only is a problem. A kind takes the
   strategy family, which no tier uses. Each mark meets 4.5:1 contrast.
-- **The files a page loads.** The build copies the logo lockups and the
-  fonts' licence texts from the installed package into its output. It
+- **The files a page loads.** The build copies brand files from the
+  installed package into its output. They are the logo lockups, the
+  favicons, the social image and the fonts' licence texts. Every page links
+  the favicons and names the social image as its `og:image`. The build
   removes any script that no built file loads, because Astro builds a
   renderer's client bundle even when nothing hydrates.
 

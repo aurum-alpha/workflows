@@ -11,6 +11,7 @@ import { pruneUnloadedScripts } from "./src/lib/prune.mjs";
 import { renderModel } from "./src/lib/model.mjs";
 import { rewriteLinks } from "./src/lib/links.mjs";
 import { annotateRules } from "./src/lib/rules.mjs";
+import { scrollTables } from "./src/lib/tables.mjs";
 
 // The base path is configuration: /workflows at the GitHub Pages address, and
 // / under a custom domain.
@@ -28,7 +29,7 @@ export default defineConfig({
   markdown: {
     processor: unified({
       remarkPlugins: [[rewriteLinks, { model, base }]],
-      rehypePlugins: [[annotateRules, { model, base }]],
+      rehypePlugins: [[annotateRules, { model, base }], scrollTables],
     }),
   },
 });

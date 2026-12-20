@@ -12,7 +12,7 @@ const entry = await getEntry("documents", "designs/README.md");
 const { Content } = entry ? await render(entry) : { Content: null };
 ---
 <Page title="Designs">
-  {Content ? <article class="document"><Content /></article> : <h1>Designs</h1>}
+  {Content ? <article class="document aa-prose"><Content /></article> : <h1>Designs</h1>}
   <h2>Every design</h2>
   <table>
     <thead>

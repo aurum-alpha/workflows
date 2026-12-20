@@ -1,0 +1,96 @@
+#!/usr/bin/env bash
+# Tests the split step of .github/workflows/job-osv-scan.yml, which routes a
+# pull request's --lockfile= arguments by whether the base branch has them.
+# The catalog's own CI never runs that job, so this is the one place the
+# script runs before it reaches the portfolio. It reads the script out of the
+# workflow, so what is tested is what ships.
+set -euo pipefail
+
+root="$(cd "$(dirname "$0")/.." && pwd)"
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+script="${work}/split.sh"
+python3 -I -S - "${root}/.github/workflows/job-osv-scan.yml" "$script" <<'PY'
+# Standard library only, as the catalog's other tools: the runner has no
+# YAML parser. The step is the one whose `id: split` precedes a `run: |`
+# block, and the block is every line indented deeper than `run:`.
+import sys
+lines = open(sys.argv[1]).read().split("\n")
+start = next(i for i, l in enumerate(lines) if l.strip() == "id: split")
+run = next(i for i in range(start, len(lines)) if lines[i].strip() == "run: |")
+indent = len(lines[run]) - len(lines[run].lstrip())
+body = []
+for l in lines[run + 1:]:
+    if l.strip() and len(l) - len(l.lstrip()) <= indent:
+        break
+    body.append(l)
+while body and not body[-1].strip():
+    body.pop()
+depth = min(len(l) - len(l.lstrip()) for l in body if l.strip())
+open(sys.argv[2], "w").write("\n".join(l[depth:] for l in body) + "\n")
+PY
+fails=0
+pass() { echo "  ok  $1"; }
+fail() { echo "FAIL  $1"; fails=$((fails + 1)); }
+
+# A base branch holding go.mod and client/pnpm-lock.yaml.
+base="${work}/base"
+mkdir -p "${base}/client"
+: > "${base}/go.mod"; : > "${base}/client/pnpm-lock.yaml"
+
+# split <scan-args>: run the step, leaving its outputs in $compared and $added
+# and its exit status in $rc.
+split() {
+  local out="${work}/out" log="${work}/log"
+  : > "$out"
+  rc=0
+  (cd "$work" && env -i PATH="$PATH" SCAN_ARGS="$1" BASE_DIR="base" GITHUB_OUTPUT="$out" \
+    bash "$script") > "$log" 2>&1 || rc=$?
+  compared="$(awk '/^compared<</{d=substr($0,11); f=1; next} f && $0==d {f=0} f' "$out")"
+  added="$(awk '/^added<</{d=substr($0,8); f=1; next} f && $0==d {f=0} f' "$out")"
+}
+
+expect() { # expect <name> <rc> <compared> <added>
+  if [ "$rc" = "$2" ] && [ "$compared" = "$3" ] && [ "$added" = "$4" ]; then pass "$1"; else
+    fail "$1"; printf '  rc=%s\n  compared=[%s]\n  added=[%s]\n' "$rc" "$compared" "$added"; cat "${work}/log"; fi
+}
+
+split $'--lockfile=./go.mod'
+expect "a lockfile on the base is compared" 0 "--lockfile=./go.mod" ""
+
+split $'--lockfile=./go.mod\n--lockfile=./ratelimit/postgrestest/go.mod'
+expect "a lockfile the pull request adds is scanned whole, the rest compared" 0 \
+  "--lockfile=./go.mod" "--lockfile=./ratelimit/postgrestest/go.mod"
+
+split $'--lockfile=./new/go.mod'
+expect "lockfiles all new: no comparison, so the scanner never walks the tree" 0 "" "--lockfile=./new/go.mod"
+
+split $'  --lockfile=./go.mod  \n\n--lockfile=./client/pnpm-lock.yaml'
+expect "blank lines and surrounding space are dropped" 0 \
+  $'--lockfile=./go.mod\n--lockfile=./client/pnpm-lock.yaml' ""
+
+split $'--lockfile=go.mod:./go.mod\n-L=pnpm-lock.yaml:./client/new.yaml'
+expect "a parse-as prefix is read past, and -L= is a lockfile" 0 \
+  "--lockfile=go.mod:./go.mod" "-L=pnpm-lock.yaml:./client/new.yaml"
+
+split $'--config=./osv-scanner.toml\n--lockfile=./go.mod\n--lockfile=./new/go.mod'
+expect "a flag goes with both scans" 0 \
+  $'--config=./osv-scanner.toml\n--lockfile=./go.mod' $'--config=./osv-scanner.toml\n--lockfile=./new/go.mod'
+
+split $'-r\n./'
+expect "no lockfile at all is the arguments as given" 0 $'-r\n./' ""
+
+split $'-r\n./\n--lockfile=./new/go.mod'
+expect "a recursive walk stays with the comparison and never joins the whole-file scan" 0 $'-r\n./' "--lockfile=./new/go.mod"
+
+split $'--lockfile\n./go.mod'
+expect "a path on its own line is refused, not guessed at" 1 "" ""
+
+split $'--lockfile='
+expect "a lockfile argument naming nothing is refused" 1 "" ""
+
+if [ "$fails" -gt 0 ]; then
+  echo "${fails} case(s) failed"
+  exit 1
+fi
+echo "PASS: every split case routes as it should"

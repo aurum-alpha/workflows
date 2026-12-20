@@ -148,6 +148,11 @@ jobs:
       - name: Test the go-caches script
         run: tools/test-go-caches
 
+      # job-osv-scan's split step routes every pull request's lockfiles, and
+      # that job never runs here, so its script is tested where it is written.
+      - name: Test job-osv-scan's lockfile split
+        run: tools/test-osv-scan-split
+
       # The catalog runs check-ci-conformance on itself, which has no
       # upstream_workflows, so the forks' exemption is tested here.
       - name: Test the fork exemption in check-ci-conformance

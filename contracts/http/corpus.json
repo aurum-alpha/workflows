@@ -285,7 +285,7 @@
         "request_id": "01923e8a-7f4e-7cc3-9a2b-3f8d2c1b0a99"
       },
       "valid": true,
-      "note": "the base is the product's, path included, and this standard names no host (HA3)"
+      "note": "the base is the product's, path included, and no schema fixes a host (HA3)"
     },
     {
       "id": "rfc9457-type-under-a-base-with-no-path-is-accepted",
@@ -626,7 +626,7 @@
       "expect": {
         "body.type": "about:blank, or https://example.com/problems, a slash and one slug"
       },
-      "note": "an answer that carries another domain names another organization in the product's errors, and HA9 makes that permanent (HA3)"
+      "note": "an answer that carries another domain names another organization in the product's errors (HA3)"
     },
     {
       "id": "a-missing-or-malformed-problem-type-base-fails-at-start-up",
@@ -634,7 +634,7 @@
       "expect": {
         "start_up": "fails each time, with a reason that names the base and what is wrong with it"
       },
-      "note": "a default would be released by the product that forgot the setting, and a released type never changes (HA3, HA9)"
+      "note": "a default would be released by the product that forgot the setting, and moving a released base costs every client a change (HA3)"
     },
     {
       "id": "every-answered-type-is-pinned-or-declared",

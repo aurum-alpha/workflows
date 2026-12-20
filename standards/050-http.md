@@ -163,13 +163,24 @@ reads from a failure, and how a `type` stays fixed.
 
 **The base belongs to the product that answers.** It is an absolute `https`
 URI, its path included. It has no query, no fragment and no trailing slash.
-The product gives it once, where it sets up its platform library. No standard
-and no library names a domain. A library has no default: a product that gives
-no base fails at start-up, and the failure says why.
+The product gives it once, where it sets up its platform library. No library
+names a domain. A library has no default: a product that gives no base fails
+at start-up, and the failure says why.
 
-**The base is part of every code**, and HA9 holds it as it holds the slug. It
-never changes from the first release that answers it. Every environment uses
-the same one, so a failure has one identifier in staging and in production.
+**An Aurum Alpha product has a default base.** It is
+`https://errors.aurumalpha.com/<product>`. A product that only Aurum Alpha's
+own people use can take `https://errors.aurumalpha.dev/<product>` instead. A
+product built for a client takes a base on the client's domain. The choice is
+each product's, so the library takes the base as a setting.
+
+**The base is part of every code.** Every environment uses the same one, so a
+failure has one identifier in staging and in production.
+
+**A base can move, for a reason.** A product that goes from internal to
+public is one, and a product that changes owner is another. The pull request
+that moves it states the reason. The move takes every type the product
+answers at once, and its own clients move in the same change. Each slug stays
+as it was, and HA9 holds it.
 
 **Services that share a base share one set of slugs.** A slug then names one
 failure across all of them. A service that needs a set of its own puts a
@@ -411,7 +422,8 @@ number out of `detail` is owed a member.
 
 **A code is immutable from the first release that answers it.**
 
-- **It is never renamed.** A new spelling is a new code.
+- **It is never renamed.** A new spelling is a new code. A base that moves
+  under HA3 takes every type with it, and renames no slug.
 - **Its meaning never changes.** It does not widen, narrow or move. A
   different meaning is a different type.
 - **Its status never changes.** A type answers with one status.
@@ -487,12 +499,16 @@ Per PC3, under [`contracts/http/`](../contracts/http/):
   number also needs one allocator across every service. A URI is already
   namespaced by its base. A slug reads in a log line and a
   screenshot without a lookup table.
-- **One base for every product, fixed here.** Each product then answers with a
-  domain it does not own. A product handed to a client keeps the old owner's
-  name in every error, and HA9 stops it from changing.
+- **One base for every product, fixed here.** A product built for a client
+  then answers with a domain its owner does not hold. An internal product and
+  a public one could not differ. HA3 names a default and leaves the choice to
+  the product.
+- **A base that never changes.** A product goes public, or changes owner. Its
+  errors would then name the wrong domain for good. A move is rare, and HA3
+  asks for its reason.
 - **A default base in the library.** A product that forgets the setting
-  releases the default. A start-up failure costs one restart. A released base
-  is permanent.
+  releases the default. A start-up failure costs one restart. Moving a
+  released base costs every client a change.
 - **A service segment the library adds.** A product with one service carries a
   segment that tells a caller nothing. A product that wants one writes it in
   its base.

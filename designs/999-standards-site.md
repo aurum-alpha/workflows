@@ -213,7 +213,10 @@ library conforms. The implementation page says so in its first paragraph.
 - `site/` is a Node unit. It carries its own `.node-version`, exact pins and
   the canonical script names.
 - The build is a catalog job, `job-build-js-astro.yml`. The command it owns
-  is `astro build`.
+  is `astro build`. The site's configuration runs
+  `tools/render-standards-model` before anything renders. That one command
+  derives the model and builds the pages, and a finding of the model tool
+  fails it.
 - The publish is a catalog job, `job-pages-publish.yml`. It uploads the
   directory the build job made and deploys it to GitHub Pages.
 - Both are called from `ci.yml`. The build runs on every pull request, so a
@@ -287,7 +290,7 @@ request for each step:
 1. The ledger's closed vocabulary and the row ids, each a gate. Built.
 2. `tools/render-standards-model` and the model schema. Built.
 3. `site/` with the home page, the standard pages and the ledger page, built
-   in `ci.yml` and not yet deployed.
+   in `ci.yml` and not yet deployed. Built.
 4. The publish job, Pages enabled, and the Enforcement column removed from
    the index.
 5. The contract, RFC, catalog, solutions and designs pages.

@@ -1,0 +1,16 @@
+{
+  "name": "@aurum-alpha/standards-site",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The standards site: the standards rendered, with the state of every rule, built from this repository at one commit.",
+  "license": "MIT",
+  "type": "module",
+  "packageManager": "pnpm@10.34.6",
+  "scripts": {
+    "build": "astro build"
+  },
+  "devDependencies": {
+    "@astrojs/markdown-remark": "7.4.0",
+    "astro": "7.5.2"
+  }
+}

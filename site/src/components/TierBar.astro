@@ -1,0 +1,18 @@
+---
+// A standard's rows by tier, as a bar. Each segment carries its tier and
+// count as text, so the bar does not depend on colour alone.
+import { tierCounts } from "../lib/state.mjs";
+import { tierClass } from "../lib/rules.mjs";
+
+const { rows } = Astro.props;
+const counts = tierCounts(rows).filter((c) => c.count);
+const total = rows.length;
+const label = counts.map((c) => `${c.count} ${c.tier}`).join(", ");
+---
+{total ? (
+  <div class="tier-bar" role="img" aria-label={label} title={label}>
+    {counts.map((c) => (
+      <span class={tierClass(c.tier)} style={`flex-grow: ${c.count}`}>{c.count}</span>
+    ))}
+  </div>
+) : <span class="muted">no ledger rows</span>}

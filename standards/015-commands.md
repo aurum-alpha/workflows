@@ -122,6 +122,7 @@ tool. The document then keeps working when the tool's flags move.
 | `dev:client` | `vite dev` | the package builds a client |
 | `dev:server` | `NODE_ENV=development tsx watch server/index.ts` | the package has a Node server |
 | `build` | `vite build` | `job-build-js-vite` |
+| `build` | `astro build` | `job-build-js-astro`, for a static site |
 | `build:server` | `esbuild server/index.ts --platform=node --bundle --packages=external --format=esm --define:process.env.NODE_ENV='"production"' --outfile=dist/index.js` | `job-build-js-esbuild` |
 | `build:lib` | `tsc -b tsconfig.build.json` | `job-build-ts-lib` |
 | `start` | `NODE_ENV=production node dist/index.js` | the package has a Node server |

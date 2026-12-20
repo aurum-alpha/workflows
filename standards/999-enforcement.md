@@ -247,6 +247,7 @@ Rules from [`000-platform.md`](000-platform.md).
 | PC1 | An opinion is a contract, never a tool | convention | — resists honestly | **review only** |
 | PC2 | Standard protocol first, profile second, internal contract last | convention | — resists honestly | **review only** |
 | PC3 | A contract is stated in artifacts, not prose alone | convention | `check-contract-artifacts` (proposed) | **review only** |
+| PC3b | A corpus names the standard it serves | convention | `check-contract-conformance`, from `job-contract-conformance`: every file holding a case carries `standard` as three digits, and in this repository the number names a file under `standards/` | gated |
 | PC4 | Gates check the boundary, never the implementation | convention | `job-contract-conformance` is the shape: it validates instances against schemas and loads fixtures, and reads no implementation's source; the behaviour half of every corpus runs in the product's own suite. Whether a new gate reads an implementation resists a checker, and is the review question on each new gate | **review only** |
 | PC5 | A package conforms to the spec, never the reverse | convention | corpus run + manifest check in package CI (proposed) | **review only** |
 | PC6 | Contracts evolve additively | requirement | `check-contract-evolution` (proposed) | **review only** |

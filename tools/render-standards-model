@@ -282,7 +282,7 @@ def contracts(model: Model, index: list[dict]) -> tuple[list[dict], list[dict]]:
             for named in judged_by:
                 if named != "description" and named not in parts:
                     model.find(rel, f"judged_by names part '{named}', and the corpus has no such part")
-            corpora.append({"path": rel, "parts": [
+            corpora.append({"path": rel, "standard": data.get("standard"), "parts": [
                 {"name": name, "judged": "schema" if name in judged_by else "implementation"}
                 for name in parts]})
             for name, part in parts.items():
@@ -297,9 +297,15 @@ def contracts(model: Model, index: list[dict]) -> tuple[list[dict], list[dict]]:
                         "rfc": rfc if isinstance(rfc, list) else [rfc],
                         "judged": "schema" if name in judged_by else "implementation",
                     })
+        # A corpus names its standard (check-contract-conformance holds the
+        # form). A directory with no corpus, or none naming one, falls back to
+        # the standard that shares its slug.
+        named = sorted({c["standard"] for c in corpora if c["standard"]})
+        if len(named) > 1:
+            model.find(rel_dir, f"its corpora name different standards: {', '.join(named)}")
         found.append({
             "directory": rel_dir,
-            "standard": by_slug.get(directory.name),
+            "standard": named[0] if named else by_slug.get(directory.name),
             "schemas": schemas,
             "files": files,
             "corpora": corpora,

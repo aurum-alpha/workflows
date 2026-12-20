@@ -254,6 +254,39 @@ def run_schemas(contracts: pathlib.Path) -> list[str]:
     return findings
 
 
+STANDARD_NUMBER = re.compile(r"\d{3}")
+
+
+def run_corpus_standards(contracts: pathlib.Path, root: pathlib.Path | None) -> list[str]:
+    """A corpus names the standard it serves, in `standard`, as the
+    standard's three-digit number. A corpus is any file here holding a case:
+    the definition check-corpus-coverage reads. Where the standards sit
+    beside the contracts, as in the catalog, the number names one of them.
+    A repository that vendors the contracts carries no standards, and there
+    the form is all that can be checked."""
+    findings: list[str] = []
+    standards = root / "standards" if root is not None else None
+    for path in sorted(contracts.rglob("*.json")):
+        if path.name.endswith(".schema.json"):
+            continue
+        try:
+            data = load_json(path)
+        except json.JSONDecodeError:
+            continue  # run_corpus_ids reports it.
+        if not isinstance(data, dict):
+            continue
+        if not any(isinstance(v, list) and any(case_name(c) for c in v) for v in data.values()):
+            continue
+        rel = rel_to(contracts, path)
+        number = data.get("standard")
+        if not isinstance(number, str) or not STANDARD_NUMBER.fullmatch(number):
+            findings.append(f"{rel}: a corpus names its standard in `standard`, as a three-digit "
+                            f"string such as \"050\"; got {number!r}")
+        elif standards is not None and standards.is_dir() and not any(standards.glob(f"{number}-*.md")):
+            findings.append(f"{rel}: `standard` is {number!r}, and no standards/{number}-*.md exists")
+    return findings
+
+
 def resolve_ref(
     contracts: pathlib.Path,
     source: pathlib.Path,
@@ -1202,6 +1235,7 @@ def run_all(contracts: pathlib.Path, root: pathlib.Path | None = None) -> tuple[
     """Everything the checker proves about one contracts tree, and the ok line."""
     registry, schemas = registry_for(contracts)
     findings = run_schemas(contracts) + run_corpus_ids(contracts) + run_rfc_labels(contracts)
+    findings.extend(run_corpus_standards(contracts, root))
     findings.extend(run_problem_register(contracts))
     judged_findings, lines, total = judge_all(contracts, registry, schemas)
     findings.extend(judged_findings)
@@ -1277,6 +1311,14 @@ def self_test() -> int:
             "duplicate-id fixture did not refuse the repeated id "
             f"(got {dups or ['no findings']})"
         )
+
+    unnamed, _ = run_all(contracts_of("no-standard"))
+    if not any("a corpus names its standard" in finding for finding in unnamed):
+        failures.append(f"no-standard fixture did not refuse the corpus with no `standard` (got {unnamed or ['no findings']})")
+
+    unknown, _ = run_all(contracts_of("unknown-standard"), SELF_TEST / "unknown-standard")
+    if not any("no standards/051-*.md exists" in finding for finding in unknown):
+        failures.append(f"unknown-standard fixture did not refuse the number no standard carries (got {unknown or ['no findings']})")
 
     label, _ = run_all(contracts_of("bad-rfc-label"))
     if not any("rfc label '9457'" in finding for finding in label):

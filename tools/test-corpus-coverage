@@ -1,0 +1,124 @@
+#!/usr/bin/env python3
+"""Tests check-corpus-coverage, and the report its --report flag writes.
+
+Each case builds a small repository in a throwaway directory: a contracts/ANSWERS,
+a vendored corpus, a manifest and a test file naming some of the corpus's case
+ids. Then it runs the checker and asserts the exit code and, where a report is
+written, that contracts/platform/conformance-report.schema.json accepts it and
+that it says what the checker decided.
+
+Run:   tools/test-corpus-coverage
+Exit:  0 every case passed, 1 a case failed
+"""
+from __future__ import annotations
+
+import json
+import os
+import pathlib
+import subprocess
+import sys
+import tempfile
+from importlib.machinery import SourceFileLoader
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+TOOL = ROOT / "tools" / "check-corpus-coverage"
+SCHEMA = json.loads((ROOT / "contracts" / "platform" / "conformance-report.schema.json").read_text(encoding="utf-8"))
+# The model tool's validator, so the test needs nothing installed.
+model_tool = SourceFileLoader("render_standards_model", str(ROOT / "tools" / "render-standards-model")).load_module()
+
+CORPUS = {
+    "contract": "http",
+    "standard": "050",
+    "schemaVersion": 1,
+    "validity": [{"id": "case-one", "valid": True}, {"id": "case-two", "valid": False}],
+    "behaviour": [{"case": "case-three"}],
+}
+failures = 0
+
+
+def repository(into: pathlib.Path, named: list[str], version: str | None) -> pathlib.Path:
+    repo = into / "module"
+    (repo / "contracts" / "http").mkdir(parents=True)
+    (repo / "contracts" / "http" / "corpus.json").write_text(json.dumps(CORPUS), encoding="utf-8")
+    (repo / "contracts" / "ANSWERS").write_text("http/corpus.json  # the HTTP corpus\n", encoding="utf-8")
+    (repo / "go.mod").write_text("module example.com/module\n", encoding="utf-8")
+    body = "\n".join(f'func Test_{i.replace("-", "_")}(t *testing.T) {{ run(t, "{i}") }}' for i in named)
+    (repo / "corpus_test.go").write_text(f"package module\n\n{body}\n", encoding="utf-8")
+    if version is not None:
+        (repo / ".version").write_text(f"{version}\n", encoding="utf-8")
+    git = ["git", "-C", str(repo), "-c", "user.name=test", "-c", "user.email=test@example.invalid"]
+    subprocess.run(git[:3] + ["init", "-q"], check=True)
+    subprocess.run(git + ["add", "-A"], check=True)
+    subprocess.run(git + ["commit", "-q", "-m", "fixture"], check=True)
+    return repo
+
+
+def case(name: str, named: list[str], want_rc: int, *, version: str | None = "1.4.0",
+         report: bool = True, repository_arg: str | None = "aurum-alpha/example",
+         want_not_named: list[str] | None = None, want_text: str = "") -> None:
+    global failures
+    with tempfile.TemporaryDirectory() as tmp:
+        root = pathlib.Path(tmp)
+        repo = repository(root, named, version)
+        out = root / "conformance.json"
+        args = [sys.executable, str(TOOL), "--root", str(root), "--repo", "module"]
+        if report:
+            args += ["--report", str(out)]
+        if repository_arg is not None:
+            args += ["--repository", repository_arg]
+        env = {k: v for k, v in os.environ.items() if k != "GITHUB_REPOSITORY"}
+        run = subprocess.run(args, capture_output=True, text=True, env=env)
+        output = run.stdout + run.stderr
+        problems = []
+        if run.returncode != want_rc:
+            problems.append(f"exit {run.returncode}, want {want_rc}")
+        if want_text and want_text not in output:
+            problems.append(f"output lacks {want_text!r}")
+        if want_not_named is not None:
+            if not out.is_file():
+                problems.append("no report written")
+            else:
+                written = json.loads(out.read_text(encoding="utf-8"))
+                errors = model_tool.validate(written, SCHEMA, SCHEMA)
+                problems += [f"schema: {e}" for e in errors]
+                head = subprocess.run(["git", "-C", str(repo), "rev-parse", "HEAD"],
+                                      capture_output=True, text=True).stdout.strip()
+                corpus = written["corpora"][0] if written.get("corpora") else {}
+                expected = {
+                    "repository": "aurum-alpha/example",
+                    "version": version if version is not None else "dev",
+                    "commit": head,
+                    "path": "http/corpus.json",
+                    "not_named": want_not_named,
+                    "named": [i for i in ("case-one", "case-two", "case-three") if i not in want_not_named],
+                }
+                actual = {**{k: written.get(k) for k in ("repository", "version", "commit")},
+                          **{k: corpus.get(k) for k in ("path", "not_named", "named")}}
+                for key, value in expected.items():
+                    if actual[key] != value:
+                        problems.append(f"report {key} is {actual[key]!r}, want {value!r}")
+        elif report and out.exists() and want_rc == 2:
+            problems.append("a report was written by a run that could not ask")
+    if problems:
+        failures += 1
+        print(f"  FAIL {name}: {'; '.join(problems)}\n{output}")
+    else:
+        print(f"  ok   {name}")
+
+
+case("every case named: exit 0, and the report lists none unnamed",
+     ["case-one", "case-two", "case-three"], 0, want_not_named=[])
+case("a case no test names: exit 1, and the report lists it",
+     ["case-one", "case-three"], 1, want_not_named=["case-two"])
+case("a repository with no .version reports dev",
+     ["case-one", "case-two", "case-three"], 0, version=None, want_not_named=[])
+case("the verdict without --report is unchanged",
+     ["case-one"], 1, report=False, want_text="'case-three' is named by no test")
+case("a report with no repository to name could not ask",
+     ["case-one", "case-two", "case-three"], 2, repository_arg=None,
+     want_text="--report needs --repository")
+
+if failures:
+    print(f"FAIL  test-corpus-coverage: {failures} case(s) failed")
+    sys.exit(1)
+print("ok  test-corpus-coverage")

@@ -1,5 +1,6 @@
 {
   "contract": "auth",
+  "standard": "060",
   "schemaVersion": 1,
   "description": "Conformance corpus for standards/060-auth.md. 'validity': the value must validate (or fail) against the named schema root, the client identity document or the session grants view. The AU2 access token has no root here on purpose — its shape is RFC 9068's and this repository describes none of it, so every claim about the token is a live case under 'behaviour'. 'behaviour': black-box cases a live deployment must satisfy. An implementation passes the whole file or names the case it fails. Where a behaviour case names a 'code', a 'reason', a 'slug' or an 'audit' action, the value is the vocabulary's (contracts/platform/vocabulary.json) and an implementation reproduces it exactly.",
   "judged_by": {

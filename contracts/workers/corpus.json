@@ -1,5 +1,6 @@
 {
   "contract": "workers",
+  "standard": "035",
   "schemaVersion": 1,
   "description": "The conformance corpus for standards/035-workers.md. One part, 'one_shot', judged by running a repository's one-shot worker image against a job runtime: each case states the situation the worker is started in and the exit code, the run outcome recorded (or 'none' when no run row is written), and any further observable the worker must produce. Cases that start the same key twice list one expectation per start, in order.",
   "one_shot": [

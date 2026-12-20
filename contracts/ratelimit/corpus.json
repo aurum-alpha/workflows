@@ -1,5 +1,6 @@
 {
   "contract": "ratelimit",
+  "standard": "085",
   "schemaVersion": 1,
   "description": "The conformance corpus for designs/085-rate-limiting.md. Three parts, each judged by running an implementation; no schema decides them. 'periods' turns a limit's ISO 8601 period into whole milliseconds: weeks, days, hours, minutes and seconds to three decimals, with a day as 86400 seconds. A period with years or months, finer than a millisecond, or zero, is refused. 'counting' is GCRA. T is the period over the count, rounded up to a whole millisecond, and tau is T times the burst, which is the count when absent. Each case starts from 'stored', the counter's instant or null, and applies each take at 'at' in order. Instants are whole milliseconds since the Unix epoch. A take expects 'admitted', the instant the counter holds after it, and on a refusal 'wait_ms' and 'retry_after' in whole seconds. 'counter_keys' derives the counter key. The part counted follows key_by and its fallbacks, and the value is normalised. The counter is lowercase hex HMAC-SHA-256 keyed by the UTF-8 bytes of 'secret' over the name, 0x00, the part, 0x00 and the value, each as UTF-8. 'message_hex' is that message, so a mismatch shows whether the bytes or the HMAC differ. ipv6_prefix is 64 when absent. A key limit with no key refuses to run, and the case says so as 'refused'.",
   "periods": [

@@ -1,5 +1,6 @@
 {
   "contract": "workers",
+  "standard": "035",
   "schemaVersion": 1,
   "description": "standards/035-workers.md WK5 as data: what the platform's runner must do to start a one-shot worker, stated as seven verbs, each with the declaration fields (057 JB3) it consumes and the setting that satisfies it in each runner the standard names. The platform builds no runner; a renderer (WK6) targets this file and a checker reads it. A runner is admitted by satisfying every verb; a runtime whose runner cannot is not a runtime the platform deploys one-shots on.",
   "verbs": [

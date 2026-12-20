@@ -78,6 +78,11 @@ jobs:
       - name: Test the standards model
         run: tools/test-render-standards-model
 
+      # The corpus coverage gate runs in every module's CI, never here: no
+      # module lives in this repository. Its report is what the site reads.
+      - name: Test the corpus coverage check and its report
+        run: tools/test-corpus-coverage
+
       # #126 renamed a checker and left job-ci-conformance.yml invoking the
       # old path, and nothing noticed until a caller hit exit 127. This is the
       # cheapest possible check for that, and it lives here rather than in a

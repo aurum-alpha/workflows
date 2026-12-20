@@ -111,17 +111,18 @@
       "additionalProperties": false,
       "properties": {
         "directory": { "$ref": "#/$defs/path" },
-        "standard": { "type": ["string", "null"], "pattern": "^[0-9]{3}$", "description": "The standard whose slug the directory shares, or null." },
+        "standard": { "type": ["string", "null"], "pattern": "^[0-9]{3}$", "description": "The standard its corpora name, or else the standard whose slug the directory shares, or null." },
         "schemas": { "type": "array", "items": { "$ref": "#/$defs/path" } },
         "files": { "type": "array", "items": { "$ref": "#/$defs/path" }, "description": "Every other file in the directory." },
         "corpora": {
           "type": "array",
           "items": {
             "type": "object",
-            "required": ["path", "parts"],
+            "required": ["path", "standard", "parts"],
             "additionalProperties": false,
             "properties": {
               "path": { "$ref": "#/$defs/path" },
+              "standard": { "type": ["string", "null"], "pattern": "^[0-9]{3}$", "description": "The corpus's own `standard` member." },
               "parts": {
                 "type": "array",
                 "items": {

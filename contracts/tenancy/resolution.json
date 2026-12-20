@@ -1,5 +1,6 @@
 {
   "contract": "tenancy",
+  "standard": "060",
   "schemaVersion": 1,
   "description": "The resolution corpus for standards/060-auth.md AU8 and standards/092-tenant-hostnames.md TH1-TH3: the artifact that makes one active grant per session enforceable from one source across every implementation. An implementation loads 'scopeContainment', 'hosts', 'grants' and 'bindings', then answers every case in 'resolve', 'switch' and 'view' and reproduces each expected outcome, and refuses every case in 'rejections'. A session names a subject and, under host_names_tenant, the host the request arrived on. A policy names whether a subject holds more than one grant and whether the active one changes inside a session. A view case carrying 'scopeNames' is the ScopeNames port's answer, scope to name, and a case without it is a product that supplies no port. A view case's option lists its role and scope, and its scope_name where the view carries one; an option listing no scope_name is one whose wire option has no such member. Every case's expected outcome is the standard's, never an implementation's.",
   "fixture": {

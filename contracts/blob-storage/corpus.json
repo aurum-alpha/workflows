@@ -1686,5 +1686,6 @@
     }
   ],
   "contract": "blob-storage",
+  "standard": "026",
   "schemaVersion": 1
 }

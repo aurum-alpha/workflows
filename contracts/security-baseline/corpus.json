@@ -1,5 +1,6 @@
 {
   "contract": "security-baseline",
+  "standard": "085",
   "schemaVersion": 1,
   "description": "The conformance corpus for standards/085-security-baseline.md. Four parts. 'headers' is judged by applying response-headers.json to a response: each case names its class, the headers as sent (names case-insensitive), whether the OpenAPI document declares the endpoint public, and the exact set of findings a checker must report; an empty set is acceptance. Two cases are detectors: 'x-frame-options-without-frame-ancestors-rejected' fails a checker that lets X-Frame-Options satisfy the framing requirement, and 'hsts-without-include-subdomains-rejected' fails a checker that tests HSTS for presence and max-age alone. 'from-lines' is judged by running SB1's checker over a Dockerfile given as an array of lines: the findings are '<line number>:<finding>' and an empty list is acceptance; one case is a detector, 'second-stage-unpinned-rejected', which fails a checker that reads only the first FROM. 'scan-acceptance' is judged two ways: 'valid' by acceptance.schema.json (an 'entry' against #/$defs/entry, a 'file' against the whole schema), and where 'today' is given, by the calendar checks SB2 states: an entry past its expiry, and a window over ninety days, are findings. 'security-md' is judged by security-md.schema.json alone.",
   "judged_by": {

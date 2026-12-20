@@ -101,8 +101,8 @@ last loose cells and gate their form. "Changes to the sources" lists each one.
 | Pin | group, name, an exact version or a floor and a ceiling, `same_as` | `dependency-versions.json` |
 
 The model also carries the commit and the `.version` it was built from. It
-carries no count. A contract's standard is the standard whose slug its
-directory shares, until change 4 gives each corpus a `standard` field.
+carries no count. A contract's standard is the one its corpora name. A
+directory with no corpus takes the standard whose slug it shares.
 
 The model's shape is a schema at `site/model.schema.json`. The model tool
 validates its own output against it. A document the tool cannot parse is a
@@ -255,9 +255,9 @@ them after they land, because nothing can drift.
 3. **Every ledger row carries an id that is unique in the ledger.** The
    charter states the form, and the table below repeats it.
    `tools/check-rule-kinds` holds it.
-4. **A corpus names its standard.** Each corpus carries `contract` today. It
-   gains `standard`, the document number. Most contract directories share a
-   slug with a standard, and `tenancy` shares none.
+4. **A corpus names its standard.** Beside `contract`, each corpus carries
+   `standard`, the document number. Most contract directories share a slug
+   with a standard, and `tenancy` and `ratelimit` share none.
    `tools/check-contract-conformance` holds it.
 5. **`tools/check-corpus-coverage` gains `--report`.** The verdict does not
    change. The tool writes what it already decides.
@@ -302,7 +302,7 @@ request for each step:
    the index. Built.
 5. The contract, RFC, catalog, solutions and designs pages. Built.
 6. The `standard` field on each corpus, the `--report` flag and the report
-   schema.
+   schema. Built.
 7. The implementation pages.
 8. The `rules` list on each case, and the cases shown for each rule.
 9. Every review-only row rewritten to the proposed-gate form, and that form

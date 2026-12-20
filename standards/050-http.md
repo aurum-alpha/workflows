@@ -196,11 +196,15 @@ another product's type.
 
 **The statuses answered `about:blank` are in the register too.** Its
 `about_blank` list names each status where the code is the whole story. They
-are an unrouted path, an unserved method, a body or a query over the bound, an
-undeclared media type and a rate limit. A binding or an edge answers one of them as
-`about:blank`, with the status phrase as the title, per RFC 9457 section
-4.2.1. No service invents a slug for one. A class of a service's own with one
-of those statuses, such as a resource that does not exist, keeps its own type.
+are an unrouted path, an unserved method, a body or a query over the bound,
+and an undeclared media type. They are also a rate limit, and a server
+temporarily unable to handle the request. Each keeps the meaning its RFC
+gives the status.
+
+A binding or an edge answers one of them as `about:blank`, with the status
+phrase as the title, per RFC 9457 section 4.2.1. No service invents a slug for
+one. A class of a service's own with one of those statuses, such as a resource
+that does not exist, keeps its own type.
 
 SC2's redaction rule applies.
 

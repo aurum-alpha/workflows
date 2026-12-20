@@ -41,12 +41,48 @@ export function rootOf(base) {
   return base.endsWith("/") ? base : `${base}/`;
 }
 
-// The page that renders a document, or undefined for a document the site does
-// not render yet. The charter is the home page. The ledger document renders
-// like any standard, footnotes and all; the ledger page is the rows filtered.
-export function pageFor(model, document, base) {
+// The page that renders a file, or undefined for a file the site does not
+// render. The charter is the home page. The ledger document renders like any
+// standard, footnotes and all; the ledger page is the rows filtered. A
+// contract's page shows its schemas and corpora, so a link to one of them, or
+// to the contract's directory, lands there. A catalog job lands on its row.
+export function pageFor(model, path, base) {
   const root = rootOf(base);
-  if (document === "README.md") return root;
-  const standard = model.standards.find((s) => s.document === document);
-  return standard ? `${root}standards/${standard.slug}/` : undefined;
+  if (path === "README.md") return root;
+  const standard = model.standards.find((s) => s.document === path);
+  if (standard) return `${root}standards/${standard.slug}/`;
+  const register = model.registers.find((r) => r.document === path);
+  if (register) return `${root}solutions/${slugOf(register.document)}/`;
+  if (path === "designs/README.md" || path === "designs") return `${root}designs/`;
+  if (path === "solutions") return `${root}solutions/`;
+  if (path === "contracts") return `${root}contracts/`;
+  const design = model.designs.find((d) => d.document === path);
+  if (design) return `${root}designs/${design.slug}/`;
+  const contract = model.contracts.find((c) => c.directory === path);
+  if (contract) return `${root}contracts/${contractName(contract)}/`;
+  const holder = model.contracts.find((c) => c.schemas.includes(path) || c.corpora.some((k) => k.path === path));
+  if (holder) return `${root}contracts/${contractName(holder)}/#${fileAnchor(path)}`;
+  const job = model.jobs.find((j) => j.file === path);
+  if (job) return `${root}catalog/#${job.name}`;
+  return undefined;
+}
+
+// solutions/032-secrets.md -> secrets
+export function slugOf(document) {
+  return document.split("/").pop().replace(/\.md$/, "").replace(/^\d+-/, "");
+}
+
+// contracts/http -> http
+export function contractName(contract) {
+  return contract.directory.split("/").pop();
+}
+
+// The anchor a schema or corpus carries on its contract's page.
+export function fileAnchor(path) {
+  return `file-${path.split("/").pop().replace(/[^a-z0-9]+/gi, "-").toLowerCase()}`;
+}
+
+// The anchor a case carries on its contract's page.
+export function caseAnchor(id) {
+  return `case-${id}`;
 }

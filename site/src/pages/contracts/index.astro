@@ -1,0 +1,48 @@
+---
+// Every contract directory: the standard it serves, its schemas, its corpora
+// and how many cases each half decides.
+import Page from "../../layouts/Page.astro";
+import { contractName, loadModel, rootOf } from "../../lib/model.mjs";
+import { standardLink } from "../../lib/contracts.mjs";
+
+const model = loadModel();
+const base = import.meta.env.BASE_URL;
+const root = rootOf(base);
+const count = (contract, judged) =>
+  model.cases.filter((c) => c.contract === contract.directory && c.judged === judged).length;
+---
+<Page title="Contracts" wide>
+  <h1>Contracts</h1>
+  <p>
+    Each directory under <code>contracts/</code> holds the schemas and corpora
+    of one standard. A case is decided by a schema, which the catalog's own CI
+    runs, or by an implementation, which each library's tests run.
+  </p>
+  <table>
+    <thead>
+      <tr>
+        <th scope="col">Contract</th>
+        <th scope="col">Standard</th>
+        <th scope="col" class="num">Schemas</th>
+        <th scope="col" class="num">Corpora</th>
+        <th scope="col" class="num">Cases a schema decides</th>
+        <th scope="col" class="num">Cases an implementation decides</th>
+      </tr>
+    </thead>
+    <tbody>
+      {model.contracts.map((contract) => {
+        const standard = standardLink(model, contract, base);
+        return (
+          <tr>
+            <td><a href={`${root}contracts/${contractName(contract)}/`}><code>{contract.directory}</code></a></td>
+            <td>{standard ? <a href={standard.href}>{standard.text}</a> : <span class="muted">none</span>}</td>
+            <td class="num">{contract.schemas.length}</td>
+            <td class="num">{contract.corpora.length}</td>
+            <td class="num">{count(contract, "schema")}</td>
+            <td class="num">{count(contract, "implementation")}</td>
+          </tr>
+        );
+      })}
+    </tbody>
+  </table>
+</Page>

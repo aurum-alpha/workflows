@@ -1,0 +1,29 @@
+---
+// The designs directory's own README, then every design and its status.
+import { getEntry, render } from "astro:content";
+import Page from "../../layouts/Page.astro";
+import { loadModel, rootOf } from "../../lib/model.mjs";
+
+const model = loadModel();
+const root = rootOf(import.meta.env.BASE_URL);
+const entry = await getEntry("documents", "designs/README.md");
+const { Content } = entry ? await render(entry) : { Content: null };
+---
+<Page title="Designs">
+  {Content ? <article class="document"><Content /></article> : <h1>Designs</h1>}
+  <h2>Every design</h2>
+  <table>
+    <thead>
+      <tr><th scope="col">#</th><th scope="col">Design</th><th scope="col">Status</th></tr>
+    </thead>
+    <tbody>
+      {model.designs.map((design) => (
+        <tr>
+          <td><code>{design.number}</code></td>
+          <td><a href={`${root}designs/${design.slug}/`}>{design.title}</a></td>
+          <td><span class={`status status-${design.status}`}>{design.status}</span></td>
+        </tr>
+      ))}
+    </tbody>
+  </table>
+</Page>

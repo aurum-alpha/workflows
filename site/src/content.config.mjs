@@ -7,7 +7,7 @@ export const collections = {
   documents: defineCollection({
     loader: glob({
       base: "..",
-      pattern: ["README.md", "AGENTS.md", "standards/*.md"],
+      pattern: ["README.md", "AGENTS.md", "standards/*.md", "solutions/*.md", "designs/*.md"],
       // The id is the document's path, so a page finds its document by the
       // path the model names.
       generateId: ({ entry }) => entry,

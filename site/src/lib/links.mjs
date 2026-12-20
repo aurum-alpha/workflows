@@ -33,7 +33,9 @@ export function rewriteLinks({ model, base }) {
       const page = pageFor(model, target, base);
       const anchor = fragment ? `#${fragment}` : "";
       if (page && node.type !== "image") {
-        node.url = `${page}${anchor}`;
+        // A page that already names an anchor, a schema on its contract's
+        // page, keeps it: the link's own fragment points into the file.
+        node.url = page.includes("#") ? page : `${page}${anchor}`;
       } else {
         const kind = node.type === "image" ? "raw" : statSync(absolute).isDirectory() ? "tree" : "blob";
         node.url = `${github}/${kind}/${model.commit}/${target}${anchor}`;

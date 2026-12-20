@@ -2,7 +2,7 @@
 // kind, and each of its ledger rows with the row's tier and mechanism
 // (designs/999-standards-site.md, "The pages").
 import { relative, sep } from "node:path";
-import { repoRoot, rootOf } from "./model.mjs";
+import { repoRoot, rootOf, slugOf } from "./model.mjs";
 import { inline } from "./inline.mjs";
 
 // A numbered rule's heading, as tools/check-rule-kinds reads it.
@@ -25,6 +25,12 @@ function ruleId(document, heading) {
   if (document === "AGENTS.md") return /^\d+$/.test(id) ? `A${id}` : undefined;
   if (/^\d+$/.test(id)) return document === "standards/010-ci.md" ? id : undefined;
   return id;
+}
+
+// The registers that cite a rule (designs/999-standards-site.md: each register
+// is linked from the rules it cites).
+function registersFor(model, id) {
+  return model.registers.filter((register) => register.rules.includes(id));
 }
 
 export function tierClass(tier) {
@@ -57,6 +63,14 @@ export function annotateRules({ model, base }) {
                 ]),
                 { type: "text", value: " " },
                 el("span", { className: ["mechanism"] }, inline(row.mechanism)),
+              ]),
+            ),
+            ...registersFor(model, id).map((register) =>
+              el("p", { className: ["rule-register"] }, [
+                { type: "text", value: "Acceptable solutions: " },
+                el("a", { href: `${rootOf(base)}solutions/${slugOf(register.document)}/` }, [
+                  { type: "text", value: register.title.replace(/^Acceptable solutions: /, "") },
+                ]),
               ]),
             ),
           ]);

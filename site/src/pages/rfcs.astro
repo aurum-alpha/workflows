@@ -1,0 +1,50 @@
+---
+// Every RFC a case labels, by section, with the cases that assert it.
+import Page from "../layouts/Page.astro";
+import { caseAnchor, contractName, loadModel, rootOf } from "../lib/model.mjs";
+import { bySection, parseRfc, rfcAnchor, rfcUrl } from "../lib/contracts.mjs";
+
+const model = loadModel();
+const root = rootOf(import.meta.env.BASE_URL);
+const groups = new Map();
+for (const c of model.cases) {
+  for (const label of c.rfc) {
+    const parsed = parseRfc(label);
+    if (!groups.has(parsed.rfc)) groups.set(parsed.rfc, { ...parsed, sections: new Map() });
+    const sections = groups.get(parsed.rfc).sections;
+    if (!sections.has(parsed.section)) sections.set(parsed.section, []);
+    sections.get(parsed.section).push(c);
+  }
+}
+const rfcs = [...groups.values()].sort((a, b) => Number(a.number) - Number(b.number));
+const caseHref = (c) => {
+  const contract = model.contracts.find((k) => k.directory === c.contract);
+  return `${root}contracts/${contractName(contract)}/#${caseAnchor(c.id)}`;
+};
+---
+<Page title="RFC index">
+  <h1>RFC index</h1>
+  <p>
+    Every RFC section a corpus case names in its <code>rfc</code> list, with
+    the cases that assert it.
+  </p>
+  {rfcs.length ? null : <p class="muted">No case names an RFC.</p>}
+  {rfcs.map((rfc) => (
+    <section id={rfcAnchor(rfc.rfc)}>
+      <h2>{rfc.number ? <a href={rfcUrl({ number: rfc.number, section: "" })}>{rfc.rfc}</a> : rfc.rfc}</h2>
+      <table>
+        <thead>
+          <tr><th scope="col">Section</th><th scope="col">Cases</th></tr>
+        </thead>
+        <tbody>
+          {[...rfc.sections.keys()].sort(bySection).map((section) => (
+            <tr>
+              <td>{section ? <a href={rfcUrl({ number: rfc.number, section })}>§{section}</a> : "the whole RFC"}</td>
+              <td>{rfc.sections.get(section).map((c, i) => <span>{i ? ", " : ""}<a href={caseHref(c)}><code>{c.id}</code></a></span>)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
+  ))}
+</Page>

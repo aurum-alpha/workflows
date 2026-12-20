@@ -74,3 +74,14 @@ td.num, th.num { text-align: right; white-space: nowrap; }
 .preset { font-size: 0.9rem; }
 .ledger tr:target { background: #fff8c5; }
 .footnote { margin-left: 0.2em; text-decoration: none; }
+
+.site-header nav { flex-wrap: wrap; }
+.status { display: inline-block; padding: 0 0.4em; border-radius: 3px; border: 1px solid var(--line); font-size: 0.85rem; }
+.status-built { background: #e6f4ea; }
+.status-building { background: #fef7e0; }
+.status-planned { background: #f1f3f4; }
+.rule-register { font-size: 0.9rem; }
+details { margin: 0.5rem 0; }
+details pre { max-height: 32rem; }
+tr:target, section:target, details:target { background: #fff8c5; }
+.catalog td:first-child { white-space: nowrap; }

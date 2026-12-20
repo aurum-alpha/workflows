@@ -89,16 +89,20 @@ last loose cells and gate their form. "Changes to the sources" lists each one.
 
 | Entity | Fields | Read from |
 |---|---|---|
-| Standard | number, prefix, slug, title, what it covers | the index table in `README.md` |
-| Rule | id, title, kind, anchor | each `###` rule heading and its `Kind:` line |
-| Ledger row | rule id, clause, kind, mechanism, tier, proposed gate or stated resistance | `standards/999-enforcement.md` |
-| Capability | name, form, document | the capability roster in `000-platform.md` |
-| Contract | directory, standard, schemas, corpus parts | `contracts/` |
-| Case | id, part, verdict, RFC labels, what judges it | each corpus and its `judged_by` map |
-| Register | standard, the rule ids it cites | `solutions/` |
-| Design | number, slug, status | `designs/` |
-| Catalog job | name, capability, language, role, inputs | each `job-*.yml` and its `# aurum-job:` line |
-| Pin | name, version or interval | `dependency-versions.json` |
+| Standard | number, prefix, document, slug, title, what it covers | the index table in `README.md`, and each document's title |
+| Rule | id, document, line, title, kind, anchor | each `###` rule heading and its `Kind:` line |
+| Ledger row | id, document, rule id, clause, title, kind, mechanism, tier, footnotes, and its mark: a proposed gate, a stated resistance, both or neither | `standards/999-enforcement.md` |
+| Capability | name, form, document, the rule ids it names | the capability roster in `000-platform.md` |
+| Contract | directory, standard, schemas, other files, each corpus and its parts | `contracts/` |
+| Case | id, contract, corpus, part, `valid`, RFC labels, what judges it | each corpus and its `judged_by` map |
+| Register | document, standard, title, the rule ids it cites | `solutions/` |
+| Design | document, number, slug, title, status | `designs/` |
+| Catalog job | name, file, capability, language, role, each input and whether it is required | each `job-*.yml`, its `# aurum-job:` line and its `workflow_call` inputs |
+| Pin | group, name, an exact version or a floor and a ceiling, `same_as` | `dependency-versions.json` |
+
+The model also carries the commit and the `.version` it was built from. It
+carries no count. A contract's standard is the standard whose slug its
+directory shares, until change 4 gives each corpus a `standard` field.
 
 The model's shape is a schema at `site/model.schema.json`. The model tool
 validates its own output against it. A document the tool cannot parse is a
@@ -281,7 +285,7 @@ The work in this repository lands in this order, one issue and one pull
 request for each step:
 
 1. The ledger's closed vocabulary and the row ids, each a gate. Built.
-2. `tools/render-standards-model` and the model schema.
+2. `tools/render-standards-model` and the model schema. Built.
 3. `site/` with the home page, the standard pages and the ledger page, built
    in `ci.yml` and not yet deployed.
 4. The publish job, Pages enabled, and the Enforcement column removed from

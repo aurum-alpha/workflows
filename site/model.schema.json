@@ -1,0 +1,226 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://aurum-alpha.github.io/workflows/model.schema.json",
+  "title": "The standards model",
+  "description": "What tools/render-standards-model derives from this repository at one commit, and what the site reads. A build output, never committed. It carries no count: the site measures every total from the lists.",
+  "type": "object",
+  "required": ["schemaVersion", "commit", "version", "standards", "rules", "ledger", "capabilities", "contracts", "cases", "registers", "designs", "jobs", "pins"],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "commit": { "type": "string", "pattern": "^[0-9a-f]{40}$" },
+    "version": { "type": "string", "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$" },
+    "standards": { "type": "array", "items": { "$ref": "#/$defs/standard" } },
+    "rules": { "type": "array", "items": { "$ref": "#/$defs/rule" } },
+    "ledger": { "type": "array", "items": { "$ref": "#/$defs/row" } },
+    "capabilities": { "type": "array", "items": { "$ref": "#/$defs/capability" } },
+    "contracts": { "type": "array", "items": { "$ref": "#/$defs/contract" } },
+    "cases": { "type": "array", "items": { "$ref": "#/$defs/case" } },
+    "registers": { "type": "array", "items": { "$ref": "#/$defs/register" } },
+    "designs": { "type": "array", "items": { "$ref": "#/$defs/design" } },
+    "jobs": { "type": "array", "items": { "$ref": "#/$defs/job" } },
+    "pins": { "type": "array", "items": { "$ref": "#/$defs/pin" } }
+  },
+  "$defs": {
+    "path": {
+      "description": "A file's path from the repository root.",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$"
+    },
+    "number": {
+      "description": "A document's three-digit number.",
+      "type": "string",
+      "pattern": "^[0-9]{3}$"
+    },
+    "ruleId": { "type": "string", "pattern": "^([A-Z]{1,2}[0-9]+|[0-9]+)$" },
+    "markdown": {
+      "description": "A cell's text as the document writes it, links and emphasis included.",
+      "type": "string"
+    },
+    "kind": {
+      "description": "A kind, then any clause with its own: `convention; redaction: requirement`.",
+      "type": "string",
+      "pattern": "^(requirement|convention|trade-off)(; [^;:]+: (requirement|convention|trade-off))*$"
+    },
+    "standard": {
+      "description": "A row of the index in README.md.",
+      "type": "object",
+      "required": ["number", "prefix", "document", "slug", "title", "covers"],
+      "additionalProperties": false,
+      "properties": {
+        "number": { "type": ["string", "null"], "pattern": "^[0-9]{3}$" },
+        "prefix": { "type": ["string", "null"], "description": "The index's Prefix cell: letters, or the range of a document numbered by bare numbers." },
+        "document": { "$ref": "#/$defs/path" },
+        "slug": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
+        "title": { "type": "string", "pattern": "\\S" },
+        "covers": { "$ref": "#/$defs/markdown" }
+      }
+    },
+    "rule": {
+      "description": "A numbered rule: its heading and the Kind line under it.",
+      "type": "object",
+      "required": ["id", "document", "line", "title", "kind", "anchor"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "$ref": "#/$defs/ruleId" },
+        "document": { "$ref": "#/$defs/path" },
+        "line": { "type": "integer", "minimum": 1 },
+        "title": { "$ref": "#/$defs/markdown" },
+        "kind": { "$ref": "#/$defs/kind" },
+        "anchor": { "type": "string", "description": "The heading's anchor as GitHub renders it." }
+      }
+    },
+    "row": {
+      "description": "A row of standards/999-enforcement.md.",
+      "type": "object",
+      "required": ["id", "document", "line", "rule", "clause", "title", "kind", "mechanism", "tier", "footnotes", "mark"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "pattern": "^(([A-Z]{1,2}[0-9]+|[0-9]+)[b-z]?|[A-Z]{1,2}\\.[1-9][0-9]*)$" },
+        "document": { "$ref": "#/$defs/path", "description": "The document the row's rule belongs to." },
+        "line": { "type": "integer", "minimum": 1 },
+        "rule": { "type": ["string", "null"], "description": "The numbered rule the row records, or null for a row with no numbered rule." },
+        "clause": { "type": ["string", "null"], "pattern": "^[b-z]$" },
+        "title": { "$ref": "#/$defs/markdown" },
+        "kind": { "$ref": "#/$defs/kind" },
+        "mechanism": { "$ref": "#/$defs/markdown" },
+        "tier": { "enum": ["gated", "audit only", "review only", "mixed"] },
+        "footnotes": { "type": "string", "pattern": "^[¹²³⁴⁵⁶⁷⁸⁹⁰]*$" },
+        "mark": {
+          "description": "What the Enforced by cell marks: a proposed gate, a stated resistance, both, or neither.",
+          "enum": ["proposed", "resists", "both", null]
+        }
+      }
+    },
+    "capability": {
+      "description": "A row of the capability roster in standards/000-platform.md.",
+      "type": "object",
+      "required": ["name", "form", "document", "rules"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string", "pattern": "\\S" },
+        "form": { "$ref": "#/$defs/markdown" },
+        "document": { "type": ["string", "null"], "pattern": "^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$" },
+        "rules": { "type": "array", "items": { "$ref": "#/$defs/ruleId" } }
+      }
+    },
+    "contract": {
+      "description": "A directory under contracts/.",
+      "type": "object",
+      "required": ["directory", "standard", "schemas", "files", "corpora"],
+      "additionalProperties": false,
+      "properties": {
+        "directory": { "$ref": "#/$defs/path" },
+        "standard": { "type": ["string", "null"], "pattern": "^[0-9]{3}$", "description": "The standard whose slug the directory shares, or null." },
+        "schemas": { "type": "array", "items": { "$ref": "#/$defs/path" } },
+        "files": { "type": "array", "items": { "$ref": "#/$defs/path" }, "description": "Every other file in the directory." },
+        "corpora": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["path", "parts"],
+            "additionalProperties": false,
+            "properties": {
+              "path": { "$ref": "#/$defs/path" },
+              "parts": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["name", "judged"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "name": { "type": "string" },
+                    "judged": { "$ref": "#/$defs/judged" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "judged": {
+      "description": "schema: the corpus's judged_by map names the part, and a schema decides it. implementation: running an implementation decides it.",
+      "enum": ["schema", "implementation"]
+    },
+    "case": {
+      "description": "One case of a corpus.",
+      "type": "object",
+      "required": ["id", "contract", "corpus", "part", "valid", "rfc", "judged"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "pattern": "\\S" },
+        "contract": { "$ref": "#/$defs/path" },
+        "corpus": { "$ref": "#/$defs/path" },
+        "part": { "type": "string" },
+        "valid": { "type": ["boolean", "null"], "description": "The case's `valid`, or null for a case that states its outcome another way." },
+        "rfc": { "type": "array", "items": { "type": "string", "pattern": "^RFC [1-9][0-9]{0,4}( §[0-9A-Z]+(\\.[0-9]+)*)?$" } },
+        "judged": { "$ref": "#/$defs/judged" }
+      }
+    },
+    "register": {
+      "description": "An acceptable-solutions register under solutions/.",
+      "type": "object",
+      "required": ["document", "standard", "title", "rules"],
+      "additionalProperties": false,
+      "properties": {
+        "document": { "$ref": "#/$defs/path" },
+        "standard": { "$ref": "#/$defs/number" },
+        "title": { "type": "string", "pattern": "\\S" },
+        "rules": { "type": "array", "items": { "$ref": "#/$defs/ruleId" }, "description": "The rule ids the register cites, in the order it first cites them." }
+      }
+    },
+    "design": {
+      "description": "A design under designs/.",
+      "type": "object",
+      "required": ["document", "number", "slug", "title", "status"],
+      "additionalProperties": false,
+      "properties": {
+        "document": { "$ref": "#/$defs/path" },
+        "number": { "$ref": "#/$defs/number" },
+        "slug": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
+        "title": { "type": "string", "pattern": "\\S" },
+        "status": { "enum": ["planned", "building", "built"] }
+      }
+    },
+    "job": {
+      "description": "A shared job, from its `# aurum-job:` line and its workflow_call inputs.",
+      "type": "object",
+      "required": ["name", "file", "capability", "language", "role", "inputs"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string", "pattern": "^job-[a-z0-9-]+$" },
+        "file": { "$ref": "#/$defs/path" },
+        "capability": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+        "language": { "type": ["string", "null"], "pattern": "^[a-z0-9-]+$" },
+        "role": { "type": "string", "pattern": "^[a-z]+$" },
+        "inputs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["name", "required"],
+            "additionalProperties": false,
+            "properties": {
+              "name": { "type": "string", "pattern": "^[A-Za-z0-9_-]+$" },
+              "required": { "type": "boolean" }
+            }
+          }
+        }
+      }
+    },
+    "pin": {
+      "description": "A version dependency-versions.json holds: one exact version, or a floor and a ceiling.",
+      "type": "object",
+      "required": ["group", "name", "exact", "min", "max", "same_as"],
+      "additionalProperties": false,
+      "properties": {
+        "group": { "type": "string", "pattern": "^[A-Za-z]+$" },
+        "name": { "type": "string", "pattern": "\\S" },
+        "exact": { "type": ["string", "null"] },
+        "min": { "type": ["string", "null"] },
+        "max": { "type": ["string", "null"] },
+        "same_as": { "type": ["string", "null"] }
+      }
+    }
+  }
+}

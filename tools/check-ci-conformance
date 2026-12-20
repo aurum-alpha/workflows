@@ -1419,24 +1419,27 @@ def catalog_inputs(uses: str):
         f = root / ".github/workflows" / fname
         if not f.is_file():
             continue
-        text = f.read_text()
-        block = re.search(
-            r"^  workflow_call:\n(?:.*\n)*?^    inputs:\n((?:^      \S.*\n|^        .*\n|^\s*\n)*)",
-            text, re.M)
-        if not block:
-            return set(), set()
-        body = block.group(1)
-        declared, required = set(), set()
-        current = None
-        for line in body.splitlines():
-            k = re.match(r"^      ([\w-]+):\s*$", line)
-            if k:
-                current = k.group(1)
-                declared.add(current)
-            elif current and re.match(r"^        required:\s*true\s*$", line):
-                required.add(current)
-        return declared, required
+        return workflow_call_inputs(f.read_text())
     return None
+
+
+def workflow_call_inputs(text: str) -> tuple[set[str], set[str]]:
+    """(declared, required) input names under a workflow's workflow_call."""
+    block = re.search(
+        r"^  workflow_call:\n(?:.*\n)*?^    inputs:\n((?:^      \S.*\n|^        .*\n|^\s*\n)*)",
+        text, re.M)
+    if not block:
+        return set(), set()
+    declared, required = set(), set()
+    current = None
+    for line in block.group(1).splitlines():
+        k = re.match(r"^      ([\w-]+):\s*$", line)
+        if k:
+            current = k.group(1)
+            declared.add(current)
+        elif current and re.match(r"^        required:\s*true\s*$", line):
+            required.add(current)
+    return declared, required
 
 
 def main() -> int:

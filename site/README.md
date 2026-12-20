@@ -1,0 +1,42 @@
+# The standards site
+
+The standards, the ledger and the contracts of this repository, rendered as a
+static site at one commit. [`designs/999-standards-site.md`](../designs/999-standards-site.md)
+is the design. The site states no rule: the Markdown and JSON it renders are
+the source, and every check on them runs without it.
+
+## Building it
+
+```sh
+cd site
+pnpm install --frozen-lockfile
+pnpm build
+```
+
+The output is `site/dist/`, served under `/workflows/`. Set `SITE_BASE=/` to
+build for the root of a domain.
+
+**The install needs a GitHub token.** The site takes its brand from the
+design system's package, which GitHub Packages serves only to the
+organisation. Put a token with `read:packages` in your user-level
+`~/.npmrc`, as for any unit that installs an `@aurum-alpha/*` package:
+
+```text
+//npm.pkg.github.com/:_authToken=<token>
+```
+
+The project `.npmrc` routes the scope and carries no credential (010-ci.md,
+Principle 11). In CI the workflow token reads the package.
+
+**A pull request from a fork does not build the site.** A fork's token
+cannot read the package. Every other check in `ci.yml` still runs on the
+pull request.
+
+## What the build adds
+
+- `brand/logo/`: the logo lockups the header loads, copied from the installed
+  package.
+- `licenses/`: the OFL texts of the two typefaces the stylesheet bundles.
+
+No brand file is committed here, and the repository's licence covers none of
+them.

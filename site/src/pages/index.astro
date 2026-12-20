@@ -6,7 +6,8 @@ import Page from "../layouts/Page.astro";
 import TierBar from "../components/TierBar.astro";
 import { loadModel, pageFor, rootOf } from "../lib/model.mjs";
 import { TIERS, definition, rowsOf, tierCounts } from "../lib/state.mjs";
-import { tierClass } from "../lib/rules.mjs";
+import { Badge } from "@aurum-alpha/design/website";
+import { definitionMark, tierMark } from "../lib/marks.mjs";
 
 const model = loadModel();
 const base = import.meta.env.BASE_URL;
@@ -49,7 +50,7 @@ const ledger = (document, extra = "") =>
           <th scope="col">Document</th>
           <th scope="col">Definition</th>
           <th scope="col">Rows by tier</th>
-          {TIERS.map((tier) => <th scope="col" class="num"><span class={tierClass(tier)}>{tier}</span></th>)}
+          {TIERS.map((tier) => <th scope="col" class="num"><Badge {...tierMark(tier)}>{tier}</Badge></th>)}
           <th scope="col" class="num">Requirements, review only</th>
         </tr>
       </thead>
@@ -62,7 +63,7 @@ const ledger = (document, extra = "") =>
               <td>{d.number ?? "—"}</td>
               <td>{d.prefix ?? "—"}</td>
               <td>{d.href ? <a href={d.href}>{d.label}</a> : d.label}</td>
-              <td><span class={`definition definition-${d.state}`}>{d.state}</span></td>
+              <td><Badge {...definitionMark(d.state)}>{d.state}</Badge></td>
               <td class="bar-cell"><TierBar rows={rows} /></td>
               {tierCounts(rows).map((c) => (
                 <td class="num">

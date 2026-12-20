@@ -1,13 +1,33 @@
 ---
 // The one layout. Its footer names the version and the commit the site was
-// built from (010-ci.md Principle 13).
+// built from (010-ci.md Principle 13). The brand comes from
+// @aurum-alpha/design: its tokens and fonts here, its components in the pages,
+// its logo copied into the build by the brand integration in astro.config.mjs.
+import "@aurum-alpha/design/styles.css";
 import "../styles/site.css";
+import { Logo } from "@aurum-alpha/design/website";
 import { githubBase, loadModel, rootOf } from "../lib/model.mjs";
 
 const { title, wide = false } = Astro.props;
 const model = loadModel();
 const root = rootOf(import.meta.env.BASE_URL);
 const commitUrl = `${githubBase()}/commit/${model.commit}`;
+const nav = [
+  ["Standards", root],
+  ["Ledger", `${root}ledger/`],
+  ["Contracts", `${root}contracts/`],
+  ["RFCs", `${root}rfcs/`],
+  ["Catalog", `${root}catalog/`],
+  ["Solutions", `${root}solutions/`],
+  ["Designs", `${root}designs/`],
+  ["Agent standard", `${root}standards/agents/`],
+];
+// The section a page belongs to: the longest navigation path it sits under.
+// A standard's page sits under the home page, which lists the standards.
+const path = Astro.url.pathname;
+const current = nav
+  .filter(([, href]) => path.startsWith(href))
+  .sort((a, b) => b[1].length - a[1].length)[0]?.[1];
 ---
 <!doctype html>
 <html lang="en">
@@ -18,16 +38,14 @@ const commitUrl = `${githubBase()}/commit/${model.commit}`;
   </head>
   <body>
     <header class="site-header">
-      <a class="site-name" href={root}>Aurum Alpha standards</a>
-      <nav>
-        <a href={root}>Standards</a>
-        <a href={`${root}ledger/`}>Ledger</a>
-        <a href={`${root}contracts/`}>Contracts</a>
-        <a href={`${root}rfcs/`}>RFCs</a>
-        <a href={`${root}catalog/`}>Catalog</a>
-        <a href={`${root}solutions/`}>Solutions</a>
-        <a href={`${root}designs/`}>Designs</a>
-        <a href={`${root}standards/agents/`}>Agent standard</a>
+      <a class="site-home" href={root}>
+        <Logo lockup="horizontal" theme="dark" height={28} basePath={`${root}brand/logo`} alt="Aurum Alpha" />
+        <span class="site-name">Standards</span>
+      </a>
+      <nav aria-label="Site">
+        {nav.map(([label, href]) => (
+          <a href={href} aria-current={href === current ? "page" : undefined}>{label}</a>
+        ))}
       </nav>
     </header>
     <main class:list={["content", { wide }]}>

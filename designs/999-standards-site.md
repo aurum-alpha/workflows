@@ -144,6 +144,30 @@ distribution as a bar and a table. It does not reduce a standard to one word.
 The ledger filter is a small script over the embedded model. The site ships
 no client framework. Search is a static index built after the pages.
 
+### The brand
+
+The site takes its brand from the package the organisation's design system
+publishes under the `@aurum-alpha/*` scope. No brand file is committed here.
+
+- **Tokens and fonts.** Every page imports the package's `styles.css`. The
+  site's own stylesheet holds layout, and reads every colour, font and size
+  from a token.
+- **Components, rendered at build time.** The pages use the package's
+  document-tier React components: `Logo`, `Badge`, `Callout`, `Breadcrumbs`.
+  Astro renders them to HTML, and none is hydrated. The rules plugin renders
+  the same `Callout` and `Badge` to markup for each rule's state.
+- **The tiers keep the brand's signal meanings.** Gated is good, mixed is
+  data, audit only is risk, and review only is a problem. A kind takes the
+  strategy family, which no tier uses. Each mark meets 4.5:1 contrast.
+- **The files a page loads.** The build copies the logo lockups and the
+  fonts' licence texts from the installed package into its output. It
+  removes any script that no built file loads, because Astro builds a
+  renderer's client bundle even when nothing hydrates.
+
+The package is restricted. A token with `read:packages` installs it, and
+the workflow token reads it in CI. A pull request from a fork has no such
+token, so the site is not built for one.
+
 ### Links
 
 A relative link between `.md` files becomes a link between pages. A link to a
@@ -220,11 +244,15 @@ library conforms. The implementation page says so in its first paragraph.
 - The publish is a catalog job, `job-pages-publish.yml`. It restores the
   directory the build job made, packs it into the artifact Pages reads, and
   deploys it to GitHub Pages. It installs nothing and builds nothing.
-- Both are called from `ci.yml`. The build runs on every pull request, so a
-  broken link or an unparsed ledger row turns `ci-ok` red.
-- The publish runs on every pull request, inside `ci-ok`, so the path to
+- Both are called from `ci.yml`. The build runs on every pull request from
+  this repository, so a broken link or an unparsed ledger row turns `ci-ok`
+  red.
+- The publish runs on the same pull requests, inside `ci-ok`, so the path to
   the artifact is proved before a merge needs it. The deploy step runs on the
   default branch alone.
+- A pull request from a fork skips both. Every check that reads the
+  documents and the contracts still runs on it. The condition reads where
+  the change came from, not the branch it targets.
 - A push that a later commit has passed deploys nothing. Pages takes one
   deployment at a time, so an older run that waited would otherwise replace
   a newer site.
@@ -335,6 +363,12 @@ copy is stale after the first edit that forgets it.
 expects the documents under its own directory, with its own front matter. The
 pages that matter most here are the derived ones, and a theme has no shape
 for them. Plain Astro with one layout carries both.
+
+**The design system made public, so a fork can build the site.** Not
+taken. Its repository holds the brand's delivery templates and their
+history, and a public repository publishes both. The value here is the
+Markdown and the JSON, which every fork's pull request still checks. The
+site is one more rendering of them.
 
 **GitHub's built-in Jekyll build.** Not taken. It runs outside `ci.yml`, so
 `ci-ok` cannot gate it, and it renders documents only.

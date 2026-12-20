@@ -22,7 +22,3 @@ export function definition(model, standard) {
   const rows = rowsOf(model, standard.document).length;
   return numbered || rows ? "written" : "listed";
 }
-
-export function firstKind(kind) {
-  return kind.split(";")[0];
-}

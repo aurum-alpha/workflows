@@ -2,8 +2,12 @@
 // kind, and each of its ledger rows with the row's tier and mechanism
 // (designs/999-standards-site.md, "The pages").
 import { relative, sep } from "node:path";
+import { createElement as h } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { Badge, Callout } from "@aurum-alpha/design/website";
 import { repoRoot, rootOf, slugOf } from "./model.mjs";
-import { inline } from "./inline.mjs";
+import { inlineHtml } from "./inline.mjs";
+import { kindMark, tierMark } from "./marks.mjs";
 
 // A numbered rule's heading, as tools/check-rule-kinds reads it.
 const HEADING = /^([A-Z]{2}\d+|\d+)(?:\.| —) /;
@@ -11,10 +15,6 @@ const HEADING = /^([A-Z]{2}\d+|\d+)(?:\.| —) /;
 function text(node) {
   if (node.type === "text") return node.value;
   return (node.children ?? []).map(text).join("");
-}
-
-function el(tagName, properties, children) {
-  return { type: "element", tagName, properties, children };
 }
 
 // The ledger id of the rule a heading numbers in this document, or undefined.
@@ -33,8 +33,33 @@ function registersFor(model, id) {
   return model.registers.filter((register) => register.rules.includes(id));
 }
 
-export function tierClass(tier) {
-  return `tier tier-${tier.replace(" ", "-")}`;
+// A rule's state as the design system's Callout, rendered to HTML at build
+// time. rehype-raw, which the Markdown pipeline runs after this plugin,
+// parses it into the tree.
+function ruleState({ kind, rows, registers, ledgerPage, solutionsPage }) {
+  const callout = h(
+    Callout,
+    { tone: "data", label: "Rule state", style: { margin: "var(--space-3) 0 var(--space-7)" } },
+    h("div", { className: "rule-state" }, [
+      h("p", { key: "kind", className: "rule-kind" }, h(Badge, kindMark(kind), kind)),
+      ...rows.map((row) =>
+        h("p", { key: row.id, className: "rule-row" }, [
+          h("a", { key: "tier", href: `${ledgerPage}#${row.id}`, className: "mark-link" },
+            h(Badge, tierMark(row.tier), `${row.id} · ${row.tier}${row.footnotes}`)),
+          " ",
+          h("span", { key: "mechanism", className: "mechanism", dangerouslySetInnerHTML: { __html: inlineHtml(row.mechanism) } }),
+        ]),
+      ),
+      ...registers.map((register) =>
+        h("p", { key: register.document, className: "rule-register" }, [
+          "Acceptable solutions: ",
+          h("a", { key: "link", href: `${solutionsPage}${slugOf(register.document)}/` },
+            register.title.replace(/^Acceptable solutions: /, "")),
+        ]),
+      ),
+    ]),
+  );
+  return { type: "raw", value: renderToStaticMarkup(callout) };
 }
 
 export function annotateRules({ model, base }) {
@@ -52,28 +77,13 @@ export function annotateRules({ model, base }) {
           if (!rows.length) continue;
           const rule = model.rules.find((r) => r.id === id);
           const kind = rule ? rule.kind : rows[0].kind;
-          const state = el("div", { className: ["rule-state"] }, [
-            el("p", { className: ["rule-kind"] }, [
-              el("span", { className: ["kind", `kind-${kind.split(";")[0]}`] }, [{ type: "text", value: kind }]),
-            ]),
-            ...rows.map((row) =>
-              el("p", { className: ["rule-row"] }, [
-                el("a", { className: tierClass(row.tier).split(" "), href: `${ledgerPage}#${row.id}` }, [
-                  { type: "text", value: `${row.id} · ${row.tier}${row.footnotes}` },
-                ]),
-                { type: "text", value: " " },
-                el("span", { className: ["mechanism"] }, inline(row.mechanism)),
-              ]),
-            ),
-            ...registersFor(model, id).map((register) =>
-              el("p", { className: ["rule-register"] }, [
-                { type: "text", value: "Acceptable solutions: " },
-                el("a", { href: `${rootOf(base)}solutions/${slugOf(register.document)}/` }, [
-                  { type: "text", value: register.title.replace(/^Acceptable solutions: /, "") },
-                ]),
-              ]),
-            ),
-          ]);
+          const state = ruleState({
+            kind,
+            rows,
+            registers: registersFor(model, id),
+            ledgerPage,
+            solutionsPage: `${rootOf(base)}solutions/`,
+          });
           children.splice(i + 1, 0, state);
           i++;
         } else if (node.children) {

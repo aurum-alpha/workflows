@@ -299,8 +299,9 @@ through a job input in its own `ci.yml`.
 ## The standards
 
 Every standard here is binding. Consult the relevant one before any change it
-governs, in any repository. The **Enforcement** column says how much of it is
-held mechanically today; the ledger says which rule is which.
+governs, in any repository. The ledger says how each rule is held. The
+[standards site](https://aurum-alpha.github.io/workflows/) counts each
+standard's rules by tier from the ledger, so no column here repeats it.
 
 **Each document has a number, and the number is its address.** It is stable for
 the document's life, never reused and never reassigned. An address that moves
@@ -327,39 +328,39 @@ letter, starting at `b`: `18b`. A row with no numbered rule in its document
 takes the standard's prefix, a full stop and a number: `AU.2`. In the CI
 standard that prefix is `CI`. A row id is never reused and never moves.
 
-| # | Prefix | Document | Covers | Enforcement |
-|---|---|---|---|---|
-| `000` | PC | [`000-platform.md`](standards/000-platform.md) | The platform contract: application-layer opinions as protocols and interface specs, never tools | review, gates named |
-| `010` | 1–21 | [`010-ci.md`](standards/010-ci.md) | Pipeline doctrine, the shared job catalog, build/release/publish | largely gated |
-| `015` | DC | [`015-commands.md`](standards/015-commands.md) | Developer commands: one name per capability, each script's body the invocation its gate runs | gated |
-| `016` | LD | [`016-local-development.md`](standards/016-local-development.md) | Local development: the listen port from the environment, host bindings in one aligned block, the development image | review only |
-| `020` | IP | [`020-identifiers.md`](standards/020-identifiers.md) | Identifiers and primitive representations: public vs internal ids, the format table, timestamps, money | review, corpus written |
-| `025` | SD | [`025-structured-data.md`](standards/025-structured-data.md) | Structured data: SQL, migrations as ordered `.sql` files, isolation by enumeration, one database per service | review, corpus written |
-| `026` | BS | [`026-blob-storage.md`](standards/026-blob-storage.md) | Blob storage: the S3 API behind a boundary module, the object reference as truth, reads served by the service | review, corpus written |
-| `027` | DS | [`027-json-document-storage.md`](standards/027-json-document-storage.md) | JSON document storage: the relational JSON column first, a document database by declaration, the envelope | review, corpus written |
-| `028` | BR | [`028-backup-and-recovery.md`](standards/028-backup-and-recovery.md) | Backup and recovery: a recovery declaration per store, three credentials, the drill, the erasure ledger | review, corpus written |
-| `030` | SC | [`030-service.md`](standards/030-service.md) | The service contract: health and readiness, structured logging, configuration, graceful shutdown, runtime provenance | review, live gate available |
-| `032` | SE | [`032-secrets.md`](standards/032-secrets.md) | Secrets: delivered by the platform as environment or files, declared with an owner and an age, never in the repository | review, corpus written |
-| `035` | WK | [`035-workers.md`](standards/035-workers.md) | Workers: the pool and the one-shot, images cut on closure, the seven-verb runner contract | review, corpus written |
-| `038` | FF | [`038-feature-flags.md`](standards/038-feature-flags.md) | Feature flags: OpenFeature, a declared flag with a kind and a lifetime, never an authorization input | review, corpus written |
-| `040` | OC | [`040-observability.md`](standards/040-observability.md) | Observability transport and context propagation: W3C trace context, the id vocabulary, OTLP | review, corpus written |
-| `045` | PF | [`045-performance.md`](standards/045-performance.md) | Performance over time: production telemetry as the record, benchmarks on a quiet runner against committed baselines, e2e ceilings, profilers for diagnosis only | review only |
-| `050` | HA | [`050-http.md`](standards/050-http.md) | Service interfaces: protocol selection (HTTP, gRPC, SSE, WebSocket), OpenAPI, RFC 9457 errors, the three forms of pagination and when each fits, versioning, idempotency, backpressure, snake_case wire naming, immutable error codes | review, corpus written |
-| `055` | AM | [`055-messaging.md`](standards/055-messaging.md) | Async messaging: CloudEvents 1.0 as the envelope, at-least-once with inbox and outbox, workers not timers, Standard Webhooks signing in and out | review, corpus written |
-| `057` | JB | [`057-jobs.md`](standards/057-jobs.md) | Jobs: the unit of work, its key, three duplicate policies, the declaration, the run record | review, corpus written |
-| `058` | NF | [`058-notifications.md`](standards/058-notifications.md) | Notifications: the record as truth, a three-job pipeline, consent per category per channel, the security floor | review, corpus written |
-| `060` | AU | [`060-auth.md`](standards/060-auth.md) | Authentication: the identity tier, the verified access token, identity linkage, provisioning, sessions, deployment topologies, who masters which identity field | review, corpus written |
-| `065` | MC | [`065-mcp.md`](standards/065-mcp.md) | MCP endpoints: a tool is a route dispatched in process, the person's own token, RFC 9728 discovery, off until configured, every route a tool or a named exclusion | review only |
-| `070` | RB | [`070-rbac.md`](standards/070-rbac.md) | Authorization: the permission and role model, scope containment, the check operation, and the decision corpus | review, corpus written |
-| `075` | BL | [`075-billing.md`](standards/075-billing.md) | Billing: the catalog as a file, the subscription as a ledger projection, four kinds of entitlement, the check | review, corpus written |
-| `080` | AE | [`080-audit.md`](standards/080-audit.md) | Audit events: the record of consequential acts — actor separate from target, the action string is the permission string, the decision block, the floor of what must emit, produced by the service only, immutable by default, one retention operation, redaction as a rare exception | review, corpus written |
-| `082` | DR | [`082-data-subject-rights.md`](standards/082-data-subject-rights.md) | Data subject rights: the personal-data inventory, export and erasure as requests, three treatments, the legal hold | review, corpus written |
-| `085` | SB | [`085-security-baseline.md`](standards/085-security-baseline.md) | Security baseline: digest-pinned images, three scans, response headers, TLS, rate limits, input bounds, SBOM | review, corpus written |
-| `090` | WC | [`090-web-client.md`](standards/090-web-client.md) | The web client: what a browser may hold as a credential, runtime configuration, the API client module, presentation and i18n, frontend error reporting, design-system tokens, errors read by code and never by their words | review, corpus written |
-| `091` | WE | [`091-web-estate.md`](standards/091-web-estate.md) | The web estate: three surface classes, the host convention, the front door as a built directory, the four seams | review, gates named |
-| `092` | TH | [`092-tenant-hostnames.md`](standards/092-tenant-hostnames.md) | Tenant hostnames: a tenant as an authentication boundary, host-only cookies, the custom-domain state machine | review, gates named |
-| `999` | — | [`999-enforcement.md`](standards/999-enforcement.md) | The ledger: every rule, its gate, its tier | — it is the register |
-| — | A | [`AGENTS.md`](AGENTS.md) | How coding agents work in an Aurum Alpha repository: one guidance source, the work queue, the approval gate | rules 1-5 gated, rest review |
+| # | Prefix | Document | Covers |
+|---|---|---|---|
+| `000` | PC | [`000-platform.md`](standards/000-platform.md) | The platform contract: application-layer opinions as protocols and interface specs, never tools |
+| `010` | 1–21 | [`010-ci.md`](standards/010-ci.md) | Pipeline doctrine, the shared job catalog, build/release/publish |
+| `015` | DC | [`015-commands.md`](standards/015-commands.md) | Developer commands: one name per capability, each script's body the invocation its gate runs |
+| `016` | LD | [`016-local-development.md`](standards/016-local-development.md) | Local development: the listen port from the environment, host bindings in one aligned block, the development image |
+| `020` | IP | [`020-identifiers.md`](standards/020-identifiers.md) | Identifiers and primitive representations: public vs internal ids, the format table, timestamps, money |
+| `025` | SD | [`025-structured-data.md`](standards/025-structured-data.md) | Structured data: SQL, migrations as ordered `.sql` files, isolation by enumeration, one database per service |
+| `026` | BS | [`026-blob-storage.md`](standards/026-blob-storage.md) | Blob storage: the S3 API behind a boundary module, the object reference as truth, reads served by the service |
+| `027` | DS | [`027-json-document-storage.md`](standards/027-json-document-storage.md) | JSON document storage: the relational JSON column first, a document database by declaration, the envelope |
+| `028` | BR | [`028-backup-and-recovery.md`](standards/028-backup-and-recovery.md) | Backup and recovery: a recovery declaration per store, three credentials, the drill, the erasure ledger |
+| `030` | SC | [`030-service.md`](standards/030-service.md) | The service contract: health and readiness, structured logging, configuration, graceful shutdown, runtime provenance |
+| `032` | SE | [`032-secrets.md`](standards/032-secrets.md) | Secrets: delivered by the platform as environment or files, declared with an owner and an age, never in the repository |
+| `035` | WK | [`035-workers.md`](standards/035-workers.md) | Workers: the pool and the one-shot, images cut on closure, the seven-verb runner contract |
+| `038` | FF | [`038-feature-flags.md`](standards/038-feature-flags.md) | Feature flags: OpenFeature, a declared flag with a kind and a lifetime, never an authorization input |
+| `040` | OC | [`040-observability.md`](standards/040-observability.md) | Observability transport and context propagation: W3C trace context, the id vocabulary, OTLP |
+| `045` | PF | [`045-performance.md`](standards/045-performance.md) | Performance over time: production telemetry as the record, benchmarks on a quiet runner against committed baselines, e2e ceilings, profilers for diagnosis only |
+| `050` | HA | [`050-http.md`](standards/050-http.md) | Service interfaces: protocol selection (HTTP, gRPC, SSE, WebSocket), OpenAPI, RFC 9457 errors, the three forms of pagination and when each fits, versioning, idempotency, backpressure, snake_case wire naming, immutable error codes |
+| `055` | AM | [`055-messaging.md`](standards/055-messaging.md) | Async messaging: CloudEvents 1.0 as the envelope, at-least-once with inbox and outbox, workers not timers, Standard Webhooks signing in and out |
+| `057` | JB | [`057-jobs.md`](standards/057-jobs.md) | Jobs: the unit of work, its key, three duplicate policies, the declaration, the run record |
+| `058` | NF | [`058-notifications.md`](standards/058-notifications.md) | Notifications: the record as truth, a three-job pipeline, consent per category per channel, the security floor |
+| `060` | AU | [`060-auth.md`](standards/060-auth.md) | Authentication: the identity tier, the verified access token, identity linkage, provisioning, sessions, deployment topologies, who masters which identity field |
+| `065` | MC | [`065-mcp.md`](standards/065-mcp.md) | MCP endpoints: a tool is a route dispatched in process, the person's own token, RFC 9728 discovery, off until configured, every route a tool or a named exclusion |
+| `070` | RB | [`070-rbac.md`](standards/070-rbac.md) | Authorization: the permission and role model, scope containment, the check operation, and the decision corpus |
+| `075` | BL | [`075-billing.md`](standards/075-billing.md) | Billing: the catalog as a file, the subscription as a ledger projection, four kinds of entitlement, the check |
+| `080` | AE | [`080-audit.md`](standards/080-audit.md) | Audit events: the record of consequential acts — actor separate from target, the action string is the permission string, the decision block, the floor of what must emit, produced by the service only, immutable by default, one retention operation, redaction as a rare exception |
+| `082` | DR | [`082-data-subject-rights.md`](standards/082-data-subject-rights.md) | Data subject rights: the personal-data inventory, export and erasure as requests, three treatments, the legal hold |
+| `085` | SB | [`085-security-baseline.md`](standards/085-security-baseline.md) | Security baseline: digest-pinned images, three scans, response headers, TLS, rate limits, input bounds, SBOM |
+| `090` | WC | [`090-web-client.md`](standards/090-web-client.md) | The web client: what a browser may hold as a credential, runtime configuration, the API client module, presentation and i18n, frontend error reporting, design-system tokens, errors read by code and never by their words |
+| `091` | WE | [`091-web-estate.md`](standards/091-web-estate.md) | The web estate: three surface classes, the host convention, the front door as a built directory, the four seams |
+| `092` | TH | [`092-tenant-hostnames.md`](standards/092-tenant-hostnames.md) | Tenant hostnames: a tenant as an authentication boundary, host-only cookies, the custom-domain state machine |
+| `999` | — | [`999-enforcement.md`](standards/999-enforcement.md) | The ledger: every rule, its gate, its tier |
+| — | A | [`AGENTS.md`](AGENTS.md) | How coding agents work in an Aurum Alpha repository: one guidance source, the work queue, the approval gate |
 
 Standards still to be written are tracked as issues in this repository. The
 platform contract's capability roster names which capability is waiting on

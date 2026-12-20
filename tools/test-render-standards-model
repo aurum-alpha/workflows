@@ -76,6 +76,9 @@ case("a tree with no commit to name", args=(), want_rc=2, want_text="pass --comm
 case("a standard the index leaves out",
      lambda r: edit(r / "README.md", "| `057` | JB |", "| `057x` | JB |"),
      want_text="index number '`057x`' is not three digits")
+case("an index row that carries a hand-written Enforcement cell",
+     lambda r: edit(r / "README.md", "specs, never tools |", "specs, never tools | review |"),
+     want_text="an index row has four cells")
 case("a standard with no index row",
      lambda r: (r / "standards" / "093-new.md").write_text("# New\n"),
      want_text="standards/093-new.md: is not in the index")

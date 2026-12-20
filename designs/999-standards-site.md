@@ -217,11 +217,17 @@ library conforms. The implementation page says so in its first paragraph.
   `tools/render-standards-model` before anything renders. That one command
   derives the model and builds the pages, and a finding of the model tool
   fails it.
-- The publish is a catalog job, `job-pages-publish.yml`. It uploads the
-  directory the build job made and deploys it to GitHub Pages.
+- The publish is a catalog job, `job-pages-publish.yml`. It restores the
+  directory the build job made, packs it into the artifact Pages reads, and
+  deploys it to GitHub Pages. It installs nothing and builds nothing.
 - Both are called from `ci.yml`. The build runs on every pull request, so a
   broken link or an unparsed ledger row turns `ci-ok` red.
-- The deploy step runs on the default branch alone.
+- The publish runs on every pull request, inside `ci-ok`, so the path to
+  the artifact is proved before a merge needs it. The deploy step runs on the
+  default branch alone.
+- A push that a later commit has passed deploys nothing. Pages takes one
+  deployment at a time, so an older run that waited would otherwise replace
+  a newer site.
 - A merge to the default branch is the one thing that rebuilds the site. The
   build reads the conformance reports that exist at that moment. Each
   implementation page names the release its report came from.
@@ -261,9 +267,10 @@ them after they land, because nothing can drift.
 7. **`README.md` lists `site/`** under "What is here".
 8. **GitHub Pages is enabled** for this repository, with GitHub Actions as
    the source. That is a repository setting, and an owner sets it.
-9. **The index in `README.md` loses its Enforcement column** when the site
-   is live. The column is a hand-written summary of the ledger. The site
-   computes that summary, and the index links to it.
+9. **The index in `README.md` loses its Enforcement column.** The column is
+   a hand-written summary of the ledger. The site computes that summary, and
+   the index links to it. `tools/render-standards-model` holds that an index
+   row has four cells, so the column does not come back.
 10. **A case names the rules it asserts**, in a `rules` list beside `rfc`.
     This lands after the site is live. The site then shows, for each rule,
     the cases that hold it. `tools/check-contract-conformance` holds that
@@ -292,7 +299,7 @@ request for each step:
 3. `site/` with the home page, the standard pages and the ledger page, built
    in `ci.yml` and not yet deployed. Built.
 4. The publish job, Pages enabled, and the Enforcement column removed from
-   the index.
+   the index. Built.
 5. The contract, RFC, catalog, solutions and designs pages.
 6. The `standard` field on each corpus, the `--report` flag and the report
    schema.

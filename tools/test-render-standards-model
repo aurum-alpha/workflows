@@ -1,0 +1,117 @@
+#!/usr/bin/env python3
+"""Tests render-standards-model against a copy of this repository's tree.
+
+Each case copies the files the model reads into a throwaway directory, breaks
+one thing, and runs the tool. The first case breaks nothing: the real tree
+renders and matches site/model.schema.json. Every other case is one kind of
+finding, and the tool exits 1 on it.
+
+Run:   tools/test-render-standards-model
+Exit:  0 every case passed, 1 a case failed
+"""
+from __future__ import annotations
+
+import json
+import pathlib
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+TOOL = ROOT / "tools" / "render-standards-model"
+COPIED = ("README.md", "AGENTS.md", ".version", "dependency-versions.json",
+          "standards", "solutions", "designs", "contracts", "site")
+COMMIT = "0" * 40
+failures = 0
+
+
+def tree(into: pathlib.Path) -> None:
+    for name in COPIED:
+        source = ROOT / name
+        if source.is_dir():
+            shutil.copytree(source, into / name)
+        else:
+            shutil.copy2(source, into / name)
+    workflows = into / ".github" / "workflows"
+    workflows.mkdir(parents=True)
+    for job in (ROOT / ".github" / "workflows").glob("job-*.yml"):
+        shutil.copy2(job, workflows / job.name)
+
+
+def edit(path: pathlib.Path, old: str, new: str) -> None:
+    text = path.read_text(encoding="utf-8")
+    assert text.count(old) >= 1, f"{path.name} has no {old!r}"
+    path.write_text(text.replace(old, new, 1), encoding="utf-8")
+
+
+def case(name: str, breaks=None, *, args=("--commit", COMMIT), want_rc: int = 1, want_text: str) -> None:
+    global failures
+    with tempfile.TemporaryDirectory() as t:
+        root = pathlib.Path(t)
+        tree(root)
+        if breaks:
+            breaks(root)
+        out = root / "model.json"
+        run = subprocess.run([sys.executable, str(TOOL), "--root", t, "--out", str(out), *args],
+                             capture_output=True, text=True)
+        output = run.stdout + run.stderr
+        ok = run.returncode == want_rc and want_text in output
+        if ok and want_rc == 0:
+            model = json.loads(out.read_text(encoding="utf-8"))
+            ok = model["commit"] == COMMIT and model["schemaVersion"] == 1
+        elif ok:
+            ok = not out.exists()
+    if ok:
+        print(f"  ok   {name}")
+    else:
+        failures += 1
+        print(f"  FAIL {name}: rc {run.returncode}, want {want_rc} and {want_text!r}\n{output}")
+
+
+case("the real tree renders and matches the schema", want_rc=0, want_text="matches site/model.schema.json")
+case("a tree with no commit to name", args=(), want_rc=2, want_text="pass --commit")
+
+case("a standard the index leaves out",
+     lambda r: edit(r / "README.md", "| `057` | JB |", "| `057x` | JB |"),
+     want_text="index number '`057x`' is not three digits")
+case("a standard with no index row",
+     lambda r: (r / "standards" / "093-new.md").write_text("# New\n"),
+     want_text="standards/093-new.md: is not in the index")
+case("a ledger row split by a pipe",
+     lambda r: edit(r / "standards" / "999-enforcement.md", "| CI.1 | ", "| CI.1 | a | "),
+     want_text="row CI.1 has 6 cells")
+case("a review-only row that marks nothing, from check-rule-kinds",
+     lambda r: edit(r / "standards" / "999-enforcement.md", "a pin file holds (proposed)", "a pin file holds"),
+     want_text="K8 row 1 is review only")
+case("a roster row linking to no file",
+     lambda r: edit(r / "standards" / "000-platform.md", "](060-auth.md) AU4", "](061-auth.md) AU4"),
+     want_text="links to 061-auth.md, and there is no such file")
+case("a corpus whose judged_by names a part it lacks",
+     lambda r: edit(r / "contracts" / "audit" / "corpus.json", '"validity": [', '"validities": ['),
+     want_text="judged_by names part 'validity'")
+case("a register named after no standard",
+     lambda r: (r / "solutions" / "093-new.md").write_text("# New\n"),
+     want_text="solutions/093-new.md: a register is named")
+case("a design with a status outside the three",
+     lambda r: edit(r / "designs" / "085-rate-limiting.md", "`planned`.", "`drafted`."),
+     want_text="its Status line holds 'drafted'")
+case("a job with no aurum-job line",
+     lambda r: edit(r / ".github" / "workflows" / "job-version-gate.yml", "# aurum-job:", "# job:"),
+     want_text="job-version-gate.yml: carries no `# aurum-job:` line")
+case("a pin that is neither a version nor a range",
+     lambda r: edit(r / "dependency-versions.json", '"go": "1.27"', '"go": {"floor": "1.27"}'),
+     want_text="runtimes.go is neither a version nor a min and a max")
+case("a model field the schema does not name",
+     lambda r: edit(r / "site" / "model.schema.json", '"pins": { "type": "array"', '"pinz": { "type": "array"'),
+     want_text="carries 'pins', which the schema does not name")
+case("a value the schema refuses",
+     lambda r: edit(r / ".version", (ROOT / ".version").read_text().strip(), "two"),
+     want_text="model/version: 'two' does not match")
+case("a schema keyword the validator does not check",
+     lambda r: edit(r / "site" / "model.schema.json", '"minimum": 1', '"exclusiveMinimum": 0'),
+     want_text="uses exclusiveMinimum, which this validator does not check")
+
+print("FAIL" if failures else "ok  test-render-standards-model")
+sys.exit(1 if failures else 0)

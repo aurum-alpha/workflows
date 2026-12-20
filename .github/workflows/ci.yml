@@ -70,6 +70,14 @@ jobs:
       - name: Test the rule kind check
         run: tools/test-rule-kinds
 
+      # The site's model (designs/999-standards-site.md). A document the tool
+      # cannot read fails here, before any site is built from it.
+      - name: The standards model renders and matches its schema
+        run: tools/render-standards-model
+
+      - name: Test the standards model
+        run: tools/test-render-standards-model
+
       # #126 renamed a checker and left job-ci-conformance.yml invoking the
       # old path, and nothing noticed until a caller hit exit 127. This is the
       # cheapest possible check for that, and it lives here rather than in a

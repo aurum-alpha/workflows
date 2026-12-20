@@ -1,0 +1,525 @@
+#!/usr/bin/env python3
+"""Derive the standards model from this repository at one commit.
+
+The site renders the standards and the state of every rule. It reads one JSON
+model, and this tool writes it (designs/999-standards-site.md). The Markdown
+stays the source. The model is a build output and is never committed.
+
+The model holds, each read from where the design's table says:
+
+  standards     the index in README.md, and each document's title
+  rules         each numbered rule's heading and Kind line, in standards/
+  ledger        each row of standards/999-enforcement.md
+  capabilities  the capability roster in standards/000-platform.md
+  contracts     each directory under contracts/, its schemas and corpora
+  cases         each case of each corpus, and what judges its part
+  registers     each register under solutions/, and the rule ids it cites
+  designs       each design under designs/, and its status line
+  jobs          each .github/workflows/job-*.yml, its `# aurum-job:` line
+                and its workflow_call inputs
+  pins          each version in dependency-versions.json
+
+It carries the commit and .version it was built from, and no count: the site
+measures every total from the lists.
+
+The rule and ledger parsers are tools/check-rule-kinds's own, and its
+findings are this tool's findings. The workflow_call parser is
+tools/check-ci-conformance's. A document this tool cannot read is a finding.
+The model is validated against site/model.schema.json before it is written,
+by a validator for the keywords that schema uses; a keyword it does not know
+is a finding, so the schema cannot claim a constraint nothing checks.
+
+What it cannot decide: whether a document says what it means. It reads form.
+
+Run:        tools/render-standards-model [--out model.json] [--commit SHA]
+Exit:       0 written or checked, 1 findings, 2 could not ask
+"""
+
+from __future__ import annotations
+
+import argparse
+import importlib.machinery
+import importlib.util
+import json
+import pathlib
+import re
+import subprocess
+import sys
+
+HERE = pathlib.Path(__file__).resolve().parent
+SCHEMA = pathlib.Path("site") / "model.schema.json"
+
+
+def load_tool(name: str):
+    loader = importlib.machinery.SourceFileLoader(name.replace("-", "_"), str(HERE / name))
+    spec = importlib.util.spec_from_loader(loader.name, loader)
+    module = importlib.util.module_from_spec(spec)
+    loader.exec_module(module)
+    return module
+
+
+rule_kinds = load_tool("check-rule-kinds")
+ci_conformance = load_tool("check-ci-conformance")
+
+LINK = re.compile(r"\[[^\]]*\]\(([^)\s]+)\)")
+TITLE = re.compile(r"^# (.+)$", re.M)
+NAMED = re.compile(r"^(?P<number>\d{3})-(?P<slug>[a-z0-9]+(?:-[a-z0-9]+)*)\.md$")
+PREFIXED_RULE = re.compile(r"\b[A-Z]{2}\d+\b")
+STATUSES = ("planned", "building", "built")
+
+
+class Model:
+    def __init__(self, root: pathlib.Path):
+        self.root = root
+        self.findings: list[str] = []
+
+    def find(self, where: str, message: str) -> None:
+        self.findings.append(f"{where}: {message}")
+
+    def text(self, rel: str) -> str:
+        return (self.root / rel).read_text(encoding="utf-8")
+
+    def title(self, rel: str) -> str:
+        match = TITLE.search(self.text(rel))
+        if not match:
+            self.find(rel, "has no `# ` title line")
+            return ""
+        return match[1].strip()
+
+
+def table(lines: list[str], header: str):
+    """(line number, cells) for each row of the table whose header starts so."""
+    inside = False
+    for n, line in enumerate(lines, 1):
+        if line.startswith(header):
+            inside = True
+        elif not line.startswith("|"):
+            inside = False
+        elif inside and not line.startswith("|---"):
+            yield n, [cell.strip() for cell in line.strip().strip("|").split(" | ")]
+
+
+def link_target(model: Model, where: str, cell: str, base: str) -> str | None:
+    """The repository path the cell's first link names, if that file exists."""
+    match = LINK.search(cell)
+    if not match:
+        return None
+    target = (model.root / base / match[1].split("#")[0]).resolve()
+    try:
+        rel = target.relative_to(model.root.resolve()).as_posix()
+    except ValueError:
+        model.find(where, f"links outside the repository: {match[1]}")
+        return None
+    if not target.is_file():
+        model.find(where, f"links to {match[1]}, and there is no such file")
+        return None
+    return rel
+
+
+def none_if_dash(cell: str) -> str | None:
+    return None if cell in ("—", "-", "") else cell
+
+
+def standards(model: Model) -> list[dict]:
+    lines = model.text("README.md").splitlines()
+    found, listed = [], set()
+    for n, cells in table(lines, "| # | Prefix | Document |"):
+        where = f"README.md:{n}"
+        if len(cells) < 4:
+            model.find(where, "an index row needs # | Prefix | Document | Covers")
+            continue
+        number = none_if_dash(cells[0].strip("`"))
+        document = link_target(model, where, cells[2], ".")
+        if number is not None and not re.fullmatch(r"\d{3}", number):
+            model.find(where, f"index number '{cells[0]}' is not three digits or a dash")
+            continue
+        if document is None:
+            model.find(where, "an index row's Document cell links to the document")
+            continue
+        listed.add(document)
+        name = pathlib.PurePosixPath(document).name
+        named = NAMED.match(name)
+        found.append({
+            "number": number,
+            "prefix": none_if_dash(cells[1]),
+            "document": document,
+            "slug": named["slug"] if named else pathlib.PurePosixPath(document).stem.lower(),
+            "title": model.title(document),
+            "covers": cells[3],
+        })
+    for path in sorted((model.root / "standards").glob("*.md")):
+        rel = path.relative_to(model.root).as_posix()
+        if rel not in listed:
+            model.find(rel, "is not in the index in README.md")
+    return found
+
+
+def anchor(heading: str) -> str:
+    """The anchor GitHub gives a heading."""
+    text = re.sub(r"[^\w\- ]", "", heading.strip().lower())
+    return text.replace(" ", "-")
+
+
+def rules(model: Model) -> list[dict]:
+    stated, _ = rule_kinds.rules(model.root)
+    found = []
+    for rid, (where, kind) in stated.items():
+        rel, _, line = where.rpartition(":")
+        heading = model.text(rel).splitlines()[int(line) - 1]
+        title = rule_kinds.HEADING.sub("", heading, count=1)
+        found.append({
+            "id": rid,
+            "document": rel,
+            "line": int(line),
+            "title": title,
+            "kind": kind,
+            "anchor": anchor(heading.removeprefix("### ")),
+        })
+    return found
+
+
+def documents_by_prefix(model: Model, index: list[dict]) -> dict[str, str]:
+    """Which document a ledger row's id belongs to, by the id's letters."""
+    by_prefix = {"CI": "standards/010-ci.md", "": "standards/010-ci.md", "D": "README.md"}
+    for standard in index:
+        if standard["prefix"] and re.fullmatch(r"[A-Z]{1,2}", standard["prefix"]):
+            by_prefix[standard["prefix"]] = standard["document"]
+    return by_prefix
+
+
+def ledger(model: Model, index: list[dict]) -> list[dict]:
+    by_prefix = documents_by_prefix(model, index)
+    rel = f"standards/{rule_kinds.LEDGER}"
+    found = []
+    for n, cells in rule_kinds.ledger_rows(model.text(rel).splitlines()):
+        where = f"{rel}:{n}"
+        match = rule_kinds.ROW_ID.match(cells[0])
+        if not match:
+            continue  # check-rule-kinds K5 reports the row
+        if len(cells) != 5:
+            model.find(where, f"row {cells[0]} has {len(cells)} cells, not five; a `|` in a cell splits it")
+            continue
+        letters = match["prefix"] or re.match(r"[A-Z]*", match["rule"])[0]
+        document = by_prefix.get(letters)
+        if document is None:
+            model.find(where, f"row {cells[0]} has letters {letters} that no indexed document carries")
+            continue
+        mechanism = cells[3]
+        proposed = "(proposed)" in mechanism
+        resists = bool(re.search(r"\bresists\b", mechanism))
+        found.append({
+            "id": cells[0],
+            "document": document,
+            "line": n,
+            "rule": match["rule"],
+            "clause": match["clause"],
+            "title": cells[1],
+            "kind": cells[2],
+            "mechanism": mechanism,
+            "tier": rule_kinds.tier(cells[4]),
+            "footnotes": "".join(rule_kinds.FOOTNOTE.findall(cells[4].replace("**", ""))),
+            "mark": "both" if proposed and resists else "proposed" if proposed else "resists" if resists else None,
+        })
+    return found
+
+
+def capabilities(model: Model) -> list[dict]:
+    rel = "standards/000-platform.md"
+    found = []
+    for n, cells in table(model.text(rel).splitlines(), "| Capability |"):
+        where = f"{rel}:{n}"
+        if len(cells) != 3:
+            model.find(where, "a roster row needs Capability | Form | Document")
+            continue
+        document = link_target(model, where, cells[2], "standards") if LINK.search(cells[2]) else None
+        if document is None and none_if_dash(cells[2]) is not None:
+            model.find(where, f"roster Document cell '{cells[2]}' names no document")
+        found.append({
+            "name": cells[0],
+            "form": cells[1],
+            "document": document,
+            "rules": PREFIXED_RULE.findall(LINK.sub("", cells[2])),
+        })
+    return found
+
+
+def case_parts(data: object) -> dict[str, list[dict]]:
+    """Every top-level array of named case objects, as check-corpus-coverage reads it."""
+    if not isinstance(data, dict):
+        return {}
+    parts = {}
+    for name, cases in data.items():
+        if isinstance(cases, list) and cases and all(isinstance(c, dict) for c in cases):
+            named = [c for c in cases if any(isinstance(c.get(k), str) for k in ("id", "case"))]
+            if named:
+                parts[name] = named
+    return parts
+
+
+def contracts(model: Model, index: list[dict]) -> tuple[list[dict], list[dict]]:
+    by_slug = {s["slug"]: s["number"] for s in index if s["number"]}
+    found, cases = [], []
+    for directory in sorted(p for p in (model.root / "contracts").iterdir() if p.is_dir()):
+        rel_dir = directory.relative_to(model.root).as_posix()
+        schemas, files, corpora = [], [], []
+        for path in sorted(p for p in directory.rglob("*") if p.is_file()):
+            rel = path.relative_to(model.root).as_posix()
+            if path.name.endswith(".schema.json"):
+                schemas.append(rel)
+                continue
+            files.append(rel)
+            if path.suffix != ".json":
+                continue
+            try:
+                data = json.loads(path.read_text(encoding="utf-8"))
+            except json.JSONDecodeError as exc:
+                model.find(rel, f"does not parse: {exc}")
+                continue
+            parts = case_parts(data)
+            if not parts:
+                continue
+            judged_by = data.get("judged_by", {})
+            for named in judged_by:
+                if named != "description" and named not in parts:
+                    model.find(rel, f"judged_by names part '{named}', and the corpus has no such part")
+            corpora.append({"path": rel, "parts": [
+                {"name": name, "judged": "schema" if name in judged_by else "implementation"}
+                for name in parts]})
+            for name, part in parts.items():
+                for case in part:
+                    rfc = case.get("rfc", [])
+                    cases.append({
+                        "id": next(case[k] for k in ("id", "case") if isinstance(case.get(k), str)),
+                        "contract": rel_dir,
+                        "corpus": rel,
+                        "part": name,
+                        "valid": case["valid"] if isinstance(case.get("valid"), bool) else None,
+                        "rfc": rfc if isinstance(rfc, list) else [rfc],
+                        "judged": "schema" if name in judged_by else "implementation",
+                    })
+        found.append({
+            "directory": rel_dir,
+            "standard": by_slug.get(directory.name),
+            "schemas": schemas,
+            "files": files,
+            "corpora": corpora,
+        })
+    return found, cases
+
+
+def registers(model: Model, index: list[dict], known: set[str]) -> list[dict]:
+    numbers = {s["number"] for s in index if s["number"]}
+    found = []
+    for path in sorted((model.root / "solutions").glob("*.md")):
+        rel = path.relative_to(model.root).as_posix()
+        named = NAMED.match(path.name)
+        if path.name == "README.md":
+            continue
+        if not named or named["number"] not in numbers:
+            model.find(rel, "a register is named <number>-<slug>.md after the standard it serves")
+            continue
+        cited = []
+        for rid in PREFIXED_RULE.findall(model.text(rel)):
+            if rid in known and rid not in cited:
+                cited.append(rid)
+        found.append({"document": rel, "standard": named["number"], "title": model.title(rel), "rules": cited})
+    return found
+
+
+def designs(model: Model) -> list[dict]:
+    found = []
+    for path in sorted((model.root / "designs").glob("*.md")):
+        rel = path.relative_to(model.root).as_posix()
+        if path.name == "README.md":
+            continue
+        named = NAMED.match(path.name)
+        if not named:
+            model.find(rel, "a design is named <number>-<slug>.md")
+            continue
+        lines = model.text(rel).splitlines()
+        status = None
+        if "## Status" in lines:
+            after = lines[lines.index("## Status") + 1:]
+            stated = next((x for x in after if x.strip()), "")
+            status = stated.strip().strip("`.").strip("`")
+        if status not in STATUSES:
+            model.find(rel, f"its Status line holds '{status}', not one of {', '.join(STATUSES)}")
+            continue
+        found.append({"document": rel, "number": named["number"], "slug": named["slug"],
+                      "title": model.title(rel), "status": status})
+    return found
+
+
+def jobs(model: Model) -> list[dict]:
+    found = []
+    for path in sorted((model.root / ".github" / "workflows").glob("job-*.yml")):
+        rel = path.relative_to(model.root).as_posix()
+        text = path.read_text(encoding="utf-8")
+        line = next((x for x in text.splitlines() if ci_conformance.DECL_RE.match(x)), None)
+        if line is None:
+            model.find(rel, "carries no `# aurum-job:` line")
+            continue
+        decl = ci_conformance.DECL_RE.match(line)
+        declared, required = ci_conformance.workflow_call_inputs(text)
+        found.append({
+            "name": path.stem,
+            "file": rel,
+            "capability": decl["capability"],
+            "language": none_if_dash(decl["language"]),
+            "role": decl["role"],
+            "inputs": [{"name": name, "required": name in required} for name in sorted(declared)],
+        })
+    return found
+
+
+def pins(model: Model) -> list[dict]:
+    rel = "dependency-versions.json"
+    data = json.loads(model.text(rel))
+    found = []
+
+    def pin(group: str, name: str, value: object) -> None:
+        if isinstance(value, str):
+            found.append({"group": group, "name": name, "exact": value, "min": None, "max": None, "same_as": None})
+        elif isinstance(value, dict) and {"min", "max"} <= set(value) <= {"min", "max", "same_as"}:
+            found.append({"group": group, "name": name, "exact": None, "min": value["min"],
+                          "max": value["max"], "same_as": value.get("same_as")})
+        else:
+            model.find(rel, f"{group}.{name} is neither a version nor a min and a max")
+
+    for group, value in data.items():
+        if group.startswith("$"):
+            continue
+        if isinstance(value, dict):
+            for name, version in value.items():
+                if not name.startswith("$"):
+                    pin(group, name, version)
+        else:
+            pin(group, group, value)
+    return found
+
+
+# ---------------------------------------------------------------------------
+# The keywords site/model.schema.json uses, and nothing else.
+
+ANNOTATIONS = {"$schema", "$id", "$defs", "title", "description"}
+KEYWORDS = ANNOTATIONS | {"$ref", "type", "properties", "required", "additionalProperties",
+                          "items", "const", "enum", "pattern", "minimum"}
+TYPES = {
+    "object": lambda v: isinstance(v, dict),
+    "array": lambda v: isinstance(v, list),
+    "string": lambda v: isinstance(v, str),
+    "integer": lambda v: isinstance(v, int) and not isinstance(v, bool),
+    "boolean": lambda v: isinstance(v, bool),
+    "null": lambda v: v is None,
+}
+
+
+def validate(value: object, schema: dict, root: dict, at: str = "") -> list[str]:
+    unknown = set(schema) - KEYWORDS
+    if unknown:
+        return [f"{at or '/'}: the schema uses {', '.join(sorted(unknown))}, which this validator does not check"]
+    if "$ref" in schema:
+        target = root
+        for part in schema["$ref"].removeprefix("#/").split("/"):
+            target = target[part]
+        errors = validate(value, target, root, at)
+        rest = {k: v for k, v in schema.items() if k not in ANNOTATIONS | {"$ref"}}
+        return errors + (validate(value, rest, root, at) if rest else [])
+    where = at or "/"
+    if "type" in schema:
+        allowed = schema["type"] if isinstance(schema["type"], list) else [schema["type"]]
+        if not any(TYPES[t](value) for t in allowed):
+            return [f"{where}: {json.dumps(value)[:60]} is not {' or '.join(allowed)}"]
+    errors = []
+    if "const" in schema and value != schema["const"]:
+        errors.append(f"{where}: is not {json.dumps(schema['const'])}")
+    if "enum" in schema and value not in schema["enum"]:
+        errors.append(f"{where}: {json.dumps(value)} is not one of {json.dumps(schema['enum'])}")
+    if "pattern" in schema and isinstance(value, str) and not re.search(schema["pattern"], value):
+        errors.append(f"{where}: '{value[:60]}' does not match {schema['pattern']}")
+    if "minimum" in schema and isinstance(value, (int, float)) and value < schema["minimum"]:
+        errors.append(f"{where}: {value} is below {schema['minimum']}")
+    if isinstance(value, dict):
+        for key in schema.get("required", []):
+            if key not in value:
+                errors.append(f"{where}: has no '{key}'")
+        properties = schema.get("properties", {})
+        for key, item in value.items():
+            if key in properties:
+                errors += validate(item, properties[key], root, f"{at}/{key}")
+            elif schema.get("additionalProperties") is False:
+                errors.append(f"{where}: carries '{key}', which the schema does not name")
+    if isinstance(value, list) and "items" in schema:
+        for n, item in enumerate(value):
+            errors += validate(item, schema["items"], root, f"{at}/{n}")
+    return errors
+
+
+def render(root: pathlib.Path, commit: str) -> tuple[dict, list[str]]:
+    model = Model(root)
+    _, _, kind_findings = rule_kinds.check(root)
+    model.findings += kind_findings
+    index = standards(model)
+    rule_list = rules(model)
+    contract_list, case_list = contracts(model, index)
+    known = {r["id"] for r in rule_list}
+    data = {
+        "schemaVersion": 1,
+        "commit": commit,
+        "version": model.text(".version").strip(),
+        "standards": index,
+        "rules": rule_list,
+        "ledger": ledger(model, index),
+        "capabilities": capabilities(model),
+        "contracts": contract_list,
+        "cases": case_list,
+        "registers": registers(model, index, known),
+        "designs": designs(model),
+        "jobs": jobs(model),
+        "pins": pins(model),
+    }
+    schema = json.loads(model.text(SCHEMA.as_posix()))
+    model.findings += [f"{SCHEMA}: model{error}" for error in validate(data, schema, schema)]
+    return data, model.findings
+
+
+def head_commit(root: pathlib.Path) -> str | None:
+    try:
+        run = subprocess.run(["git", "-C", str(root), "rev-parse", "HEAD"],
+                             capture_output=True, text=True, check=True)
+    except (OSError, subprocess.CalledProcessError):
+        return None
+    return run.stdout.strip()
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--root", type=pathlib.Path, default=HERE.parent)
+    parser.add_argument("--out", type=pathlib.Path, help="where to write the model; omit to check only")
+    parser.add_argument("--commit", help="the commit the tree is; read from git when omitted")
+    args = parser.parse_args()
+    root = args.root.resolve()
+    if not (root / SCHEMA).is_file() or not (root / "standards").is_dir():
+        print(f"no {SCHEMA} and standards/ under {root}", file=sys.stderr)
+        return 2
+    commit = args.commit or head_commit(root)
+    if not commit:
+        print(f"{root} is not a git checkout; pass --commit", file=sys.stderr)
+        return 2
+    data, findings = render(root, commit)
+    for finding in findings:
+        print(finding)
+    if findings:
+        print(f"FAIL: {len(findings)} finding(s)")
+        return 1
+    if args.out:
+        args.out.write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
+        print(f"ok  the model of {commit[:12]} matches {SCHEMA}, written to {args.out}")
+    else:
+        print(f"ok  the model of {commit[:12]} matches {SCHEMA}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

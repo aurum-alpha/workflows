@@ -16,7 +16,8 @@ It also holds the countable half of D4, the inventory rule: a standard names
 no repository and tracks no compliance.
 
   D4a   no repository name: no aurum-alpha/<name> other than this repository,
-        and none of the portfolio's repository slugs
+        and none of the portfolio's repository slugs. An npm scope,
+        @aurum-alpha/<name>, is a package and not a repository name
   D4b   no inventory phrase: no count of repositories, no "existing" or
         "prior" implementation, no "in the portfolio", no "measured across",
         no "fleet"
@@ -67,8 +68,10 @@ REPO_SLUGS = [
     "jewelry-factory", "lid-firmware", "aurum-alpha/website", "lead-qualifier",
     "platform-go", "platform-ts", "platform-php", "platform-web", "platform-reference",
 ]
+# "@aurum-alpha/<name>" is an npm package scope, not a repository. A package
+# named after a repository slug is still caught by the slug list.
 REPO_NAME = re.compile(
-    r"aurum-alpha/(?!workflows\b)[A-Za-z0-9_.-]+|\b(?:" + "|".join(re.escape(s) for s in REPO_SLUGS) + r")\b"
+    r"(?<!@)aurum-alpha/(?!workflows\b)[A-Za-z0-9_.-]+|\b(?:" + "|".join(re.escape(s) for s in REPO_SLUGS) + r")\b"
 )
 COUNT = r"(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\d+)"
 INVENTORY = [

@@ -60,6 +60,15 @@ on:
           a package added later lands in it without anyone editing ci.yml.
         type: string
         default: ""
+      uncached:
+        description: >-
+          Run `go test` with -count=1, so no result is read from the test
+          cache. Set it where a test's result depends on something outside the
+          module that `go test` cannot see change, such as a database the
+          tests start: the build cache this job restores holds the test cache,
+          and an unchanged test binary would otherwise pass without running.
+        type: boolean
+        default: false
       shard:
         description: >-
           Names this call's artifacts when one workdir has more than one
@@ -179,6 +188,7 @@ jobs:
         env:
           PACKAGES: ${{ inputs.packages }}
           EXCLUDE: ${{ inputs.exclude }}
+          UNCACHED: ${{ inputs.uncached }}
           # -race is implemented in C and refuses to run without cgo. The portfolio
           # runners default CGO_ENABLED=0 (the repos ship static binaries), so
           # this must be set for the test run or every -race invocation dies
@@ -211,9 +221,13 @@ jobs:
           fi
           echo "Testing $(wc -l < "${RUNNER_TEMP}/selected.txt") packages"
           mapfile -t pkgs < "${RUNNER_TEMP}/selected.txt"
+          count=()
+          if [ "${UNCACHED}" = "true" ]; then
+            count=(-count=1)
+          fi
           "${RUNNER_TEMP}/gotestsum-bin/gotestsum" \
             --junitfile=test-report.junit.xml \
-            -- "${pkgs[@]}" -race -covermode=atomic -coverprofile=coverage/go-unit.out
+            -- "${pkgs[@]}" -race -covermode=atomic -coverprofile=coverage/go-unit.out "${count[@]+"${count[@]}"}"
       # Saved on a miss from any branch, and never to GitHub's cache (010-ci.md Principle 21).
       - name: Save the build cache
         if: steps.go-build-cache.outputs.cache-hit != 'true'

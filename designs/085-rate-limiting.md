@@ -2,8 +2,9 @@
 
 A service limits its own unauthenticated and authentication routes with a
 limiter it takes from its platform module. It puts the limiter on a route in
-one line. The limit holds whatever stands in front of the service, so a
-request that reaches the origin by another path is still limited.
+one line. An account limit, keyed by who the caller is, is always the
+service's own. A network limit, keyed by the address, is the service's
+wherever a request can reach it without passing an edge.
 
 ## Status
 
@@ -13,7 +14,7 @@ request that reaches the origin by another path is still limited.
 
 | Rule | What this design takes from it |
 |---|---|
-| [085 SB5](../standards/085-security-baseline.md) | Which routes are limited, what each is keyed by, and the default limits. The refusal is HA7's. |
+| [085 SB5](../standards/085-security-baseline.md) | Which routes are limited, what each is keyed by, and the default limits. A network limit is at the edge where every request passes through it, and in the server otherwise. An account limit is in the server. The refusal is HA7's. |
 | [050 HA7](../standards/050-http.md) | `429` with `Retry-After`, always both. `503` where the service is temporarily unable. |
 | [050 HA3](../standards/050-http.md) | The RFC 9457 envelope with `request_id`. A rate limit is answered `about:blank`, per [`contracts/http/problem-types.json`](../contracts/http/problem-types.json). |
 | [080 AE10](../standards/080-audit.md) | The client address: the socket peer, unless the peer is the edge `TRUSTED_PROXY` declares. |
@@ -130,7 +131,7 @@ signed-in caller is refused before their body is read.
 
 | Route | Limits |
 |---|---|
-| Unauthenticated | `address`, at SB5's floor |
+| Unauthenticated | `address`, at SB5's floor, where a request can reach the service without passing an edge |
 | Authentication: login, credential reset, token and code endpoints | `address` and `key`, as SB5 numbers them |
 | `POST /api/client-errors` | `address`, one a second, per WC5 |
 | Signed in, where the product limits it | `principal`, or `tenant` for fairness between customers |
@@ -255,7 +256,8 @@ outage of sign-up and invitations, and the edge still limits in front of it.
 
 | Not taken | Why |
 |---|---|
-| The limit at the edge alone | A request that reaches the origin by another path meets no limit. The edge stays first, and the service is the second layer. |
+| A network limit at the edge alone, wherever an edge exists | A request that reaches the origin around the edge meets no limit. SB5 gives the limit to the edge only where nothing reaches the origin around it. |
+| Every limit at both layers, everywhere | Where the origin is locked to the edge, a second address limit in the service counts what the edge already refused. The edge also stops a flood before it costs the service anything. |
 | A slug of its own, such as `rate-limited` | The register answers a rate limit `about:blank`, and HA3 forbids inventing a slug for a status listed there. |
 | A fixed window | It admits twice the limit across a window boundary. |
 | A sliding log | It stores one row per request, where GCRA stores one instant per client. |
@@ -289,17 +291,14 @@ a declared limit of one request a second per address.
 
 ## Open questions
 
-1. **SB5 places the limit at the edge where the edge can do it, and in the
-   server otherwise.** This design limits in both. SB5 changes first, under
-   `standards/`.
-2. **`refuse` answers `503`, and the register has no class at that status.**
+1. **`refuse` answers `503`, and the register has no class at that status.**
    Either `503` joins the register's `about_blank` list, or `refuse` waits.
-3. **The shared cases and the tables are a new contract,
+2. **The shared cases and the tables are a new contract,
    `contracts/ratelimit/`.** It holds the rule's cases, the counter-key
    cases and the two table files. The vocabulary gains the limit's names. All
    of it lands before any implementation.
-4. **Whether two services share one secret.** Counting one client together
+3. **Whether two services share one secret.** Counting one client together
    across services needs one. Each product decides, and the design admits
    either.
-5. **Whether 64 is the right default IPv6 prefix.** Some providers assign a
+4. **Whether 64 is the right default IPv6 prefix.** Some providers assign a
    /56 to one customer, which a /64 counts as 256 clients.

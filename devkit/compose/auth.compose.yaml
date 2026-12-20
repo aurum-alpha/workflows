@@ -53,7 +53,7 @@ services:
       start_period: 5s
 
   keycloak:
-    image: quay.io/keycloak/keycloak:26.8.2-4
+    image: quay.io/keycloak/keycloak:26.8.3-0
     restart: unless-stopped
     command: ["start-dev", "--import-realm"]
     environment:
@@ -90,7 +90,7 @@ services:
   # on 1025 and shows it on a UI, so a person can complete a flow that mails
   # a link without a real mailbox (016-local-development.md, offsets +10/+11).
   mail:
-    image: axllent/mailpit:v1.34.1
+    image: axllent/mailpit:v1.35.1
     restart: unless-stopped
     ports:
       - "__PORT_MAIL_SMTP__:1025"

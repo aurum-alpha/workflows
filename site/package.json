@@ -17,7 +17,7 @@
   "devDependencies": {
     "@astrojs/markdown-remark": "7.4.0",
     "@astrojs/react": "7.1.10",
-    "@aurum-alpha/design": "1.19.0",
+    "@aurum-alpha/design": "1.20.0",
     "astro": "7.5.2"
   }
 }

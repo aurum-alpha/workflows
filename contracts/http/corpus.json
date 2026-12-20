@@ -444,7 +444,7 @@
         "types": { "subscription-paused": { "status": 200, "title": "Subscription paused" } }
       },
       "valid": false,
-      "note": "a problem type is a failure; a reason carried in a success body is an enum in the OpenAPI document, not a type (HA9)"
+      "note": "a problem type is a failure: its status is 400 to 599 (HA9)"
     },
     {
       "id": "declaration-rejects-slug-that-is-not-hyphenated-lower-case",

@@ -376,8 +376,7 @@ that says why something failed:
 
 - `title`, `detail` and `errors[].message` in a problem document
   ([`050-http.md`](050-http.md) HA9);
-- the `message` of a JavaScript exception, a rejected `fetch` included;
-- a reason a success body carries in prose.
+- the `message` of a JavaScript exception, a rejected `fetch` included.
 
 RFC 9457 section 3.1.4 says a consumer does not parse `detail`. This rule
 holds every string in the list to that.
@@ -395,7 +394,6 @@ holds the old words too.
 | which failure this is | the problem `type` |
 | which input was refused, and by which constraint | `errors[].field` and `errors[].rule` |
 | a value the handling needs | a member the type carries |
-| why something happened, in a success body | the enum the OpenAPI document declares |
 | what to do with a type it does not know | `status` |
 | how a request failed before any answer | the exception's `name` |
 

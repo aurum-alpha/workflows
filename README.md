@@ -334,7 +334,7 @@ standard that prefix is `CI`. A row id is never reused and never moves.
 | `010` | 1–21 | [`010-ci.md`](standards/010-ci.md) | Pipeline doctrine, the shared job catalog, build/release/publish |
 | `015` | DC | [`015-commands.md`](standards/015-commands.md) | Developer commands: one name per capability, each script's body the invocation its gate runs |
 | `016` | LD | [`016-local-development.md`](standards/016-local-development.md) | Local development: the listen port from the environment, host bindings in one aligned block, the development image |
-| `020` | IP | [`020-identifiers.md`](standards/020-identifiers.md) | Identifiers and primitive representations: public vs internal ids, the format table, timestamps, money |
+| `020` | IP | [`020-identifiers.md`](standards/020-identifiers.md) | Identifiers and primitive representations: public vs internal ids, the format table, idempotency keys, timestamps, money |
 | `025` | SD | [`025-structured-data.md`](standards/025-structured-data.md) | Structured data: SQL, migrations as ordered `.sql` files, isolation by enumeration, one database per service |
 | `026` | BS | [`026-blob-storage.md`](standards/026-blob-storage.md) | Blob storage: the S3 API behind a boundary module, the object reference as truth, reads served by the service |
 | `027` | DS | [`027-json-document-storage.md`](standards/027-json-document-storage.md) | JSON document storage: the relational JSON column first, a document database by declaration, the envelope |

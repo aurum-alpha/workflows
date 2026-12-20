@@ -4,8 +4,9 @@
 // page; the site ships no client framework.
 import Page from "../layouts/Page.astro";
 import { loadModel, pageFor, rootOf } from "../lib/model.mjs";
-import { TIERS, firstKind } from "../lib/state.mjs";
-import { tierClass } from "../lib/rules.mjs";
+import { TIERS } from "../lib/state.mjs";
+import { Badge } from "@aurum-alpha/design/website";
+import { kindMark, tierMark } from "../lib/marks.mjs";
 import { inlineHtml } from "../lib/inline.mjs";
 
 const model = loadModel();
@@ -70,10 +71,10 @@ const ruleHref = (row) => {
             <a href={ruleHref(row)} set:html={inlineHtml(row.title)} />
             <span class="muted"> · {titles.get(row.document) ?? row.document}</span>
           </td>
-          <td><span class={`kind kind-${firstKind(row.kind)}`}>{row.kind}</span></td>
+          <td><Badge {...kindMark(row.kind)}>{row.kind}</Badge></td>
           <td set:html={inlineHtml(row.mechanism)} />
           <td>
-            <span class={tierClass(row.tier)}>{row.tier}</span>
+            <Badge {...tierMark(row.tier)}>{row.tier}</Badge>
             {row.footnotes ? <a class="footnote" href={ledgerDocument}>{row.footnotes}</a> : null}
           </td>
         </tr>

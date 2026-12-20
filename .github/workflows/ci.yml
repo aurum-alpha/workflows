@@ -411,9 +411,21 @@ jobs:
       workdir: tools/testdata/swift-spm-canary
 
   # The standards site (designs/999-standards-site.md), built on every pull
-  # request so a broken link or an unreadable document turns ci-ok red. The
-  # build is the catalog's own job, called by local path like the canaries.
+  # request from this repository so a broken link or an unreadable document
+  # turns ci-ok red. The build is the catalog's own job, called by local path
+  # like the canaries.
+  #
+  # A pull request from a fork does not build it. The site installs
+  # @aurum-alpha/design, a restricted package a fork's token cannot read, and
+  # the site is one more rendering of the Markdown and JSON every other job
+  # here still checks. The condition reads where the change came from, not
+  # which branch it targets, so the publish rehearsal below still runs on
+  # every pull request from this repository (D5). site-pages-publish needs
+  # this job, so it is skipped with it, and ci-ok counts a skip as no failure.
   site-build:
+    if: >-
+      github.event_name != 'pull_request'
+      || github.event.pull_request.head.repo.full_name == github.repository
     permissions:
       contents: read
       packages: read

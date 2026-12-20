@@ -9,8 +9,15 @@
   "scripts": {
     "build": "astro build"
   },
+  "dependencies": {
+    "lucide-react": "0.446.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
   "devDependencies": {
     "@astrojs/markdown-remark": "7.4.0",
+    "@astrojs/react": "7.1.10",
+    "@aurum-alpha/design": "1.19.0",
     "astro": "7.5.2"
   }
 }

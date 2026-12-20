@@ -1,7 +1,9 @@
 ---
 // One design, rendered, with its status.
 import { getEntry, render } from "astro:content";
+import { Badge } from "@aurum-alpha/design/website";
 import Page from "../../layouts/Page.astro";
+import { statusMark } from "../../lib/marks.mjs";
 import { githubBase, loadModel } from "../../lib/model.mjs";
 
 export function getStaticPaths() {
@@ -16,7 +18,7 @@ const { Content } = await render(entry);
 <Page title={design.title}>
   <aside class="standard-state">
     <p>
-      <code>{design.number}</code> · <span class={`status status-${design.status}`}>{design.status}</span>
+      <code>{design.number}</code> · <Badge {...statusMark(design.status)}>{design.status}</Badge>
       · <a href={`${githubBase()}/blob/${model.commit}/${design.document}`}>source</a>
     </p>
   </aside>

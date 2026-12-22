@@ -39,6 +39,16 @@ not an engineer. It is the site's own content, so no standard carries it, and
 it states no rule and no count. `tools/check-doc-style` reads it with the
 documents.
 
+## Analytics
+
+`src/lib/analytics.mjs` holds the GA4 measurement ID. `SITE_GA_MEASUREMENT_ID`
+overrides it for one build, and an empty value turns analytics off. With an ID,
+every page carries the consent banner and a footer link that reopens it. The
+banner's script acts only on the hostname of the configured site URL, so a
+build served anywhere else, `localhost` included, loads nothing. To see the
+banner locally, build with `SITE_URL` set to a hostname that resolves to your
+machine.
+
 ## What the build adds
 
 Copied from the installed package:

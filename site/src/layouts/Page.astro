@@ -11,6 +11,8 @@ import "../styles/site.css";
 import { SiteFooter, SiteHeader } from "@aurum-alpha/design/website";
 import { createElement as h } from "react";
 import { githubBase, loadModel, rootOf } from "../lib/model.mjs";
+import { measurementId } from "../lib/analytics.mjs";
+import Consent from "../components/Consent.astro";
 
 const { title, wide = false } = Astro.props;
 const model = loadModel();
@@ -91,8 +93,12 @@ const smallPrint = h("span", { className: "small-print" }, [
           { label: "Repository", href: githubBase() },
           { label: "Licence (MIT)", href: `${githubBase()}/blob/${model.commit}/LICENSE` },
         ],
-      }]}
+      }, ...(measurementId ? [{
+        heading: "Privacy",
+        links: [{ label: "Analytics choices", href: "#analytics-consent" }],
+      }] : [])]}
       smallPrint={smallPrint}
     />
+    <Consent measurementId={measurementId} host={new URL(Astro.site).hostname} />
   </body>
 </html>

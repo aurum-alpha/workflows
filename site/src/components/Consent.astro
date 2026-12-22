@@ -1,0 +1,86 @@
+---
+// The analytics consent banner (designs/999-standards-site.md, "Analytics").
+// It renders only when the build has a GA4 measurement ID, and its script acts
+// only on the site's own hostname, so a local build or a pull request's
+// artifact served anywhere else loads nothing. Nothing reaches Google until
+// the visitor accepts: the tag is loaded on acceptance, not before.
+import { Button } from "@aurum-alpha/design/website";
+
+const { measurementId, host } = Astro.props;
+---
+{measurementId && (
+  <Fragment>
+  <section id="analytics-consent" class="consent" aria-label="Analytics consent" hidden data-measurement-id={measurementId} data-host={host}>
+    <p>
+      This site counts visits with Google Analytics, and only if you agree.
+      Agreeing sets cookies on aurumalpha.com. You can change your choice at
+      any time from the link in the footer.
+    </p>
+    <div class="consent-actions">
+      <span data-consent="granted"><Button variant="solid" size="sm">Accept analytics</Button></span>
+      <span data-consent="denied"><Button variant="solid" size="sm">Decline</Button></span>
+    </div>
+  </section>
+  <script is:inline>
+    (() => {
+      const banner = document.getElementById("analytics-consent");
+      if (!banner || location.hostname !== banner.dataset.host) return;
+      const id = banner.dataset.measurementId;
+      const key = "aa-analytics-consent";
+      const stored = () => { try { return localStorage.getItem(key); } catch { return null; } };
+      const store = (v) => { try { localStorage.setItem(key, v); } catch {} };
+
+      // Consent Mode v2: advertising stays denied whatever the visitor chooses.
+      // Analytics is granted only on acceptance, which is also when the tag loads.
+      const grant = () => {
+        if (window.gtag) { window.gtag("consent", "update", { analytics_storage: "granted" }); return; }
+        window.dataLayer = window.dataLayer || [];
+        window.gtag = function gtag() { window.dataLayer.push(arguments); };
+        window.gtag("consent", "default", {
+          ad_storage: "denied", ad_user_data: "denied", ad_personalization: "denied",
+          analytics_storage: "granted",
+        });
+        window.gtag("js", new Date());
+        window.gtag("config", id);
+        const tag = document.createElement("script");
+        tag.async = true;
+        tag.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(id)}`;
+        document.head.append(tag);
+      };
+      // Declining after accepting turns analytics off and removes its cookies,
+      // on this host and on the registrable domain GA4 writes them to.
+      const deny = () => {
+        if (window.gtag) window.gtag("consent", "update", { analytics_storage: "denied" });
+        const domain = location.hostname.split(".").slice(-2).join(".");
+        for (const cookie of document.cookie.split(";")) {
+          const name = cookie.split("=")[0].trim();
+          if (!name.startsWith("_ga")) continue;
+          for (const scope of ["", `; domain=${location.hostname}`, `; domain=.${domain}`]) {
+            document.cookie = `${name}=; Max-Age=0; path=/${scope}`;
+          }
+        }
+      };
+
+      const choose = (value) => {
+        store(value);
+        banner.hidden = true;
+        value === "granted" ? grant() : deny();
+      };
+      for (const button of banner.querySelectorAll("[data-consent] button")) {
+        button.addEventListener("click", () => choose(button.closest("[data-consent]").dataset.consent));
+      }
+      for (const link of document.querySelectorAll('a[href$="#analytics-consent"]')) {
+        link.addEventListener("click", (event) => {
+          event.preventDefault();
+          banner.hidden = false;
+          banner.querySelector("button")?.focus();
+        });
+      }
+
+      const choice = stored();
+      if (choice === "granted") grant();
+      else if (choice !== "denied") banner.hidden = false;
+    })();
+  </script>
+  </Fragment>
+)}

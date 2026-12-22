@@ -59,6 +59,35 @@ Three consequences, each a failure that only appears when the set is data:
   authorize must not be editable by anyone holding database access or an admin
   screen.
 
+#### A permission is a type, and a program names it by symbol
+
+**A permission has its own type in every language, and a call site names it by
+a symbol**. An application declares each permission once, in one file, in the
+form its language offers:
+
+| Language | The declaration | A call site |
+|---|---|---|
+| Go | `const InvoiceVoid rbac.Permission = "invoice.void"` | `permission.InvoiceVoid` |
+| TypeScript | an `as const` object, whose values are the permission union | `permission.InvoiceVoid` |
+| PHP | a string-backed enum that implements the module's interface | `Permission::InvoiceVoid` |
+
+- **The platform module takes that type, and never a plain string**. This
+  covers a guard, a check, a role and a store.
+- **Text becomes a permission only where it enters the program**: a request
+  body, a database column, or a framework that passes text. The conversion
+  there refuses text that is not RB2's shape.
+- **The set answers whether a permission exists**, and it lists every one. A
+  conversion checks the shape, and the shape does not prove that the
+  application declares the name. So text from outside is checked against the
+  set as well.
+- **A permission's text appears in the declaration and nowhere else**. Some
+  type systems accept a string literal where the type is expected. There, a
+  check in CI reports the literal.
+
+A string argument accepts any string, so a misspelling reaches the check at
+runtime. A symbol makes it a build failure, and a search for the symbol finds
+every call site.
+
 ### RB2. A permission is `resource.action`
 
 Kind: **convention**

@@ -179,7 +179,14 @@ ask_for_key() {
       CERTS="$dir"; asked="given by the controller in $((SECONDS - started))s"
       return 0 ;;
     000) asked="the controller at $REQUEST_URL did not answer (${left}s allowed)" ;;
-    *) asked="the controller answered $code: $(json_field error "$body")" ;;
+    *)
+      # The reason is a problem document's detail (050 HA3), or the error
+      # member of a controller that answers none. It is shown and
+      # nothing is decided from it: the status alone chose this branch.
+      local why
+      why=$(json_field detail "$body")
+      [ -n "$why" ] || why=$(json_field error "$body")
+      asked="the controller answered $code: $why" ;;
   esac
   rm -f "$body"
   return 1

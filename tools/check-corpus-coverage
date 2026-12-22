@@ -31,7 +31,17 @@ whatever it is handed and a case nobody read is still "covered". One test per
 id, naming the id, is the shape every module already uses for the cases it
 does answer.
 
+THE REPORT. With --report FILE the checker also writes what it decided, for
+one repository: each corpus it lists, the case ids a test names and the ones
+none does, beside the repository, its version and its commit. The verdict and
+the exit code do not change. contracts/platform/conformance-report.schema.json
+judges the file, and the standards site reads it from the repository's release
+(designs/999-standards-site.md, "The conformance report"). The repository is
+--repository, or GITHUB_REPOSITORY; the version is the repository's .version,
+or `dev` where it has none; the commit is the clone's HEAD.
+
 Run against a clone:  tools/check-corpus-coverage --root /workspace --repo NAME
+Write the report:     tools/check-corpus-coverage --root . --repo NAME --report conformance.json
 Exit:                 0 covered, 1 findings, 2 could not ask
 """
 
@@ -39,7 +49,9 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import pathlib
+import subprocess
 import sys
 
 ANSWERS = pathlib.Path("contracts") / "ANSWERS"
@@ -106,15 +118,17 @@ def test_text(repo_root: pathlib.Path) -> str:
     return "\n".join(chunks)
 
 
-def check_repo(repo_root: pathlib.Path, label: str) -> tuple[int, list[str]]:
+def check_repo(repo_root: pathlib.Path, label: str) -> tuple[int, list[str], list[dict]]:
+    """Cases covered, findings, and one entry per vendored corpus for the report."""
     listed = answers(repo_root)
     if listed is None:
         print(f"{label}: no {ANSWERS} — answers for no corpus, nothing to check")
-        return 0, []
+        return 0, [], []
     if not listed:
-        return 0, [f"{label}: {ANSWERS} lists no corpus; delete the file or name one"]
+        return 0, [f"{label}: {ANSWERS} lists no corpus; delete the file or name one"], []
 
     findings: list[str] = []
+    corpora: list[dict] = []
     text = test_text(repo_root)
     if not text:
         findings.append(f"{label}: no test files found under any of {sorted(TEST_GLOBS)}")
@@ -132,22 +146,63 @@ def check_repo(repo_root: pathlib.Path, label: str) -> tuple[int, list[str]]:
         covered += len(ids) - len(missing)
         for i in missing:
             findings.append(f"{label}: {entry} case {i!r} is named by no test")
-    return covered, findings
+        corpora.append({
+            "path": entry,
+            "named": [i for i in ids if i not in missing],
+            "not_named": missing,
+        })
+    return covered, findings, corpora
+
+
+def report(repo_root: pathlib.Path, repository: str, corpora: list[dict]) -> dict:
+    version_file = repo_root / ".version"
+    version = version_file.read_text(encoding="utf-8").strip() if version_file.is_file() else "dev"
+    head = subprocess.run(["git", "-C", str(repo_root), "rev-parse", "HEAD"],
+                          capture_output=True, text=True)
+    if head.returncode != 0:
+        raise ValueError(f"{repo_root} is not a git clone, so the report has no commit to name")
+    return {
+        "schemaVersion": 1,
+        "repository": repository,
+        "version": version,
+        "commit": head.stdout.strip(),
+        "corpora": corpora,
+    }
 
 
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--root", default="/workspace", type=pathlib.Path)
     ap.add_argument("--repo", action="append", help="limit to specific repo(s)")
+    ap.add_argument("--report", type=pathlib.Path,
+                    help="write the conformance report for the one --repo to this file")
+    ap.add_argument("--repository", default=os.environ.get("GITHUB_REPOSITORY"),
+                    help="<owner>/<name> for the report; defaults to GITHUB_REPOSITORY")
     args = ap.parse_args()
+
+    if args.report is not None:
+        if not args.repo or len(args.repo) != 1:
+            print("--report describes one repository: pass exactly one --repo", file=sys.stderr)
+            return 2
+        if not args.repository or args.repository.count("/") != 1:
+            print("--report needs --repository <owner>/<name>, or GITHUB_REPOSITORY", file=sys.stderr)
+            return 2
 
     repos = args.repo or sorted(p.name for p in args.root.iterdir() if p.is_dir())
     covered = 0
     findings: list[str] = []
     for repo in repos:
-        c, f = check_repo(args.root / repo, repo)
+        c, f, corpora = check_repo(args.root / repo, repo)
         covered += c
         findings += f
+        if args.report is not None:
+            try:
+                written = report(args.root / repo, args.repository, corpora)
+            except ValueError as exc:
+                print(exc, file=sys.stderr)
+                return 2
+            args.report.write_text(json.dumps(written, indent=2) + "\n", encoding="utf-8")
+            print(f"{repo}: wrote the conformance report to {args.report}")
 
     for finding in findings:
         print(finding)

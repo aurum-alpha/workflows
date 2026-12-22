@@ -1,0 +1,102 @@
+/* The site's layout, on the brand's tokens. @aurum-alpha/design/styles.css,
+   imported first by the layout, defines every custom property read here: no
+   colour, font family or size is set below except through one. The tier
+   colours always sit beside the tier's name. */
+:root {
+  /* A tier's solid, in the tier bar: the same signal family as its Badge. */
+  --tier-gated: var(--signal-good);
+  --tier-mixed: var(--signal-data);
+  --tier-audit-only: var(--signal-risk);
+  --tier-review-only: var(--signal-problem);
+  font-family: var(--font-body);
+  font-size: var(--text-body-md);
+  line-height: var(--leading-body);
+  color: var(--text-body);
+  background: var(--surface-page);
+}
+
+body { margin: 0; }
+
+/* The site's own elements, outside the rendered documents. Each rule sits in
+   :where(), so it weighs nothing: prose.css styles a document inside
+   .aa-prose, and a design-system component's own styles win wherever one
+   is drawn. */
+:where(h1, h2, h3, h4) {
+  font-family: var(--font-display);
+  font-weight: var(--weight-bold);
+  line-height: var(--leading-heading);
+  letter-spacing: var(--tracking-heading);
+  color: var(--text-heading);
+}
+:where(h1) { font-size: var(--text-h1); }
+:where(h2) { font-size: var(--text-h2); }
+:where(h3) { font-size: var(--text-h3); }
+:where(h4) { font-size: var(--text-body-lg); }
+
+:where(a) { color: var(--text-link); text-decoration-thickness: var(--border-hairline-width); text-underline-offset: var(--space-1); }
+:where(a:hover) { text-decoration-color: var(--text-link-hover); text-decoration-thickness: var(--border-accent-width); }
+:where(a:focus-visible) { outline: var(--focus-ring-width) solid var(--focus-ring); outline-offset: var(--focus-ring-offset); }
+
+:where(code) { font-family: var(--font-mono); background: var(--surface-sunken); padding: 0 var(--space-2); border-radius: var(--radius-sm); }
+:where(pre) { font-family: var(--font-mono); background: var(--surface-sunken); padding: var(--space-4) var(--space-5); overflow-x: auto; border-radius: var(--radius-md); }
+:where(pre code) { padding: 0; background: none; }
+
+/* The footer's small print: the version and the commit, in the footer's own
+   colour on Midnight Brief. */
+.small-print a { color: inherit; }
+.small-print code { background: none; padding: 0; color: inherit; }
+
+.content { max-width: 50rem; margin: 0 auto; padding: var(--space-5) var(--gutter-page) var(--space-12); }
+.content.wide { max-width: var(--content-max); }
+
+/* The site's own tables. A document's tables take the DataTable form from
+   prose.css, so none of these reaches inside .aa-prose. */
+:where(table):not(.aa-prose *) { border-collapse: collapse; width: 100%; margin: var(--space-5) 0; font-size: var(--text-body-sm); background: var(--surface-card); }
+:where(th, td):not(.aa-prose *) { border-bottom: var(--border-hairline-width) solid var(--border-hairline); padding: var(--space-3) var(--space-4); text-align: left; vertical-align: top; }
+:where(th):not(.aa-prose *) { background: var(--surface-sunken); color: var(--text-heading); font-weight: var(--weight-bold); }
+td.num, th.num { text-align: right; white-space: nowrap; }
+/* A document's table wider than the measure scrolls in its box (the tables
+   plugin in astro.config.mjs). The box takes the table's spacing below. */
+.table-scroll { overflow-x: auto; margin: 0 0 var(--space-6); }
+.table-scroll > table { margin: 0; }
+
+.muted { color: var(--text-meta); }
+
+/* A Badge inside a link keeps the link's affordance on hover. */
+.mark-link { text-decoration: none; }
+.mark-link:hover > span { box-shadow: inset 0 calc(-1 * var(--border-accent-width)) 0 var(--rule-signal); }
+
+.tier-bar { display: flex; min-width: 10rem; height: 1.3rem; border-radius: var(--radius-sm); overflow: hidden; }
+.tier-bar .segment {
+  min-width: 1.4rem; text-align: center; color: var(--white);
+  font-size: var(--text-caption); font-weight: var(--weight-bold); line-height: 1.3rem;
+}
+.segment-gated { background: var(--tier-gated); }
+.segment-mixed { background: var(--tier-mixed); }
+.segment-audit-only { background: var(--tier-audit-only); }
+.segment-review-only { background: var(--tier-review-only); }
+.bar-cell { min-width: 12rem; }
+
+/* The rule state sits inside the design system's Callout. */
+.rule-state { font-size: var(--text-body-sm); font-weight: var(--weight-regular); color: var(--text-body); }
+.rule-state p { margin: var(--space-2) 0; }
+/* Code in the rule state is set at the size prose.css gives code in a table. */
+.rule-state code { font-size: var(--text-caption); }
+.rule-register { font-size: var(--text-body-sm); }
+
+.standard-state {
+  margin: var(--space-5) 0; padding: var(--space-4) var(--space-5);
+  background: var(--surface-card); border: var(--border-hairline-width) solid var(--border-hairline); border-radius: var(--radius-md);
+}
+.standard-state p { margin: 0 0 var(--space-3); }
+
+.filters { display: flex; flex-wrap: wrap; gap: var(--space-4) var(--space-6); align-items: center; margin: var(--space-5) 0; }
+.filters label { display: flex; gap: var(--space-3); align-items: center; }
+.filters select { max-width: 22rem; font: inherit; }
+.preset { font-size: var(--text-body-sm); }
+.footnote { margin-left: 0.2em; text-decoration: none; }
+
+details { margin: var(--space-3) 0; }
+details pre { max-height: 32rem; }
+tr:target, section:target, details:target { background: var(--signal-risk-tint); box-shadow: inset var(--border-accent-width) 0 0 var(--rule-signal); }
+.catalog td:first-child { white-space: nowrap; }

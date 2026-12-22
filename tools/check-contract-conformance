@@ -70,16 +70,24 @@ A schema that judges a file a repository carries says so in an
 the file is one instance or an array of them. Every file by that name in the
 repository under test is validated. A repository with none passes.
 
+A repository that commits such a file need not vendor the contracts: a public
+product cannot vendor a private catalog. --catalog names the catalog's
+contracts tree, and where the repository under test carries no contracts of
+its own its files are validated against the catalog's schemas. Nothing else
+is run against the catalog there: its schemas, corpora, register and fixtures
+are the catalog's own proof, and judging them again under a product's name
+would report cases the product never wrote.
+
 A repository that vendors no corpus passes, the way one with no ANSWERS passes
 check-corpus-coverage.
 
 --self-test runs the checker against tools/testdata/contract-conformance,
 including a schema whose $ref names a file that is not there. That fixture
 is what fails if the $ref walk stops walking. It also runs the guard corpus
-checks over this catalog's own contracts/rbac/guard.json, and over three
+checks over this catalog's own contracts/rbac/guard.json, and over four
 copies of it each carrying one fault the schema cannot see.
 
-Run:  tools/check-contract-conformance [--root DIR] [--contracts DIR]
+Run:  tools/check-contract-conformance [--root DIR] [--contracts DIR] [--catalog DIR]
       tools/check-contract-conformance --self-test
 Exit: 0 judged or nothing to run, 1 findings, 2 could not ask
 """
@@ -264,6 +272,39 @@ def run_schemas(contracts: pathlib.Path) -> list[str]:
         rel = rel_to(contracts, path)
         for ref in walk_refs(data):
             findings.extend(resolve_ref(contracts, path, rel, ref, loaded))
+    return findings
+
+
+STANDARD_NUMBER = re.compile(r"\d{3}")
+
+
+def run_corpus_standards(contracts: pathlib.Path, root: pathlib.Path | None) -> list[str]:
+    """A corpus names the standard it serves, in `standard`, as the
+    standard's three-digit number. A corpus is any file here holding a case:
+    the definition check-corpus-coverage reads. Where the standards sit
+    beside the contracts, as in the catalog, the number names one of them.
+    A repository that vendors the contracts carries no standards, and there
+    the form is all that can be checked."""
+    findings: list[str] = []
+    standards = root / "standards" if root is not None else None
+    for path in sorted(contracts.rglob("*.json")):
+        if path.name.endswith(".schema.json"):
+            continue
+        try:
+            data = load_json(path)
+        except json.JSONDecodeError:
+            continue  # run_corpus_ids reports it.
+        if not isinstance(data, dict):
+            continue
+        if not any(isinstance(v, list) and any(case_name(c) for c in v) for v in data.values()):
+            continue
+        rel = rel_to(contracts, path)
+        number = data.get("standard")
+        if not isinstance(number, str) or not STANDARD_NUMBER.fullmatch(number):
+            findings.append(f"{rel}: a corpus names its standard in `standard`, as a three-digit "
+                            f"string such as \"050\"; got {number!r}")
+        elif standards is not None and standards.is_dir() and not any(standards.glob(f"{number}-*.md")):
+            findings.append(f"{rel}: `standard` is {number!r}, and no standards/{number}-*.md exists")
     return findings
 
 
@@ -1151,7 +1192,15 @@ def guard_findings(data: dict, by_slug: dict | None) -> list[str]:
         stated = {"type" if key == "type_slug" else key for key in problem} | {"request_id"}
         if not stated <= members:
             findings.append(f"{cid}: the problem states {', '.join(sorted(stated - members))}, which envelope_members does not list")
-        if by_slug is not None:
+        hook = case.get("refusal_hook") or {}
+        answer = hook.get("returns")
+        asked = "error" not in expect and case["recorder"] == "works"
+        if answer is not None and asked and any(problem.get(k) != v for k, v in answer.items()):
+            findings.append(f"{cid}: the refusal hook returned an answer, and the case expects another")
+        if hook.get("fails") and asked and problem["type_slug"] != "internal-error":
+            findings.append(f"{cid}: the refusal hook fails, and the case does not expect internal-error")
+        products_own = answer is not None and asked
+        if by_slug is not None and not (products_own and problem["type_slug"] not in by_slug):
             entry = by_slug.get(problem["type_slug"])
             if entry is None:
                 findings.append(f"{cid}: type slug {problem['type_slug']} is not in {PROBLEM_REGISTER}")
@@ -1328,6 +1377,7 @@ def run_all(contracts: pathlib.Path, root: pathlib.Path | None = None) -> tuple[
     """Everything the checker proves about one contracts tree, and the ok line."""
     registry, schemas = registry_for(contracts)
     findings = run_schemas(contracts) + run_corpus_ids(contracts) + run_rfc_labels(contracts)
+    findings.extend(run_corpus_standards(contracts, root))
     findings.extend(run_problem_register(contracts))
     judged_findings, lines, total = judge_all(contracts, registry, schemas)
     findings.extend(judged_findings)
@@ -1356,6 +1406,17 @@ def run_all(contracts: pathlib.Path, root: pathlib.Path | None = None) -> tuple[
     return findings, summary
 
 
+def run_files_only(catalog: pathlib.Path, root: pathlib.Path) -> tuple[list[str], str]:
+    """A repository with no contracts of its own: its repository files against
+    the catalog's schemas, and nothing of the catalog's judged."""
+    registry, schemas = registry_for(catalog)
+    findings, files = repository_files(root, catalog, registry, schemas)
+    return findings, (
+        f"ok  no contracts in this repository; {files} repository file(s) "
+        f"validated against the schemas under {catalog}"
+    )
+
+
 def report(findings: list[str], ok_line: str) -> int:
     if not findings:
         print(ok_line)
@@ -1367,7 +1428,7 @@ def report(findings: list[str], ok_line: str) -> int:
 
 def guard_self_test() -> list[str]:
     """The catalog's own guard corpus passes the cross-reference checks, and
-    each of three faults the schema cannot see is reported."""
+    each of four faults the schema cannot see is reported."""
     contracts = HERE.parent / "contracts"
     if not (contracts / GUARD_CORPUS).is_file():
         return [f"the guard corpus is missing at {contracts / GUARD_CORPUS}"]
@@ -1389,7 +1450,12 @@ def guard_self_test() -> list[str]:
     def wrong_action(corpus: dict) -> None:
         refused_case(corpus)["expect"]["event"]["action"] = "invoice.read"
 
+    def ignored_hook(corpus: dict) -> None:
+        case = refused_case(corpus)
+        case["refusal_hook"] = {"returns": {"status": 404, "type_slug": "gone", "title": "Gone", "detail": "Gone."}}
+
     for mutate, expected in (
+        (ignored_hook, "the refusal hook returned an answer, and the case expects another"),
         (wrong_status, "type slug forbidden is 404 'Forbidden' here, and 403 'Forbidden'"),
         (undeclared, "requires invoice.export, which the fixture does not declare"),
         (wrong_action, "event action is invoice.read, not the permission that refused"),
@@ -1444,6 +1510,14 @@ def self_test() -> int:
             f"(got {dups or ['no findings']})"
         )
 
+    unnamed, _ = run_all(contracts_of("no-standard"))
+    if not any("a corpus names its standard" in finding for finding in unnamed):
+        failures.append(f"no-standard fixture did not refuse the corpus with no `standard` (got {unnamed or ['no findings']})")
+
+    unknown, _ = run_all(contracts_of("unknown-standard"), SELF_TEST / "unknown-standard")
+    if not any("no standards/051-*.md exists" in finding for finding in unknown):
+        failures.append(f"unknown-standard fixture did not refuse the number no standard carries (got {unknown or ['no findings']})")
+
     label, _ = run_all(contracts_of("bad-rfc-label"))
     if not any("rfc label '9457'" in finding for finding in label):
         failures.append(f"bad-rfc-label fixture did not refuse the bare number (got {label or ['no findings']})")
@@ -1482,6 +1556,26 @@ def self_test() -> int:
 
     failures.extend(guard_self_test())
 
+    files_root = SELF_TEST / "repository-file-no-contracts"
+    files_catalog = files_root / "catalog" / "contracts"
+    for repo in ("valid", "invalid"):
+        if find_contracts(files_root / repo, None) is not None:
+            failures.append(f"repository-file-no-contracts/{repo} carries contracts of its own")
+    good, good_line = run_files_only(files_catalog, files_root / "valid")
+    if good or "1 repository file(s) validated" not in good_line:
+        failures.append(
+            "repository-file-no-contracts/valid was not validated as one file "
+            f"(got {good or [good_line]})"
+        )
+    bad, _ = run_files_only(files_catalog, files_root / "invalid")
+    if not any("service/fixture-declaration.json" in finding for finding in bad):
+        failures.append(
+            "repository-file-no-contracts/invalid did not refuse the file that breaks its schema "
+            f"(got {bad or ['no findings']})"
+        )
+    if any("corpus.json" in finding or "cases judged" in finding for finding in good + bad):
+        failures.append(f"repository-file-no-contracts judged the catalog's corpus as the repository's (got {good + bad})")
+
     if failures:
         for failure in failures:
             print(f"fail  {failure}", file=sys.stderr)
@@ -1494,6 +1588,13 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--root", type=pathlib.Path, default=pathlib.Path("."))
     parser.add_argument("--contracts", type=pathlib.Path, default=None)
+    parser.add_argument(
+        "--catalog",
+        type=pathlib.Path,
+        default=None,
+        help="the catalog's contracts tree; where the repository carries no contracts, "
+        "its repository files are validated against these schemas and nothing else is run",
+    )
     parser.add_argument(
         "--self-test",
         action="store_true",
@@ -1516,8 +1617,14 @@ def main() -> int:
     root = args.root.resolve()
     contracts = find_contracts(root, args.contracts.resolve() if args.contracts else None)
     if contracts is None:
-        print("no contracts in this repository; nothing to run")
-        return 0
+        if args.catalog is None or args.rfc:
+            print("no contracts in this repository; nothing to run")
+            return 0
+        catalog = args.catalog.resolve()
+        if not any(catalog.rglob("*.schema.json")):
+            print(f"--catalog {args.catalog} holds no *.schema.json", file=sys.stderr)
+            return 2
+        return report(*run_files_only(catalog, root))
     if args.rfc:
         list_rfc(contracts)
         return report(run_rfc_labels(contracts), "ok  every rfc label reads back")

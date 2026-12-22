@@ -1,7 +1,8 @@
 {
   "contract": "rbac",
+  "standard": "070",
   "schemaVersion": 1,
-  "description": "The route guard corpus for standards/070-rbac.md RB11 step 1. Every binding of every platform module answers each case the same way: the same status, the same headers, the same problem body and the same audit event. A binding builds the fixture's roles, puts its guard on the fixture's route with the case's requirement, and sends one request in the case's session. 'requires' is what the route declares: one permission, any of several, or all of several. 'session' says whether authentication carried the fixture's actor and which grant the session acts in. 'recorder' says whether the audit recorder accepts an event. An admitted case states the decision the handler receives and records nothing. A refused case states the status; the headers, where {request_id} is the body's own request_id; the problem, whose 'type' is the product's base, a slash and 'type_slug' (050 HA3); the RB8 denial, which is for the log and never the body; and the event, or null. The problem carries the members 'envelope_members' names and no other, and no member names a permission, a role or a denial. An event's target display is the method, a space and the route's pattern in the binding's own spelling of a path parameter, so '{id}' is ':id' in Express. contracts/rbac/guard.schema.json is this file's shape, and job-contract-conformance holds the file to it and to the problem type register.",
+  "description": "The route guard corpus for standards/070-rbac.md RB11 step 1. Every binding of every platform module answers each case the same way: the same status, the same headers, the same problem body and the same audit event. A binding builds the fixture's roles, puts its guard on the fixture's route with the case's requirement, and sends one request in the case's session. 'requires' is what the route declares: one permission, any of several, or all of several. 'session' says whether authentication carried the fixture's actor and which grant the session acts in. 'recorder' says whether the audit recorder accepts an event. 'refusal_hook', where a case has one, is the product's hook: 'returns' is the answer it gives, null where it returns nothing, and 'fails' is a hook that raises. An admitted case states the decision the handler receives and records nothing. A refused case states the status; the headers, where {request_id} is the body's own request_id; the problem, whose 'type' is the product's base, a slash and 'type_slug' (050 HA3); the RB8 denial, which is for the log and never the body; and the event, or null. The problem carries the members 'envelope_members' names and no other, and no member names a permission, a role or a denial. An event's target display is the method, a space and the route's pattern in the binding's own spelling of a path parameter, so '{id}' is ':id' in Express. contracts/rbac/guard.schema.json is this file's shape, and job-contract-conformance holds the file to it and to the problem type register.",
   "fixture": {
     "permissions": [
       "invoice.read",
@@ -730,6 +731,285 @@
         "event": null
       },
       "note": "the guard decides at the active grant's scope and reads no scope from the request (070 RB10); a guard that took this header's tenant would refuse with scope_not_contained"
+    },
+    {
+      "id": "a-refusal-hook-changes-the-answer-and-not-the-event",
+      "requires": {
+        "mode": "one",
+        "permissions": [
+          "invoice.void"
+        ]
+      },
+      "session": {
+        "actor": "authenticated",
+        "active_grant": {
+          "role": "viewer",
+          "scope": "tenant:acme"
+        }
+      },
+      "recorder": "works",
+      "refusal_hook": {
+        "returns": {
+          "status": 404,
+          "type_slug": "record-not-found",
+          "title": "Record not found",
+          "detail": "No record has that id."
+        }
+      },
+      "expect": {
+        "admitted": false,
+        "status": 404,
+        "headers": {
+          "content-type": "application/problem+json",
+          "cache-control": "no-store",
+          "x-content-type-options": "nosniff",
+          "x-request-id": "{request_id}"
+        },
+        "problem": {
+          "type_slug": "record-not-found",
+          "title": "Record not found",
+          "status": 404,
+          "detail": "No record has that id.",
+          "instance": "/records/rec_42"
+        },
+        "denial": "permission_not_held",
+        "event": {
+          "action": "invoice.void",
+          "outcome": "failure",
+          "reason": "permission_not_held",
+          "actor": {
+            "type": "user",
+            "id": "01923e01-0000-7000-8000-0000000000c3"
+          },
+          "target": {
+            "type": "route",
+            "display": "POST /records/{id}"
+          },
+          "decision": {
+            "permission": "invoice.void",
+            "denial": "permission_not_held",
+            "scope": "tenant:acme"
+          }
+        }
+      },
+      "note": "the product answers 404 so a caller cannot tell a refused record from a missing one; the event still says who was refused, under which permission and why"
+    },
+    {
+      "id": "a-refusal-hook-that-returns-nothing-keeps-the-answer",
+      "requires": {
+        "mode": "one",
+        "permissions": [
+          "invoice.void"
+        ]
+      },
+      "session": {
+        "actor": "authenticated",
+        "active_grant": {
+          "role": "viewer",
+          "scope": "tenant:acme"
+        }
+      },
+      "recorder": "works",
+      "refusal_hook": {
+        "returns": null
+      },
+      "expect": {
+        "admitted": false,
+        "status": 403,
+        "headers": {
+          "content-type": "application/problem+json",
+          "cache-control": "no-store",
+          "x-content-type-options": "nosniff",
+          "x-request-id": "{request_id}"
+        },
+        "problem": {
+          "type_slug": "forbidden",
+          "title": "Forbidden",
+          "status": 403,
+          "detail": "This request was refused.",
+          "instance": "/records/rec_42"
+        },
+        "denial": "permission_not_held",
+        "event": {
+          "action": "invoice.void",
+          "outcome": "failure",
+          "reason": "permission_not_held",
+          "actor": {
+            "type": "user",
+            "id": "01923e01-0000-7000-8000-0000000000c3"
+          },
+          "target": {
+            "type": "route",
+            "display": "POST /records/{id}"
+          },
+          "decision": {
+            "permission": "invoice.void",
+            "denial": "permission_not_held",
+            "scope": "tenant:acme"
+          }
+        }
+      },
+      "note": "a hook that only logs or counts returns nothing, and the guard's own 403 stands"
+    },
+    {
+      "id": "a-refusal-hook-is-not-asked-about-an-unrecorded-refusal",
+      "requires": {
+        "mode": "one",
+        "permissions": [
+          "invoice.void"
+        ]
+      },
+      "session": {
+        "actor": "authenticated",
+        "active_grant": {
+          "role": "viewer",
+          "scope": "tenant:acme"
+        }
+      },
+      "recorder": "fails",
+      "refusal_hook": {
+        "returns": {
+          "status": 404,
+          "type_slug": "record-not-found",
+          "title": "Record not found",
+          "detail": "No record has that id."
+        }
+      },
+      "expect": {
+        "admitted": false,
+        "status": 500,
+        "headers": {
+          "content-type": "application/problem+json",
+          "cache-control": "no-store",
+          "x-content-type-options": "nosniff",
+          "x-request-id": "{request_id}"
+        },
+        "problem": {
+          "type_slug": "audit-failed",
+          "title": "Internal Server Error",
+          "status": 500,
+          "detail": "This request was refused, and the refusal could not be recorded.",
+          "instance": "/records/rec_42"
+        },
+        "denial": "permission_not_held",
+        "event": null,
+        "log": {
+          "level": "error",
+          "event": {
+            "action": "invoice.void",
+            "outcome": "failure",
+            "reason": "permission_not_held",
+            "actor": {
+              "type": "user",
+              "id": "01923e01-0000-7000-8000-0000000000c3"
+            },
+            "target": {
+              "type": "route",
+              "display": "POST /records/{id}"
+            },
+            "decision": {
+              "permission": "invoice.void",
+              "denial": "permission_not_held",
+              "scope": "tenant:acme"
+            }
+          }
+        }
+      },
+      "note": "the refusal could not be recorded, so the answer is 500 and the hook cannot hide that behind a 404 (080 AE8)"
+    },
+    {
+      "id": "a-refusal-hook-that-fails-answers-500",
+      "requires": {
+        "mode": "one",
+        "permissions": [
+          "invoice.void"
+        ]
+      },
+      "session": {
+        "actor": "authenticated",
+        "active_grant": {
+          "role": "viewer",
+          "scope": "tenant:acme"
+        }
+      },
+      "recorder": "works",
+      "refusal_hook": {
+        "fails": true
+      },
+      "expect": {
+        "admitted": false,
+        "status": 500,
+        "headers": {
+          "content-type": "application/problem+json",
+          "cache-control": "no-store",
+          "x-content-type-options": "nosniff",
+          "x-request-id": "{request_id}"
+        },
+        "problem": {
+          "type_slug": "internal-error",
+          "title": "Internal error",
+          "status": 500
+        },
+        "denial": "permission_not_held",
+        "event": {
+          "action": "invoice.void",
+          "outcome": "failure",
+          "reason": "permission_not_held",
+          "actor": {
+            "type": "user",
+            "id": "01923e01-0000-7000-8000-0000000000c3"
+          },
+          "target": {
+            "type": "route",
+            "display": "POST /records/{id}"
+          },
+          "decision": {
+            "permission": "invoice.void",
+            "denial": "permission_not_held",
+            "scope": "tenant:acme"
+          }
+        }
+      },
+      "note": "a hook that raises is a defect in the product; the request is still refused and the event was recorded before the hook ran"
+    },
+    {
+      "id": "a-refusal-hook-is-not-asked-about-an-admitted-request",
+      "requires": {
+        "mode": "one",
+        "permissions": [
+          "invoice.read"
+        ]
+      },
+      "session": {
+        "actor": "authenticated",
+        "active_grant": {
+          "role": "viewer",
+          "scope": "tenant:acme"
+        }
+      },
+      "recorder": "works",
+      "refusal_hook": {
+        "returns": {
+          "status": 404,
+          "type_slug": "record-not-found",
+          "title": "Record not found",
+          "detail": "No record has that id."
+        }
+      },
+      "expect": {
+        "admitted": true,
+        "decision": {
+          "allowed": true,
+          "permission": "invoice.read",
+          "scope": "tenant:acme",
+          "reason": {
+            "role": "viewer",
+            "scope": "tenant:acme"
+          }
+        },
+        "event": null
+      },
+      "note": "the hook answers refusals and nothing else, so an admitted request reaches the handler"
     },
     {
       "id": "an-undeclared-permission-is-an-error-and-not-a-refusal",

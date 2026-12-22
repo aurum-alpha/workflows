@@ -202,6 +202,8 @@ class H(http.server.BaseHTTPRequestHandler):
                             "client_key_pem": PEM % ("PRIVATE KEY", "PRIVATE KEY")}),
             "refused": (403, {"error": "o/site is a public repository"}),
             "down": (503, {"error": "GitHub's signing keys are out of reach"}),
+            "draining": (503, {"type": "about:blank", "title": "Service Unavailable", "status": 503,
+                               "detail": "the farm is draining"}),
         }.get(key, (401, {"error": "no runner holds this request key"}))
         self.answer(code, obj)
     def log_message(self, *a): pass
@@ -254,7 +256,10 @@ if [ "$(out "$j" mode)" = local ] && grep -q 'withheld: o/site is a public repos
 
 # 11c. An unknown key, or a farm that is down: the controller's word is in the
 #      summary, and the step still waits for the files, within the one wait.
-for k in stale:'answered 401: no runner holds this request key' down:"answered 503: GitHub's signing keys are out of reach"; do
+#      The word is a problem document's detail where the controller answers
+#      one, and the error member where it does not.
+for k in stale:'answered 401: no runner holds this request key' down:"answered 503: GitHub's signing keys are out of reach" \
+         draining:'answered 503: the farm is draining'; do
   j="$(ask GHR_BUILDKIT_REQUEST_KEY="${k%%:*}")"
   if [ "$(out "$j" mode)" = local ] && grep -q 'client certificate' "${j}/out" \
      && grep -qF "${k#*:}" "${j}/summary" && [ "$(cat "${j}/seconds")" -le 3 ]; then

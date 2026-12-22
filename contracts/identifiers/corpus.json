@@ -1,5 +1,6 @@
 {
   "contract": "identifiers",
+  "standard": "020",
   "schemaVersion": 1,
   "description": "Conformance corpus for standards/020-identifiers.md. 'validity': the value must validate (or fail) against the named $def in primitives.schema.json. 'canonical': the implementation parses 'input' as the named kind and must emit exactly 'emit'. An implementation passes the whole file or names the case it fails.",
   "judged_by": {
@@ -10,6 +11,7 @@
       "schemas": {
         "date": "https://contracts.aurumalpha.dev/identifiers/primitives.schema.json#/$defs/date",
         "duration": "https://contracts.aurumalpha.dev/identifiers/primitives.schema.json#/$defs/duration",
+        "idempotencyKey": "https://contracts.aurumalpha.dev/identifiers/primitives.schema.json#/$defs/idempotencyKey",
         "money": "https://contracts.aurumalpha.dev/identifiers/primitives.schema.json#/$defs/money",
         "nanoid": "https://contracts.aurumalpha.dev/identifiers/primitives.schema.json#/$defs/nanoid",
         "prefixedHandle": "https://contracts.aurumalpha.dev/identifiers/primitives.schema.json#/$defs/prefixedHandle",
@@ -17,6 +19,7 @@
         "timestamp": "https://contracts.aurumalpha.dev/identifiers/primitives.schema.json#/$defs/timestamp",
         "timestampInput": "https://contracts.aurumalpha.dev/identifiers/primitives.schema.json#/$defs/timestampInput",
         "uuidv4": "https://contracts.aurumalpha.dev/identifiers/primitives.schema.json#/$defs/uuidv4",
+        "uuidv5": "https://contracts.aurumalpha.dev/identifiers/primitives.schema.json#/$defs/uuidv5",
         "uuidv7": "https://contracts.aurumalpha.dev/identifiers/primitives.schema.json#/$defs/uuidv7"
       }
     }
@@ -41,6 +44,20 @@
     { "id": "publicid-accepts-uuidv4", "def": "publicId", "value": "9b2edf3e-3b5a-4f0e-8f1d-2a6c4b8d9e0f", "valid": true },
     { "id": "publicid-accepts-prefix-shaped-nanoid", "def": "publicId", "value": "ord_8fK2mQ7xW3pLzR", "valid": true, "note": "a display handle is not a row public id (IP2 part B), but the nanoid alphabet contains '_', so this value is a valid nanoid by shape. The schema cannot refuse it: about 0.7% of random 21-character nanoids look like this. The rule is held by the generator, the CHECK on a new table's public_id column (SD7) and review" },
     { "id": "publicid-rejects-integer-string", "def": "publicId", "value": "1048576", "valid": false, "note": "a sequential integer is not a public id (IP1)" },
+    { "id": "uuidv5-ok", "def": "uuidv5", "value": "74d1f019-45ab-5dc0-9eea-54516908d940", "valid": true },
+    { "id": "uuidv5-rejects-v4", "def": "uuidv5", "value": "9b2edf3e-3b5a-4f0e-8f1d-2a6c4b8d9e0f", "valid": false, "note": "version nibble is 4 (IP7)" },
+    { "id": "idempotency-key-accepts-uuidv4", "def": "idempotencyKey", "value": "9b2edf3e-3b5a-4f0e-8f1d-2a6c4b8d9e0f", "valid": true, "note": "the default: random, minted natively by every client, a browser included (IP7)" },
+    { "id": "idempotency-key-accepts-uuidv7", "def": "idempotencyKey", "value": "01923e8a-7f4e-7cc3-9a2b-3f8d2c1b0a99", "valid": true, "note": "admitted for a client whose generator already mints UUIDv7 (IP7)" },
+    { "id": "idempotency-key-accepts-uuidv5", "def": "idempotencyKey", "value": "74d1f019-45ab-5dc0-9eea-54516908d940", "valid": true, "note": "a key a stateless caller rebuilds from the call, so its retry reproduces it (IP7)" },
+    { "id": "idempotency-key-rejects-display-handle", "def": "idempotencyKey", "value": "cus_V1StGXR8Z5jdHi6Bmy", "valid": false, "note": "a display handle names a row for a person to quote; a key names an attempt (IP7)" },
+    { "id": "idempotency-key-rejects-prefixed-hash", "def": "idempotencyKey", "value": "mcp_3f9a1c0b7e2d4a6f8b1c3e5d7f9a0b2c4d6e8f1a", "valid": false, "note": "a prefix and a truncated hash is no admitted form, at any length; derive a UUIDv5 instead (IP7)" },
+    { "id": "idempotency-key-rejects-nanoid", "def": "idempotencyKey", "value": "V1StGXR8_Z5jdHi6B-my", "valid": false, "note": "nobody types a key, and the nanoid alphabet admits every display handle (IP7)" },
+    { "id": "idempotency-key-rejects-uuidv1", "def": "idempotencyKey", "value": "c232ab00-9414-11ec-b3c8-9e6bdeced846", "valid": false, "note": "carries the minting host’s MAC address and clock (IP7)" },
+    { "id": "idempotency-key-rejects-uppercase", "def": "idempotencyKey", "value": "9B2EDF3E-3B5A-4F0E-8F1D-2A6C4B8D9E0F", "valid": false, "note": "keys compare byte for byte, so a second spelling is a second key (IP3, IP7)" },
+    { "id": "idempotency-key-rejects-unhyphenated", "def": "idempotencyKey", "value": "9b2edf3e3b5a4f0e8f1d2a6c4b8d9e0f", "valid": false, "note": "a UUID without its hyphens is no admitted form (IP7)" },
+    { "id": "idempotency-key-rejects-ulid", "def": "idempotencyKey", "value": "01ARZ3NDEKTSV4RRFFQ69G5FAV", "valid": false, "note": "PC2, as IP2 says (IP7)" },
+    { "id": "idempotency-key-rejects-short-token", "def": "idempotencyKey", "value": "k-7f4e", "valid": false, "note": "a short token leaves a key another caller can guess (IP7)" },
+    { "id": "idempotency-key-rejects-quoted-form", "def": "idempotencyKey", "value": "\"9b2edf3e-3b5a-4f0e-8f1d-2a6c4b8d9e0f\"", "valid": false, "note": "the quotes are the HTTP field’s Structured Field String encoding; the server removes them before it checks the key (050 HA6)" },
     { "id": "timestamp-ok", "def": "timestamp", "value": "2026-08-31T14:07:02.417Z", "valid": true },
     { "id": "timestamp-rejects-offset", "def": "timestamp", "value": "2026-08-31T16:07:02.417+02:00", "valid": false, "note": "same instant, different string — canonical form is UTC Z (IP4)" },
     { "id": "timestamp-rejects-no-millis", "def": "timestamp", "value": "2026-08-31T14:07:02Z", "valid": false, "note": "canonical form carries exactly three fractional digits (IP4)" },

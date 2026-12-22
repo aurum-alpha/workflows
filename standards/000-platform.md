@@ -97,6 +97,12 @@ the RFC too. `check-contract-conformance --rfc` lists the labelled cases by
 RFC and section. That list is the measure of how much of an adopted RFC is
 gated, under PC2.
 
+**A corpus names the standard it serves.** Beside `contract`, it carries
+`standard`, the standard's three-digit number. Most contract directories share
+a slug with their standard. One that shares none still names it: the tenancy
+corpus names `060`. `check-contract-conformance` holds the form, and in this
+repository it holds that the number names a standard.
+
 ### PC4. Gates check the boundary, never the implementation
 
 Kind: **convention**

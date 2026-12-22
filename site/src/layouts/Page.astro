@@ -1,0 +1,96 @@
+---
+// The one layout. Its footer names the version and the commit the site was
+// built from (010-ci.md Principle 13). The brand comes from
+// @aurum-alpha/design: its tokens, fonts and prose stylesheet here, its header
+// and footer below, its components in the pages, and its logo, favicons and
+// social image copied into the build by the brand integration in
+// astro.config.mjs.
+import "@aurum-alpha/design/styles.css";
+import "@aurum-alpha/design/css/prose.css";
+import "../styles/site.css";
+import { SiteFooter, SiteHeader } from "@aurum-alpha/design/website";
+import { createElement as h } from "react";
+import { githubBase, loadModel, rootOf } from "../lib/model.mjs";
+
+const { title, wide = false } = Astro.props;
+const model = loadModel();
+const root = rootOf(import.meta.env.BASE_URL);
+const commitUrl = `${githubBase()}/commit/${model.commit}`;
+const nav = [
+  ["Standards", root],
+  ["Ledger", `${root}ledger/`],
+  ["Contracts", `${root}contracts/`],
+  ["RFCs", `${root}rfcs/`],
+  ["Catalog", `${root}catalog/`],
+  ["Solutions", `${root}solutions/`],
+  ["Designs", `${root}designs/`],
+  ["Agent standard", `${root}standards/agents/`],
+];
+// The section a page belongs to: the longest navigation path it sits under.
+// A standard's page sits under the home page, which lists the standards.
+const path = Astro.url.pathname;
+const current = nav
+  .filter(([, href]) => path.startsWith(href))
+  .sort((a, b) => b[1].length - a[1].length)[0]?.[1];
+const items = nav.map(([label, href]) => ({ label, href, current: href === current }));
+const logo = `${root}brand/logo`;
+const pageTitle = `${title} · Aurum Alpha standards`;
+// Open Graph wants absolute URLs.
+const pageUrl = new URL(path, Astro.site).href;
+const socialImage = new URL(`${root}brand/social/avatar-800-midnight.png`, Astro.site).href;
+// A React node, since the footer is a React component: Astro markup passed as
+// a prop does not reach React as an element.
+const smallPrint = h("span", { className: "small-print" }, [
+  `Built from version ${model.version} at commit `,
+  h("a", { key: "commit", href: commitUrl }, h("code", null, model.commit.slice(0, 12))),
+  ".",
+]);
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{pageTitle}</title>
+    <link rel="icon" type="image/png" sizes="16x16" href={`${root}brand/favicon/favicon-16.png`} />
+    <link rel="icon" type="image/png" sizes="32x32" href={`${root}brand/favicon/favicon-32.png`} />
+    <link rel="icon" type="image/png" sizes="192x192" href={`${root}brand/favicon/favicon-192.png`} />
+    <link rel="apple-touch-icon" sizes="180x180" href={`${root}brand/favicon/favicon-180.png`} />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Aurum Alpha standards" />
+    <meta property="og:title" content={pageTitle} />
+    <meta property="og:url" content={pageUrl} />
+    <meta property="og:image" content={socialImage} />
+    <meta property="og:image:width" content="800" />
+    <meta property="og:image:height" content="800" />
+    <meta property="og:image:alt" content="The Aurum Alpha mark" />
+    <meta name="twitter:card" content="summary" />
+  </head>
+  <body>
+    <SiteHeader
+      items={items}
+      homeHref={root}
+      homeLabel="Aurum Alpha standards: home"
+      logoBasePath={logo}
+      variant="dark"
+      navLabel="Site"
+    />
+    <main class:list={["content", { wide }]}>
+      <slot />
+    </main>
+    <SiteFooter
+      homeHref={root}
+      homeLabel="Aurum Alpha standards: home"
+      logoBasePath={logo}
+      tagline="The standards every Aurum Alpha repository is built to, and the state of each rule."
+      groups={[{
+        heading: "Source",
+        links: [
+          { label: "Repository", href: githubBase() },
+          { label: "Licence (MIT)", href: `${githubBase()}/blob/${model.commit}/LICENSE` },
+        ],
+      }]}
+      smallPrint={smallPrint}
+    />
+  </body>
+</html>

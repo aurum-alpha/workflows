@@ -1,0 +1,40 @@
+---
+// A standard: the document, rendered, with each rule heading carrying its
+// kind, its tier and its mechanism from the ledger (the rules plugin puts
+// them there).
+import { getEntry, render } from "astro:content";
+import { Badge, Breadcrumbs } from "@aurum-alpha/design/website";
+import Page from "../../layouts/Page.astro";
+import TierBar from "../../components/TierBar.astro";
+import { githubBase, loadModel, rootOf } from "../../lib/model.mjs";
+import { definition, rowsOf } from "../../lib/state.mjs";
+import { definitionMark } from "../../lib/marks.mjs";
+
+export function getStaticPaths() {
+  return loadModel().standards.map((standard) => ({ params: { slug: standard.slug }, props: { standard } }));
+}
+
+const { standard } = Astro.props;
+const model = loadModel();
+const root = rootOf(import.meta.env.BASE_URL);
+const entry = await getEntry("documents", standard.document);
+const { Content } = await render(entry);
+const rows = rowsOf(model, standard.document);
+const source = `${githubBase()}/blob/${model.commit}/${standard.document}`;
+---
+<Page title={standard.title}>
+  <Breadcrumbs items={[{ label: "Standards", href: root }, { label: standard.title }]} style={{ marginTop: "var(--space-5)" }} />
+  <aside class="standard-state">
+    <p>
+      {standard.number ? <span><code>{standard.number}</code> · </span> : null}
+      {standard.prefix ? <span>prefix <code>{standard.prefix}</code> · </span> : null}
+      <Badge {...definitionMark(definition(model, standard))}>{definition(model, standard)}</Badge>
+      · <a href={source}>source</a>
+      {rows.length ? <span> · <a href={`${root}ledger/?document=${encodeURIComponent(standard.document)}`}>{rows.length} ledger rows</a></span> : null}
+    </p>
+    <TierBar rows={rows} />
+  </aside>
+  <article class="document aa-prose">
+    <Content />
+  </article>
+</Page>

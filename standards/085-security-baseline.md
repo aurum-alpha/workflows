@@ -201,12 +201,24 @@ the server otherwise. An authenticated route is bounded by the account behind
 it and by [`070-rbac.md`](070-rbac.md)'s check. An unauthenticated route is
 bounded by nothing until this rule.
 
-| Route class | Keyed by | Default |
-|---|---|---|
-| Unauthenticated, any | client address | 60 requests per minute |
-| `POST /api/client-errors` (090 WC5) | client address | 1 request per second |
-| Authentication: login, credential reset, token and code endpoints | client address, and separately the account identifier presented | 10 per minute per address; 5 per minute per identifier |
-| `/healthz` and `/readyz` (030 SC1) | exempt on the probe listener; not published on the public origin | — |
+A limit is one of two kinds, and the kind decides which of the two can do it.
+
+- **A network limit is keyed by the client address.** It is at the edge where
+  every request to the origin passes through the edge. Otherwise it is in the
+  server. The server holds it where there is no edge, and the service is its
+  own origin. It also holds it where the origin answers on a path the edge
+  does not front, such as a platform's own hostname for the service.
+- **An account limit is keyed by who the caller is**: the account identifier
+  presented, the signed-in user, or the tenant. It is in the server. An edge
+  cannot verify a token or read an identifier out of a request body, and the
+  server can.
+
+| Route class | Kind | Keyed by | Default |
+|---|---|---|---|
+| Unauthenticated, any | network | client address | 60 requests per minute |
+| `POST /api/client-errors` (090 WC5) | network | client address | 1 request per second |
+| Authentication: login, credential reset, token and code endpoints | network, and account | client address, and separately the account identifier presented | 10 per minute per address; 5 per minute per identifier |
+| `/healthz` and `/readyz` (030 SC1) | — | exempt on the probe listener; not published on the public origin | — |
 
 `/healthz` and `/readyz` are process probes under
 [`030-service.md`](030-service.md) SC1. The public product origin does not

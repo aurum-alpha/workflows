@@ -1,4 +1,5 @@
 {
+  "standard": "050",
   "validity": [
     { "id": "same", "valid": true },
     { "id": "same", "valid": false }

@@ -8,3 +8,10 @@ __pycache__/
 
 # ./dx sync writes the catalog cache here. The source is devtools/.
 tools/.dx/
+
+# The site's install, its build output, and the model it renders from. The
+# model is a build output (designs/999-standards-site.md), never committed.
+site/node_modules/
+site/dist/
+site/.astro/
+site/.model/

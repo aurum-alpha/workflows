@@ -59,6 +59,15 @@ on:
           required check.
         type: string
         default: ""
+      doc_style_paths:
+        description: >-
+          The caller's documents held to the writing convention, by path from
+          the repository root, separated by spaces, commas or new lines. The
+          job runs tools/check-doc-style over them, as the caller's Commands
+          section runs it. Empty, the default, runs no such step: the checker's
+          own default reads this catalog's layout, not a caller's.
+        type: string
+        default: ""
       warn_only:
         description: >-
           Report findings without failing the job. The stabilization window of
@@ -323,6 +332,21 @@ jobs:
           REPO: ${{ steps.repo.outputs.name }}
           AURUM_CATALOG_ROOT: .aurum-catalog
         run: .aurum-catalog/tools/check-agent-docs --root .ci-root --repo "$REPO"
+        continue-on-error: ${{ inputs.warn_only }}
+
+      # The writing convention, over the documents the caller names. The
+      # checker runs from the caller's root, so a path here is the path the
+      # caller's own Commands section gives it. A path that does not exist
+      # fails the step: a document renamed out from under the gate is not a
+      # document that passes it.
+      - name: The named documents follow the writing convention
+        if: ${{ !cancelled() && inputs.doc_style_paths != '' }}
+        working-directory: .ci-root/${{ steps.repo.outputs.name }}
+        env:
+          DOC_STYLE_PATHS: ${{ inputs.doc_style_paths }}
+        run: |
+          read -r -a docs <<< "$(printf '%s' "$DOC_STYLE_PATHS" | tr ',\n\t' '   ')"
+          "$GITHUB_WORKSPACE/.aurum-catalog/tools/check-doc-style" "${docs[@]}"
         continue-on-error: ${{ inputs.warn_only }}
 
       # The development stack, which until this step nothing read at all. The

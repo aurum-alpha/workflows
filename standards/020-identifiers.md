@@ -257,6 +257,112 @@ fixed span refuses a calendar unit by name in its validation error.
 How a person sees and enters a duration is the presentation layer's job,
 in [`090-web-client.md`](090-web-client.md) WC4.
 
+### IP7. An idempotency key is a UUID, and another form only where its situation demands one
+
+Kind: **convention**; a key no other caller can guess: **requirement**
+
+An idempotency key names one attempt at one request, so that a repeat of
+the attempt is recognised ([`050-http.md`](050-http.md) HA6). The client
+mints it. It is not the id of a row, and no part of IP2 fits it. A row
+public id addresses a row the server creates. A display handle is read by a
+person, and a credential is a secret.
+
+The HTTP field that carries the key is specified by
+`draft-ietf-httpapi-idempotency-key-header`, an Internet-Draft and not an
+RFC. PC2 takes the standard first, and no RFC exists. This rule therefore
+follows the draft where its shape is settled, and pins what it leaves open.
+
+The draft recommends a UUID ([RFC 9562](https://www.rfc-editor.org/rfc/rfc9562))
+or a similar random value. It fixes no length, no alphabet and no expiry.
+Its security section asks each resource to publish a fixed key format and
+to check every key against it. This rule is that format.
+
+#### The recommended form: a UUID
+
+| Format | Use when | Profile |
+|---|---|---|
+| **UUIDv4** | The default. Any client that holds the key until its retries end: a browser, a service, a job. | RFC 9562, random, lowercase canonical hyphenated. A browser mints it with `crypto.randomUUID()`. |
+| **UUIDv7** | A client whose generator already mints UUIDv7 for its own rows. Accepted, never required. | RFC 9562, lowercase canonical hyphenated. |
+
+Why UUIDv4 is the default: every client mints it natively, a browser
+included, and a client is where the key is born (090 WC3). Its 122 random
+bits mean two clients that never coordinate do not collide. A collision
+becomes likely only near 2^61 keys. A guessed key is the draft's named
+attack: a caller that guesses another's key reads the cached response. A
+random key leaves nothing to guess.
+
+Why the store's index does not move the default to UUIDv7: IP2 prefers
+UUIDv7 for a row because a growing table pays for random inserts. The
+idempotency store holds a key only for its stated window, so the table
+never grows past one window's requests. The random-insert cost falls on a
+bounded table. A browser would otherwise carry a generator of its own.
+
+Why UUIDv7 is accepted at all: its first 48 bits are its creation time. For
+a request key that is the request's own time, which the server already
+holds. The leak IP2 weighs costs nothing here. Its 74 random bits are
+enough inside one caller's scope (HA6). A service that mints UUIDv7 for its
+rows then needs no second generator.
+
+#### Alternatives, each for one situation
+
+A UUID minted at random fits every client that can keep it between
+attempts. Two situations break that assumption, and each has its form.
+
+| Situation | Format | Why a random UUID does not fit |
+|---|---|---|
+| The caller keeps nothing between attempts and rebuilds the request from scratch, such as an agent's tool server retrying a call it lost the answer to. | **UUIDv5**, derived from the call: RFC 9562, name-based, lowercase canonical hyphenated. The namespace is a UUID the deriving component fixes. The name covers the caller's identity, the method, the route, the body and any attempt word the caller names. | A random key on the retry is a new key, so the work runs twice. The caller holds nothing but the call, so the key has to come from the call. |
+| The service is the client of a third party that defines its own key, such as a payment or notification provider ([`057-jobs.md`](057-jobs.md), [`058-notifications.md`](058-notifications.md), [`075-billing.md`](075-billing.md)). | **The provider's format.** A UUID or a row public id where the provider accepts one. Otherwise the provider's shape, minted as randomly as that shape allows or derived from the row's public id. | The provider's API decides what it accepts, and this catalog does not govern it. The rule binds what a service accepts, and what it sends to another Aurum Alpha service. |
+
+A derived key carries the entropy of its name and no more. Anyone who can
+guess the caller, the route and the body can rebuild it. The draft's
+security section names that risk. Two things answer it. The name covers the
+caller's identity, and HA6 scopes the store to the caller. A peer that
+rebuilds another caller's key then sends a key of its own, and replays
+nothing.
+
+IP2 refuses name-derivation for a row because a derived row id addresses
+someone else's row. A derived key addresses only its own caller's attempt,
+so the objection does not carry over. SHA-1's collision weakness does not
+reach it either. The only keys a UUIDv5 key competes with are its own
+caller's, so a forged collision harms only the forger.
+
+A caller that means to repeat an identical request on purpose mints a new
+UUIDv4. A deriving caller adds a new attempt word to the name.
+
+The formats are the whole limit. A key in an admitted form is admitted at
+its own length, and no other string is admitted at any length. The server
+checks the shape and never branches on which form a key takes (IP3).
+
+#### Never admitted
+
+- **A short token a person or a model types.** Either one picks a guessable
+  key, which is the draft's named attack.
+  A tool that takes a person's word folds it into a derived key's name
+  instead.
+- **A composite key a resource defines, such as `tenant-4821:1007`.** The
+  draft shows the shape. It is predictable from the ids in it, and those ids
+  name rows, so the key reads as a type field (IP3).
+- **A counter, a sequence or a timestamp alone.** Each is guessable from the
+  last one seen.
+- **A value that carries a secret or personal data.** A key is logged and
+  stored in plain text for the window. An email address in a key is personal
+  data in every log line ([`082-data-subject-rights.md`](082-data-subject-rights.md)).
+- **A display handle (part B).** A handle is an attribute of a row, and a
+  person quotes it. A key names an attempt, which no row holds and nobody
+  quotes. A prefix on a key is a type label, and a server that reads it
+  breaks IP3.
+- **A nanoid.** IP2 admits it only where a person types the id, and nobody
+  types a key. Its alphabet also accepts every display handle, so a check
+  for a nanoid admits the form refused above.
+- **UUIDv1 and UUIDv6.** Each carries the minting host's MAC address and its
+  clock.
+- **UUIDv3 and UUIDv8.** UUIDv3 does the job of UUIDv5 with MD5, and one
+  name-based form is enough. UUIDv8's layout is the vendor's, so no two
+  languages mint it alike.
+- **ULID.** PC2, as IP2 says.
+- **An uppercase or unhyphenated UUID.** The server compares keys byte for
+  byte (IP3), so a second spelling of one key is a second key.
+
 ## The artifacts
 
 Per PC3, the contract lives under
@@ -264,8 +370,9 @@ Per PC3, the contract lives under
 
 - **`primitives.schema.json`**: JSON Schema (2020-12) `$defs` for
   `uuidv7`, `uuidv4`, `nanoid`, `prefixedHandle`, `publicId` (the row union),
-  `timestamp`, `timestampInput`, `date`, `duration`, `money`, `currency`.
-  `prefixedHandle` is the display handle of part B.
+  `uuidv5`, `idempotencyKey`, `timestamp`, `timestampInput`, `date`,
+  `duration`, `money`, `currency`. `prefixedHandle` is the display handle of
+  part B. `idempotencyKey` is IP7's union of the forms a service accepts.
 
   Every other contract's
   schema references these by `$ref` rather than restating a pattern: one

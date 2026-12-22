@@ -180,6 +180,8 @@ answers ([`070-rbac.md`](070-rbac.md) RB11). Two refusals carry no event. A
 route that names no permission gives no action to record the refusal under. A
 request with no authenticated actor gives nobody to record it as. A recorder
 that fails turns the refusal into a `500` (AE8).
+
+A product's refusal hook can change the answer, and never the event.
 [`guard.json`](../contracts/rbac/guard.json) states the event for each case.
 
 ### AE4. An audit event is self-contained, immutable, and outlives its subject

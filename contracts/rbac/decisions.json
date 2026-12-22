@@ -1,5 +1,6 @@
 {
   "contract": "rbac",
+  "standard": "070",
   "schemaVersion": 1,
   "description": "The decision corpus for standards/070-rbac.md \u2014 the artifact that makes a polyglot authorization standard enforceable from one source. An implementation loads 'roles', 'scopeContainment' and 'grants', then evaluates every case in 'checks' and either reproduces each expected decision or names the case it failed. Every check states the 'activeGrant' it is made in: a session acts in exactly one grant and the effective permission set is that grant's role's set, so the active grant is an argument like the subject, the permission and the scope (RB5, RB6). No running service and no network: the corpus is data and check() is a pure function of its arguments, which is what RB7 requires and why it requires it. A denied check states the 'denial' it expects, one of the eight reasons RB8 names, and an implementation reproduces that too. A check naming an 'object' is the object check of RB7 and RB11: the object is the fixture's 'objects' entry of that id, and 'now' is the fixture's 'now', both passed as arguments. A 'constraint' case states the predicate constraint() returns and the 'rows' it is held to: the object check over those rows allows exactly the rows the expectation lists, so the two agree by construction of the case.",
   "fixture": {

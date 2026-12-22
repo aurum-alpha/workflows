@@ -16,7 +16,8 @@ It also holds the countable half of D4, the inventory rule: a standard names
 no repository and tracks no compliance.
 
   D4a   no repository name: no aurum-alpha/<name> other than this repository,
-        and none of the portfolio's repository slugs
+        and none of the portfolio's repository slugs. An npm scope,
+        @aurum-alpha/<name>, is a package and not a repository name
   D4b   no inventory phrase: no count of repositories, no "existing" or
         "prior" implementation, no "in the portfolio", no "measured across",
         no "fleet"
@@ -28,7 +29,7 @@ rule and its reason, never the story of its own drafting.
         "previously said", "used to read", "amended", "at the time this was
         written", "learned the hard way", "caught in production"
 
-What it reads: README.md, AGENTS.md, standards/*.md and solutions/*.md by
+What it reads: README.md, AGENTS.md, standards/*.md, solutions/*.md and designs/*.md by
 default, or the paths given. What it skips: fenced code, tables, headings,
 HTML comments, and the target of every link. A list item is its own
 paragraph. A sentence ends at a full stop, a question mark or an exclamation
@@ -64,10 +65,13 @@ BANNED = [
 REPO_SLUGS = [
     "event-manager", "credit-watch", "wardley-mapper", "gofast", "expense-splitter",
     "flight-watch", "hiring-tracker", "gha-runner-controller", "client-manager",
-    "jewelry-factory", "lid-firmware", "aurum-alpha/website",
+    "jewelry-factory", "lid-firmware", "aurum-alpha/website", "lead-qualifier",
+    "platform-go", "platform-ts", "platform-php", "platform-web", "platform-reference",
 ]
+# "@aurum-alpha/<name>" is an npm package scope, not a repository. A package
+# named after a repository slug is still caught by the slug list.
 REPO_NAME = re.compile(
-    r"aurum-alpha/(?!workflows\b)[A-Za-z0-9_.-]+|\b(?:" + "|".join(re.escape(s) for s in REPO_SLUGS) + r")\b"
+    r"(?<!@)aurum-alpha/(?!workflows\b)[A-Za-z0-9_.-]+|\b(?:" + "|".join(re.escape(s) for s in REPO_SLUGS) + r")\b"
 )
 COUNT = r"(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|\d+)"
 INVENTORY = [
@@ -165,7 +169,9 @@ def check_inventory(path: pathlib.Path, text: str):
     findings = []
     if path.name in ("README.md", "AGENTS.md") or path.parent.name == "solutions":
         # The charter and the agent standard address this repository by name,
-        # and the registers name vendors, not repositories. D4 binds standards/.
+        # and the registers name vendors, not repositories. D4 binds standards/
+        # and designs/: a design knows nothing of the repositories that
+        # implement it.
         return findings
     in_fence = False
     for n, line in enumerate(text.split("\n"), 1):
@@ -213,6 +219,7 @@ def default_paths(root: pathlib.Path) -> list[pathlib.Path]:
     out = [root / "README.md", root / "AGENTS.md"]
     out += sorted(root.glob("standards/*.md"))
     out += sorted(root.glob("solutions/*.md"))
+    out += sorted(root.glob("designs/*.md"))
     return [p for p in out if p.exists()]
 
 

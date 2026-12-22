@@ -8,6 +8,10 @@
     "contract": {
       "const": "rbac"
     },
+    "standard": {
+      "const": "070",
+      "description": "The standard this corpus serves (000 PC3b)."
+    },
     "schemaVersion": {
       "const": 1
     },
@@ -28,6 +32,7 @@
   },
   "required": [
     "contract",
+    "standard",
     "schemaVersion",
     "description",
     "fixture",
@@ -555,6 +560,9 @@
           ],
           "description": "Whether the audit recorder accepts an event. One that fails refuses every write."
         },
+        "refusal_hook": {
+          "$ref": "#/$defs/refusalHook"
+        },
         "expect": {
           "oneOf": [
             {
@@ -579,6 +587,69 @@
         "note"
       ],
       "additionalProperties": false
+    },
+    "refusalHook": {
+      "description": "The product's refusal hook (070 RB11). It is asked after the event is recorded, about a refusal and nothing else.",
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "returns": {
+              "oneOf": [
+                {
+                  "type": "null"
+                },
+                {
+                  "type": "object",
+                  "description": "The answer the guard writes in place of its own. The type is the product's, so the register does not list it.",
+                  "properties": {
+                    "status": {
+                      "type": "integer",
+                      "minimum": 400,
+                      "maximum": 599
+                    },
+                    "type_slug": {
+                      "type": "string",
+                      "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+                    },
+                    "title": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "detail": {
+                      "type": "string",
+                      "minLength": 1
+                    }
+                  },
+                  "required": [
+                    "status",
+                    "type_slug",
+                    "title",
+                    "detail"
+                  ],
+                  "additionalProperties": false
+                }
+              ]
+            }
+          },
+          "required": [
+            "returns"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "fails": {
+              "const": true
+            }
+          },
+          "required": [
+            "fails"
+          ],
+          "additionalProperties": false
+        }
+      ]
     }
   }
 }

@@ -611,10 +611,35 @@ AE8).
 
 The same case gets the same status, headers, body and event from every
 binding. [`guard.json`](../contracts/rbac/guard.json) states each case, and
-each binding's suite runs every case by its id. A guard wired with a
-permission the set does not declare answers `500` with the type
-`internal-error`, and records no refusal. That is a defect, and RB1 makes it
-an error, never a denial.
+each binding's suite runs every case by its id.
+
+**A product can change a refusal's answer, through one hook**. Every binding
+has the hook and documents it beside the guard. The hook receives the request
+and the decision. It returns an answer, or it returns nothing and the guard's
+own answer stands. An answer is a status from `400` to `599`, with the type,
+title and detail of its problem. The guard writes that answer under its own
+headers and request id, so a product can answer `404` to hide that a record
+exists.
+
+The hook changes the answer and nothing else:
+
+- **The request stays refused**. The handler does not run.
+- **The event is already recorded**, with the denial it was refused for,
+  whatever status the hook returns.
+- **A refusal the guard could not record is never handed to the hook**. Its
+  answer stays `500` `audit-failed`.
+- **The answer names no permission, role or denial** (RB8). The decision is
+  handed over for the log.
+
+A hook that fails answers `500` with the type `internal-error`. The refusal it
+was handed stays recorded.
+
+**A permission the set does not declare fails before a request meets it**. A
+binding whose language can refuse the name refuses it at build time or at
+start-up. In every binding, the coverage function below also names each route
+that declares one. A guard that still meets one answers `500` with the type
+`internal-error`. It records no refusal and asks no hook. That is a defect,
+and RB1 makes it an error, never a denial.
 
 **Each binding exports a coverage function, and a product's suite calls
 it**. The function names every authenticated route that declares no
@@ -723,6 +748,10 @@ Per PC3, under [`contracts/rbac/`](../contracts/rbac/):
   the one step every route runs, and nothing stops it being wider than the
   session's. A route that names a scope decides it in the handler, under RB5's
   containment (RB11).
+- **A refusal hook that writes the response itself**. It gives the product the
+  whole response, and each language then fails its own way. A hook that only
+  logs and writes nothing sends an empty `200` in Go, and leaves the request
+  open in Express. A hook that returns its answer cannot do either (RB11).
 - **A `403` for a guard wired with an undeclared permission**. It keeps the
   request refused. It also looks exactly like a correct refusal, so the wiring
   fault hides, and the event names an action that is not a permission. The

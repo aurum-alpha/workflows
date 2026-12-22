@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.aurumalpha.dev/platform/conformance-report.schema.json",
+  "title": "Conformance report",
+  "description": "What one release of a reference implementation answers for: each corpus it lists in contracts/ANSWERS, and the case ids its tests name and do not name. tools/check-corpus-coverage --report writes it, and the release attaches it as conformance.json. The standards site reads it (designs/999-standards-site.md).",
+  "type": "object",
+  "required": ["schemaVersion", "repository", "version", "commit", "corpora"],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": { "const": 1 },
+    "repository": {
+      "description": "The repository, as <owner>/<name>.",
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$"
+    },
+    "version": {
+      "description": "The repository's .version at the commit, or dev where it has none.",
+      "type": "string",
+      "pattern": "^\\S"
+    },
+    "commit": {
+      "description": "The commit the tests ran at, as a full hex object name.",
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}([0-9a-f]{24})?$"
+    },
+    "corpora": {
+      "description": "One entry per corpus contracts/ANSWERS lists and the repository vendors, in the order ANSWERS lists them.",
+      "type": "array",
+      "items": { "$ref": "#/$defs/corpus" }
+    }
+  },
+  "$defs": {
+    "corpus": {
+      "type": "object",
+      "required": ["path", "named", "not_named"],
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "description": "The corpus, relative to contracts/, as ANSWERS names it.",
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9-]*/[A-Za-z0-9_.-]+\\.json$"
+        },
+        "named": {
+          "description": "Case ids a test file names.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/caseId" }
+        },
+        "not_named": {
+          "description": "Case ids no test file names. Each one is a finding of the checker.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/caseId" }
+        }
+      }
+    },
+    "caseId": { "type": "string", "pattern": "^\\S" }
+  }
+}

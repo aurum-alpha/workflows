@@ -70,6 +70,19 @@ jobs:
       - name: Test the rule kind check
         run: tools/test-rule-kinds
 
+      # The site's model (designs/999-standards-site.md). A document the tool
+      # cannot read fails here, before any site is built from it.
+      - name: The standards model renders and matches its schema
+        run: tools/render-standards-model
+
+      - name: Test the standards model
+        run: tools/test-render-standards-model
+
+      # The corpus coverage gate runs in every module's CI, never here: no
+      # module lives in this repository. Its report is what the site reads.
+      - name: Test the corpus coverage check and its report
+        run: tools/test-corpus-coverage
+
       # #126 renamed a checker and left job-ci-conformance.yml invoking the
       # old path, and nothing noticed until a caller hit exit 127. This is the
       # cheapest possible check for that, and it lives here rather than in a
@@ -134,6 +147,11 @@ jobs:
       # jobs across the fleet, so its script is tested where it is written.
       - name: Test the go-caches script
         run: tools/test-go-caches
+
+      # job-osv-scan's split step routes every pull request's lockfiles, and
+      # that job never runs here, so its script is tested where it is written.
+      - name: Test job-osv-scan's lockfile split
+        run: tools/test-osv-scan-split
 
       # The catalog runs check-ci-conformance on itself, which has no
       # upstream_workflows, so the forks' exemption is tested here.
@@ -397,6 +415,40 @@ jobs:
     with:
       workdir: tools/testdata/swift-spm-canary
 
+  # The standards site (designs/999-standards-site.md), built on every pull
+  # request from this repository so a broken link or an unreadable document
+  # turns ci-ok red. The build is the catalog's own job, called by local path
+  # like the canaries.
+  #
+  # A pull request from a fork does not build it. The site installs
+  # @aurum-alpha/design, a restricted package a fork's token cannot read, and
+  # the site is one more rendering of the Markdown and JSON every other job
+  # here still checks. The condition reads where the change came from, not
+  # which branch it targets, so the publish rehearsal below still runs on
+  # every pull request from this repository (D5). site-pages-publish needs
+  # this job, so it is skipped with it, and ci-ok counts a skip as no failure.
+  site-build:
+    if: >-
+      github.event_name != 'pull_request'
+      || github.event.pull_request.head.repo.full_name == github.repository
+    permissions:
+      contents: read
+      packages: read
+    uses: ./.github/workflows/job-build-js-astro.yml
+    with:
+      workdir: site
+
+  # The site's publish. It runs on every pull request, so the path from the
+  # built directory to the artifact Pages reads is proved before the push
+  # that needs it. Only its deploy step waits for the default branch (D5).
+  site-pages-publish:
+    needs: [site-build, conformance]
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/job-pages-publish.yml
+
   contract-conformance:
     uses: ./.github/workflows/job-contract-conformance.yml
 
@@ -570,7 +622,7 @@ jobs:
     # version_changed, and the release that did not happen would be reported
     # as fine (rule D6). version-release is in here so a failed tag on the
     # default branch turns this check red. A pull request does not count it.
-    needs: [lint, conformance, setup-builder-farm, workflows-canary, workflows-canary-starts, swift-spm-canary, contract-conformance, secret-scan, version-gate, version-read, publish-npm, version-release]
+    needs: [lint, conformance, setup-builder-farm, workflows-canary, workflows-canary-starts, swift-spm-canary, site-build, site-pages-publish, contract-conformance, secret-scan, version-gate, version-read, publish-npm, version-release]
     if: always()
     runs-on: ${{ vars.RUNNER || 'ubuntu-26.04' }}
     steps:

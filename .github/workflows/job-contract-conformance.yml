@@ -13,8 +13,10 @@ name: contract-conformance
 # still executes entitlementsFor() itself. It validates every repository file
 # a schema names in x-repository-file. A part judged by running an
 # implementation needs a live stack and is the product suite's. A repository
-# that vendors no contract passes. --self-test is the catalog's own proof that
-# a broken $ref is a finding.
+# that vendors no contract still has those files validated, against the
+# catalog's schemas (--catalog), and nothing of the catalog's own is judged
+# under its name; with no such file it passes. --self-test is the catalog's
+# own proof that a broken $ref is a finding.
 
 on:
   workflow_call:
@@ -57,10 +59,15 @@ jobs:
 
       - name: Run every corpus's schema-decided half
         run: |
+          # A repository that carries its own checker is the catalog, or runs
+          # the copy it pins; the catalog's checker is handed the catalog's
+          # contracts, for a repository that vendors none.
           if [ -x tools/check-contract-conformance ]; then
             checker=tools/check-contract-conformance
+            catalog=()
           else
             checker=.aurum-catalog/tools/check-contract-conformance
+            catalog=(--catalog .aurum-catalog/contracts)
           fi
-          "$checker" --root .
+          "$checker" --root . "${catalog[@]}"
           "$checker" --self-test

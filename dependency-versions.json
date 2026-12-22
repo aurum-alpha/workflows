@@ -451,7 +451,7 @@
     },
     "oxlint": {
       "min": "1.96.0",
-      "max": "1.97"
+      "max": "1.98"
     },
     "oxlint-tsgolint": {
       "min": "7.0.2008",
@@ -514,13 +514,13 @@
     "lockfile is what proves the bump took.",
     "",
     "@aurum-alpha/platform-ts is the first platform module asserted here, at",
-    "0.14.0 (wave 2b, aurum-alpha/workflows#703). It ends at the 0.17 minor,",
+    "0.14.0 (wave 2b, aurum-alpha/workflows#703). It ends at the 0.18 minor,",
     "since a 0.x minor may break."
   ],
   "dependencies": {
     "@aurum-alpha/platform-ts": {
       "min": "0.14.0",
-      "max": "0.17"
+      "max": "0.18"
     },
     "react": {
       "min": "19.3.1",

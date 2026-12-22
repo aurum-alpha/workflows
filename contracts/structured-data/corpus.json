@@ -1,5 +1,6 @@
 {
   "contract": "structured-data",
+  "standard": "025",
   "schemaVersion": 1,
   "description": "The conformance corpus for standards/025-structured-data.md. Three parts, all pure functions of their inputs so they can be written as data and run in any language. 'migrations': given a migrations directory (file names and contents) and the scripts a deploy path can reach, the findings a checker must report (SD2, SD4). 'isolation': given a product's declared isolation levels, its tables with their columns, and queries each issued in a stated context, the schema findings the checker must report (SD5) and the rows each query must and must not see (SD6). 'schema': given a declared schema - tables with typed, nullability-marked columns, indexes as ordered column lists, foreign keys, and declared types - the findings the SD10 checker must report. A finding is reported by kind and subject; an implementation reproduces every expected finding and no others, or names the case it failed.",
 

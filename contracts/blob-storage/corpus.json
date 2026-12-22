@@ -1230,7 +1230,7 @@
             "size_bytes": 184201,
             "checksum": "sha256:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
           },
-          "idempotency_key": "k-7f4e",
+          "idempotency_key": "6f1c2a9e-8b4d-4e7a-9c3f-2d5b8e1a4c70",
           "expect": "stored"
         },
         {
@@ -1247,7 +1247,7 @@
             "size_bytes": 184201,
             "checksum": "sha256:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"
           },
-          "idempotency_key": "k-7f4e",
+          "idempotency_key": "6f1c2a9e-8b4d-4e7a-9c3f-2d5b8e1a4c70",
           "expect": "stored"
         },
         {
@@ -1686,5 +1686,6 @@
     }
   ],
   "contract": "blob-storage",
+  "standard": "026",
   "schemaVersion": 1
 }

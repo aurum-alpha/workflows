@@ -163,13 +163,24 @@ reads from a failure, and how a `type` stays fixed.
 
 **The base belongs to the product that answers.** It is an absolute `https`
 URI, its path included. It has no query, no fragment and no trailing slash.
-The product gives it once, where it sets up its platform library. No standard
-and no library names a domain. A library has no default: a product that gives
-no base fails at start-up, and the failure says why.
+The product gives it once, where it sets up its platform library. No library
+names a domain. A library has no default: a product that gives no base fails
+at start-up, and the failure says why.
 
-**The base is part of every code**, and HA9 holds it as it holds the slug. It
-never changes from the first release that answers it. Every environment uses
-the same one, so a failure has one identifier in staging and in production.
+**An Aurum Alpha product has a default base.** It is
+`https://errors.aurumalpha.com/<product>`. A product that only Aurum Alpha's
+own people use can take `https://errors.aurumalpha.dev/<product>` instead. A
+product built for a client takes a base on the client's domain. The choice is
+each product's, so the library takes the base as a setting.
+
+**The base is part of every code.** Every environment uses the same one, so a
+failure has one identifier in staging and in production.
+
+**A base can move, for a reason.** A product that goes from internal to
+public is one, and a product that changes owner is another. The pull request
+that moves it states the reason. The move takes every type the product
+answers at once, and its own clients move in the same change. Each slug stays
+as it was, and HA9 holds it.
 
 **Services that share a base share one set of slugs.** A slug then names one
 failure across all of them. A service that needs a set of its own puts a
@@ -183,6 +194,8 @@ The route guard of [`070-rbac.md`](070-rbac.md) RB11 writes two more. A
 refusal is `forbidden`, a `403`. A refusal the guard could not record is
 `audit-failed`, a `500` ([`080-audit.md`](080-audit.md) AE8). Every binding
 writes both with the register's title and status.
+
+A product's refusal hook can answer a refusal with a type of its own (RB11).
 
 **The pinned types are a register.**
 [`contracts/http/problem-types.json`](../contracts/http/problem-types.json)
@@ -200,11 +213,15 @@ another product's type.
 
 **The statuses answered `about:blank` are in the register too.** Its
 `about_blank` list names each status where the code is the whole story. They
-are an unrouted path, an unserved method, a body or a query over the bound, an
-undeclared media type and a rate limit. A binding or an edge answers one of them as
-`about:blank`, with the status phrase as the title, per RFC 9457 section
-4.2.1. No service invents a slug for one. A class of a service's own with one
-of those statuses, such as a resource that does not exist, keeps its own type.
+are an unrouted path, an unserved method, a body or a query over the bound,
+and an undeclared media type. They are also a rate limit, and a server
+temporarily unable to handle the request. Each keeps the meaning its RFC
+gives the status.
+
+A binding or an edge answers one of them as `about:blank`, with the status
+phrase as the title, per RFC 9457 section 4.2.1. No service invents a slug for
+one. A class of a service's own with one of those statuses, such as a resource
+that does not exist, keeps its own type.
 
 SC2's redaction rule applies.
 
@@ -301,10 +318,32 @@ Kind: **requirement**
 
 Every non-idempotent endpoint accepts an **`Idempotency-Key`** request
 header: a `POST` that creates, anything that charges, sends, or dispatches.
-The header's value is a client-generated identifier in an admitted format
-([`020-identifiers.md`](020-identifiers.md) IP2). It is a header rather
-than a body field: it is metadata about the request, and a header survives
-a body the server never parses.
+The header's value is a client-generated key in a form
+[`020-identifiers.md`](020-identifiers.md) IP7 admits: a UUIDv4 by default.
+It is a header rather than a body field. It is metadata about the request,
+and a header survives a body the server never parses.
+
+The field is the one `draft-ietf-httpapi-idempotency-key-header` specifies:
+an RFC 9651 Item whose value is a String, quoted on the wire. A client
+sends that form: `Idempotency-Key: "<uuid>"`, where `<uuid>` is the key.
+The key is the String's content, without the quotes.
+
+A key the server cannot accept answers **`400` `malformed-idempotency-key`**.
+Three cases reach it:
+
+- a field that does not parse as an RFC 9651 Item;
+- a value that is not a String, such as a bare, unquoted UUID;
+- a String in a form IP7 does not admit.
+
+The draft makes the String a MUST. A client that sends the bare form learns
+so on its first request, in any environment.
+
+**A stored key belongs to the caller that sent it.** The store's key is the
+authenticated caller, inside its tenant, and the key. Two callers that send
+one key have sent two keys, and neither is ever answered with the other's
+outcome. The draft's security section asks for
+this composite key. Without it, a key another caller guesses, rebuilds or
+reads in a log replays that caller's response.
 
 The server stores the key against the outcome for a **stated window**,
 named in the endpoint's documentation. A repeat within that window
@@ -328,6 +367,12 @@ A service under load answers **`429` with `Retry-After`**, always both. A
 guess, and every client guesses differently and wrongly. A service that is
 temporarily unable answers `503`, with `Retry-After` where the duration is
 knowable.
+
+RFC 6585 lets a `429` omit `Retry-After`. This standard does not, because a
+service refusing for a rate always knows when the caller's budget returns. A
+refusal whose end the server cannot know is not a rate limit. It is `503`
+when the service is overloaded, and `403` when the caller is refused
+outright.
 
 Clients retry **only** requests that are idempotent by method (`GET`,
 `PUT`, `DELETE`) or carry an idempotency key (HA6). They retry with
@@ -405,7 +450,8 @@ number out of `detail` is owed a member.
 
 **A code is immutable from the first release that answers it.**
 
-- **It is never renamed.** A new spelling is a new code.
+- **It is never renamed.** A new spelling is a new code. A base that moves
+  under HA3 takes every type with it, and renames no slug.
 - **Its meaning never changes.** It does not widen, narrow or move. A
   different meaning is a different type.
 - **Its status never changes.** A type answers with one status.
@@ -437,14 +483,9 @@ The declaration does two jobs. A client takes its set of codes from it, so a
 misspelt code fails a type check. A gate compares it with the default
 branch, so a removed or changed code fails a build.
 
-**The rule holds wherever a reason travels.** A success body can say why: a
-job failed, a row was skipped, an item is held. That reason is two fields. A
-program reads the first, a closed enum the OpenAPI document declares (HA2).
-A person reads the second, prose beside it. The enum's values are immutable
-as a code is.
-
-A stream event or a message that reports a failure carries the same pair, in
-the envelope HA1 has that protocol define.
+**A failure outside HTTP carries a code too.** A stream event or a message
+can report one. It carries a code and its prose, in the envelope HA1 has
+that protocol define. That code is immutable, as a type is.
 
 **Text from an upstream is classified once, inside the service.** Some
 upstreams answer prose and no code. The adapter that calls such an upstream
@@ -480,18 +521,31 @@ Per PC3, under [`contracts/http/`](../contracts/http/):
 - **Page numbers alone.** A sync that walks page numbers misses a row each time
   an earlier one is deleted. It reports success.
 
+- **A server that also accepts the bare, unquoted key.** A client that sends
+  it would never learn it breaks the draft. Each
+  server would carry a second parser for one header. Refusing it costs a
+  client one fix, found on its first request.
+- **A `422` for a key in an unadmitted form.** A wrong key is a defect in the
+  client's generator, whatever its shape. The draft answers a missing key
+  with `400`. One type for every key the server cannot accept gives the
+  caller one thing to handle.
+
 - **A numeric errno beside `type`.** RFC 9457 makes `type` the identifier of
   a problem, and PC2 takes the standard protocol first. A number beside it
   is a second identifier for one class, and two identifiers can disagree. A
   number also needs one allocator across every service. A URI is already
   namespaced by its base. A slug reads in a log line and a
   screenshot without a lookup table.
-- **One base for every product, fixed here.** Each product then answers with a
-  domain it does not own. A product handed to a client keeps the old owner's
-  name in every error, and HA9 stops it from changing.
+- **One base for every product, fixed here.** A product built for a client
+  then answers with a domain its owner does not hold. An internal product and
+  a public one could not differ. HA3 names a default and leaves the choice to
+  the product.
+- **A base that never changes.** A product goes public, or changes owner. Its
+  errors would then name the wrong domain for good. A move is rare, and HA3
+  asks for its reason.
 - **A default base in the library.** A product that forgets the setting
-  releases the default. A start-up failure costs one restart. A released base
-  is permanent.
+  releases the default. A start-up failure costs one restart. Moving a
+  released base costs every client a change.
 - **A service segment the library adds.** A product with one service carries a
   segment that tells a caller nothing. A product that wants one writes it in
   its base.

@@ -1,0 +1,163 @@
+# aurum-job: capability=pages-publish language=- role=publish
+# Portfolio capability: publish a built static site to GitHub Pages (CI_STANDARD
+# Principle 12). Single-job reusable workflow: the caller owns the job id and
+# the needs: wiring; this file owns the entire job body.
+#
+# IT BUILDS NOTHING. The bytes it deploys are the directory a build job
+# uploaded, restored here by artifact name (Principle 17). Nothing here installs
+# a package or runs a tool over the source.
+#
+# IT RUNS ON EVERY PULL REQUEST, AND DEPLOYS ON THE DEFAULT BRANCH ALONE
+# (rule D5). On a pull request it restores the site and packs it into the
+# artifact Pages reads, so the path is proved before the first push that needs
+# it. The deploy step carries the main-only condition.
+#
+# IT CALLS THE PAGES API DIRECTLY, through two actions the catalog already
+# pins, rather than GitHub's upload and deploy actions. The artifact is a tar
+# named artifact.tar, uploaded as `github-pages`. The deploy is one request
+# with an Actions ID token, then a poll until Pages reports the state.
+#
+# The repository must have GitHub Pages enabled with GitHub Actions as its
+# source. That is a repository setting, and an owner sets it. Without it the
+# deploy step fails on the default branch, and ci-ok turns red there.
+name: job-pages-publish
+
+on:
+  workflow_call:
+    inputs:
+      artifact:
+        description: >-
+          Name of the artifact holding the built site, as the build job
+          uploaded it. job-build-js-astro uploads `site-dist`.
+        type: string
+        default: site-dist
+    outputs:
+      page_url:
+        description: >-
+          The address Pages serves the site at. Empty on a pull request, where
+          nothing deploys.
+        value: ${{ jobs.publish.outputs.page_url }}
+
+jobs:
+  publish:
+    runs-on: ${{ vars.RUNNER || 'ubuntu-26.04' }}
+    timeout-minutes: 20
+    # The environment exists only on the push that deploys. Pages protects
+    # `github-pages` to the default branch, so naming it on a pull request
+    # would fail the rehearsal. An empty name is no environment.
+    environment: ${{ (github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)) && 'github-pages' || '' }}
+    permissions:
+      contents: read
+      # The deploy request.
+      pages: write
+      # The Actions ID token the deploy request carries.
+      id-token: write
+    outputs:
+      page_url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ inputs.artifact }}
+          path: ${{ runner.temp }}/site
+
+      # Pages reads one uncompressed tar named artifact.tar. --dereference
+      # stores the file a link names, because Pages serves no links.
+      - name: Pack the site
+        env:
+          ARTIFACT: ${{ inputs.artifact }}
+          SITE: ${{ runner.temp }}/site
+          TARBALL: ${{ runner.temp }}/pages/artifact.tar
+        run: |
+          set -euo pipefail
+          if [ ! -f "$SITE/index.html" ]; then
+            echo "::error::the artifact $ARTIFACT has no index.html at its root."
+            exit 1
+          fi
+          mkdir -p "$(dirname "$TARBALL")"
+          tar --dereference --hard-dereference --directory "$SITE" \
+            --exclude=.git --exclude=.github -cf "$TARBALL" .
+          echo "Packed $(find "$SITE" -type f | wc -l) files, $(du -h "$TARBALL" | cut -f1)."
+
+      - id: upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: github-pages
+          path: ${{ runner.temp }}/pages/artifact.tar
+          retention-days: 1
+          if-no-files-found: error
+
+      # One request creates the deployment, and a poll waits for its state.
+      #
+      # Two pushes to the default branch can overlap. Pages takes one
+      # deployment at a time, and a second request while the first is in
+      # progress is refused. So the step waits and asks again. Before each
+      # request it asks whether this commit is still the tip of the default
+      # branch. If a later commit has landed, that commit's run deploys, and
+      # this one stops: an older site never replaces a newer one.
+      - name: Deploy to GitHub Pages
+        id: deploy
+        if: github.event_name == 'push' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          ARTIFACT_ID: ${{ steps.upload.outputs.artifact-id }}
+        with:
+          script: |
+            const { owner, repo } = context.repo;
+            const branch = context.payload.repository.default_branch;
+            const sleep = (s) => new Promise((r) => setTimeout(r, s * 1000));
+
+            async function superseded() {
+              const { data } = await github.rest.git.getRef({ owner, repo, ref: `heads/${branch}` });
+              return data.object.sha !== context.sha;
+            }
+
+            let deployment;
+            for (let attempt = 1; ; attempt++) {
+              if (await superseded()) {
+                core.notice(`${branch} has moved past ${context.sha}; its own run deploys.`);
+                return;
+              }
+              const token = await core.getIDToken();
+              try {
+                ({ data: deployment } = await github.request(
+                  "POST /repos/{owner}/{repo}/pages/deployments",
+                  { owner, repo, artifact_id: Number(process.env.ARTIFACT_ID),
+                    pages_build_version: context.sha, oidc_token: token },
+                ));
+                break;
+              } catch (err) {
+                const busy = [400, 409].includes(err.status) && /progress/i.test(err.message);
+                if (!busy || attempt >= 40) {
+                  if (err.status === 404) {
+                    core.setFailed("Pages refused the deployment with 404. Enable GitHub Pages " +
+                      "for this repository with GitHub Actions as its source.");
+                    return;
+                  }
+                  throw err;
+                }
+                core.info(`Another deployment is in progress; waiting (attempt ${attempt}).`);
+                await sleep(15);
+              }
+            }
+
+            const id = deployment.id ?? context.sha;
+            core.info(`Deployment ${id} created.`);
+            const done = new Set(["succeed"]);
+            const failed = new Set(["deployment_failed", "deployment_lost", "deployment_cancelled",
+              "deployment_content_failed", "deployment_attempt_error", "deployment_perms_error"]);
+            for (let i = 0; i < 120; i++) {
+              const { data } = await github.request(
+                "GET /repos/{owner}/{repo}/pages/deployments/{id}", { owner, repo, id });
+              if (done.has(data.status)) {
+                core.setOutput("page_url", deployment.page_url);
+                core.notice(`Deployed ${context.sha} to ${deployment.page_url}`);
+                await core.summary.addRaw(`Deployed to ${deployment.page_url}\n`).write();
+                return;
+              }
+              if (failed.has(data.status)) {
+                core.setFailed(`Pages reported ${data.status} for deployment ${id}.`);
+                return;
+              }
+              await sleep(5);
+            }
+            core.setFailed(`Deployment ${id} did not finish in ten minutes.`);

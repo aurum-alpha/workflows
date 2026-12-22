@@ -1,0 +1,25 @@
+---
+// One register, rendered.
+import { getEntry, render } from "astro:content";
+import Page from "../../layouts/Page.astro";
+import { githubBase, loadModel, pageFor, slugOf } from "../../lib/model.mjs";
+
+export function getStaticPaths() {
+  return loadModel().registers.map((register) => ({ params: { slug: slugOf(register.document) }, props: { register } }));
+}
+
+const { register } = Astro.props;
+const model = loadModel();
+const standard = model.standards.find((s) => s.number === register.standard);
+const entry = await getEntry("documents", register.document);
+const { Content } = await render(entry);
+---
+<Page title={register.title}>
+  <aside class="standard-state">
+    <p>
+      {standard ? <span>The register of <a href={pageFor(model, standard.document, import.meta.env.BASE_URL)}>{standard.number} {standard.title}</a> · </span> : null}
+      <a href={`${githubBase()}/blob/${model.commit}/${register.document}`}>source</a>
+    </p>
+  </aside>
+  <article class="document aa-prose"><Content /></article>
+</Page>

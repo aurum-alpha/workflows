@@ -1,0 +1,6 @@
+{
+  "standard": "999",
+  "cases": [
+    { "id": "a-case-only-the-catalog-judges", "valid": false }
+  ]
+}

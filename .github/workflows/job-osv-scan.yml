@@ -30,6 +30,18 @@
 # what makes the split cost one stub per repo instead of two jobs, two `if:`
 # conditions and a duplicated lockfile list per repo. GitHub allows four levels
 # and this uses three: caller ci.yml -> here -> google.
+#
+# A pull request's lockfiles are split once more, by whether the base branch
+# has them. Upstream's PR workflow scans base and head with one argument list,
+# so a lockfile the pull request adds is missing on the base: that scan exits
+# 127, writes nothing, and upstream's check fails the job closed. A lockfile
+# the base lacks has no packages there, so every package in it is new, and the
+# "what does this change introduce" answer for it is the whole-file scan. So
+# the `split` job routes each --lockfile= line: present on the base, to the
+# base-against-head comparison; absent, to upstream's single scan, which blocks
+# under fail_on_new. Both scans still fail closed: a lockfile missing on the
+# head fails whichever one names it. The split reads the base and routes
+# arguments, and scans nothing.
 name: job-osv-scan
 
 on:
@@ -90,27 +102,122 @@ on:
         default: true
 
 jobs:
-  # Exactly one of these runs. `full` takes everything that is not a pull
-  # request rather than naming `push`, so a schedule or a workflow_dispatch
-  # gets the whole-tree scan instead of nothing at all.
+  # Exactly one of the two paths runs. `full` takes everything that is not a
+  # pull request rather than naming `push`, so a schedule or a
+  # workflow_dispatch gets the whole-tree scan instead of nothing at all.
   #
-  # Neither job has needs:, so neither can be suppressed by a skipped ancestor
-  # the way the prune callers were. The caller's own job is a different matter:
-  # if it hangs osv scanning off a gate that can skip, it needs !cancelled().
-  pr:
+  # The caller's own job is a different matter: if it hangs osv scanning off a
+  # gate that can skip, it needs !cancelled().
+  split:
     if: github.event_name == 'pull_request' || github.event_name == 'merge_group'
+    runs-on: ${{ inputs.runner || vars.RUNNER || 'ubuntu-26.04' }}
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      compared: ${{ steps.split.outputs.compared }}
+      added: ${{ steps.split.outputs.added }}
+    steps:
+      # The base branch's tip, the tree upstream's PR workflow scans as "old".
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.base_ref || github.event.merge_group.base_ref }}
+          path: base
+          persist-credentials: false
+      # tools/test-osv-scan-split runs this script, read out of this file, over
+      # every case it routes. Inline rather than an action so the job can be
+      # tried from a branch before the script is on main.
+      - name: Split the lockfiles by whether the base has them
+        id: split
+        env:
+          SCAN_ARGS: ${{ inputs.scan-args }}
+          BASE_DIR: base
+        run: |
+          set -euo pipefail
+          compared=() added=() flags=() others=()
+          locks=0 present=0 paths=0
+          while IFS= read -r raw || [ -n "$raw" ]; do
+            line="${raw#"${raw%%[![:space:]]*}"}"
+            line="${line%"${line##*[![:space:]]}"}"
+            [ -z "$line" ] && continue
+            case "$line" in
+              --lockfile=*|-L=*)
+                value="${line#*=}"
+                path="$value"
+                # osv-scanner reads --lockfile=[parse-as:]path.
+                if [[ "$path" == *:* && "${path%%:*}" != */* ]]; then path="${path#*:}"; fi
+                if [ -z "$path" ]; then
+                  echo "::error::'${line}' names no lockfile"; exit 1
+                fi
+                locks=$((locks + 1))
+                if [ -e "${BASE_DIR}/${path}" ]; then
+                  compared+=("$line"); present=$((present + 1))
+                else
+                  added+=("$line")
+                  echo "${path} is not on the base branch: every package in it is new, so it is scanned whole"
+                fi
+                ;;
+              --lockfile|-L)
+                echo "::error::give '${line}' its path on the same line, as ${line}=PATH: the path is what the split routes"
+                exit 1
+                ;;
+              -r|--recursive) others+=("$line") ;;
+              -*) others+=("$line"); flags+=("$line") ;;
+              *) others+=("$line"); paths=$((paths + 1)) ;;
+            esac
+          done <<< "${SCAN_ARGS}"
+          {
+            delimiter="EOF_$(od -An -N8 -tx1 /dev/urandom | tr -d ' \n')"
+            echo "compared<<${delimiter}"
+            # The comparison runs on what the base has: a lockfile, or a path
+            # given as it is. With every lockfile new and no path, it does not
+            # run, because given only flags the scanner would walk the tree.
+            if [ "$locks" -eq 0 ] || [ "$present" -gt 0 ] || [ "$paths" -gt 0 ]; then
+              printf '%s\n' "${others[@]+"${others[@]}"}" "${compared[@]+"${compared[@]}"}" | sed '/^$/d'
+            fi
+            echo "${delimiter}"
+            echo "added<<${delimiter}"
+            if [ "${#added[@]}" -gt 0 ]; then
+              printf '%s\n' "${flags[@]+"${flags[@]}"}" "${added[@]}" | sed '/^$/d'
+            fi
+            echo "${delimiter}"
+          } >> "$GITHUB_OUTPUT"
+
+  # The lockfiles the base has, compared base against head: only what the
+  # change introduces blocks.
+  pr:
+    needs: [split]
+    if: needs.split.outputs.compared != ''
     permissions:
       actions: read
       contents: read
       # Requested whether or not upload_sarif is set — the upstream job asks
       # for it either way, so the caller must hold it either way.
       security-events: write
-    uses: google/osv-scanner-action/.github/workflows/osv-scanner-reusable-pr.yml@32d3cd482bdadfb38b186c0ad1b031902d55d932 # v2.7.1
+    uses: google/osv-scanner-action/.github/workflows/osv-scanner-reusable-pr.yml@a2b667c3c1f146327c5e3ec33cc24173895ae77e # v2.8.0
     with:
-      scan-args: ${{ inputs.scan-args }}
+      scan-args: ${{ needs.split.outputs.compared }}
       runs-on: ${{ inputs.runner || vars.RUNNER || 'ubuntu-26.04' }}
       upload-sarif: ${{ inputs.upload_sarif }}
       fail-on-vuln: ${{ inputs.fail_on_new }}
+
+  # The lockfiles the pull request adds, scanned whole: every package in them
+  # is new, so each finding is one the change introduces. The prefix keeps its
+  # artifacts apart from the comparison's.
+  pr-added:
+    needs: [split]
+    if: needs.split.outputs.added != ''
+    permissions:
+      actions: read
+      contents: read
+      security-events: write
+    uses: google/osv-scanner-action/.github/workflows/osv-scanner-reusable.yml@a2b667c3c1f146327c5e3ec33cc24173895ae77e # v2.8.0
+    with:
+      scan-args: ${{ needs.split.outputs.added }}
+      runs-on: ${{ inputs.runner || vars.RUNNER || 'ubuntu-26.04' }}
+      upload-sarif: ${{ inputs.upload_sarif }}
+      fail-on-vuln: ${{ inputs.fail_on_new }}
+      matrix-property: added-lockfiles-
 
   full:
     if: github.event_name != 'pull_request' && github.event_name != 'merge_group'
@@ -118,7 +225,7 @@ jobs:
       actions: read
       contents: read
       security-events: write
-    uses: google/osv-scanner-action/.github/workflows/osv-scanner-reusable.yml@32d3cd482bdadfb38b186c0ad1b031902d55d932 # v2.7.1
+    uses: google/osv-scanner-action/.github/workflows/osv-scanner-reusable.yml@a2b667c3c1f146327c5e3ec33cc24173895ae77e # v2.8.0
     with:
       scan-args: ${{ inputs.scan-args }}
       runs-on: ${{ inputs.runner || vars.RUNNER || 'ubuntu-26.04' }}

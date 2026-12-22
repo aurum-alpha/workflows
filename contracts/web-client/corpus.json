@@ -1,5 +1,6 @@
 {
   "contract": "web-client",
+  "standard": "090",
   "schemaVersion": 1,
   "description": "Conformance corpus for standards/090-web-client.md. 'validity': the value must validate (or fail) against the named schema root \u2014 'runtime-config' or 'error-report'. 'behaviour': black-box cases a live client and its serving process must satisfy; the harness drives the stimulus and asserts 'expect'. An implementation passes the whole file or names the case it fails. The runtime-config cases are at schema version 3: field names say what each field is, surface_class tells one contract which estate surface it serves (091 WE1), and the document is fetched from /config.json.",
   "judged_by": {
@@ -366,6 +367,7 @@
       "id": "retry-reuses-the-idempotency-key",
       "stimulus": "make a mutating call that fails with 503, and let the client retry",
       "expect": {
+        "first_request": "Idempotency-Key is a UUIDv4 from crypto.randomUUID() (020 IP7), sent as the draft's quoted String (050 HA6)",
         "second_request": "same Idempotency-Key as the first"
       },
       "note": "a fresh key on the retry defeats the mechanism entirely and duplicates the charge (WC3, HA6)"

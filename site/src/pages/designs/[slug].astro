@@ -1,0 +1,26 @@
+---
+// One design, rendered, with its status.
+import { getEntry, render } from "astro:content";
+import { Badge } from "@aurum-alpha/design/website";
+import Page from "../../layouts/Page.astro";
+import { statusMark } from "../../lib/marks.mjs";
+import { githubBase, loadModel } from "../../lib/model.mjs";
+
+export function getStaticPaths() {
+  return loadModel().designs.map((design) => ({ params: { slug: design.slug }, props: { design } }));
+}
+
+const { design } = Astro.props;
+const model = loadModel();
+const entry = await getEntry("documents", design.document);
+const { Content } = await render(entry);
+---
+<Page title={design.title}>
+  <aside class="standard-state">
+    <p>
+      <code>{design.number}</code> · <Badge {...statusMark(design.status)}>{design.status}</Badge>
+      · <a href={`${githubBase()}/blob/${model.commit}/${design.document}`}>source</a>
+    </p>
+  </aside>
+  <article class="document aa-prose"><Content /></article>
+</Page>

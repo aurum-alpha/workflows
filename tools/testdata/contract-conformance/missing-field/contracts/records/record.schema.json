@@ -1,0 +1,6 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.aurumalpha.dev/records/record.schema.json",
+  "type": "object",
+  "required": ["_meta"]
+}

@@ -532,6 +532,10 @@ not in the list is optional.
 record spells it. `rule` is the code that `errors[].rule` carries when the
 save is refused (HA9). The client writes the sentence.
 
+**A field with no value is sent as `null`, never left out.** Each listed
+field is then a key of the record. A value missing inside an object or a list
+is named by the record's own key for that object or list.
+
 **The list comes from the rule that refuses the save.** One function answers
 both questions. A second list, kept by hand, disagrees with the refusal the
 first time one of them changes. The person then fills in every field the form

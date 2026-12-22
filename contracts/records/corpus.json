@@ -1,0 +1,489 @@
+{
+  "contract": "records",
+  "standard": "050",
+  "schemaVersion": 1,
+  "description": "Conformance corpus for standards/050-http.md HA10 and standards/090-web-client.md WC9. 'validity': the value must validate (or fail) against record.schema.json and the runner check judged_by names. 'behaviour': black-box cases a live service must satisfy (HA10); the harness drives the stimulus and asserts 'expect'. 'client_behaviour': cases a client must satisfy (WC9), under the client's own test runner, with the record's response supplied by the test. Both behaviour parts name no field of a product: the harness picks a record type of its own. An implementation passes the whole file or names the case it fails.",
+  "judged_by": {
+    "description": "What judges each part below, as data, so one runner can read it: the case key holding the instance, the schema, and the runner checks the schema cannot express. A part absent here is judged by running an implementation and is a product suite's. A case flagged schemaCannotCatch documents a verdict the schema alone does not reach.",
+    "validity": {
+      "instance": "value",
+      "schema": "https://contracts.aurumalpha.dev/records/record.schema.json",
+      "checks": [
+        "missing_field_is_a_key_of_the_record"
+      ]
+    }
+  },
+  "validity": [
+    {
+      "id": "record-names-a-missing-value-ok",
+      "value": {
+        "id": "sub_8fK2mQ7xW3pLzR",
+        "billing_contact": null,
+        "_meta": {
+          "missing": [
+            {
+              "field": "billing_contact",
+              "rule": "required"
+            }
+          ]
+        }
+      },
+      "valid": true,
+      "note": "the shape HA10 shows: the empty field, and the entry that says it is required"
+    },
+    {
+      "id": "record-with-an-empty-list-ok",
+      "value": {
+        "id": "sub_8fK2mQ7xW3pLzR",
+        "billing_contact": "Ada Park",
+        "purchase_order": null,
+        "_meta": {
+          "missing": []
+        }
+      },
+      "valid": true,
+      "note": "a record that lacks nothing still carries the list. purchase_order is empty and is not listed, which is how the server says it is optional (HA10)"
+    },
+    {
+      "id": "record-with-a-field-called-missing-ok",
+      "value": {
+        "id": "sub_8fK2mQ7xW3pLzR",
+        "billing_contact": null,
+        "missing": null,
+        "_meta": {
+          "missing": [
+            {
+              "field": "missing",
+              "rule": "required"
+            }
+          ]
+        }
+      },
+      "valid": true,
+      "note": "the list is under _meta, so a record can have a field of this name, and the list can name it (HA10)"
+    },
+    {
+      "id": "record-with-an-unknown-meta-member-ok",
+      "value": {
+        "id": "sub_8fK2mQ7xW3pLzR",
+        "billing_contact": null,
+        "_meta": {
+          "missing": [],
+          "read_only": true
+        }
+      },
+      "valid": true,
+      "note": "a new statement about the record is a new member of _meta, and a client released before it still accepts the record (HA10)"
+    },
+    {
+      "id": "record-with-two-missing-values-ok",
+      "value": {
+        "id": "sub_8fK2mQ7xW3pLzR",
+        "billing_contact": null,
+        "renewal_date": null,
+        "_meta": {
+          "missing": [
+            {
+              "field": "billing_contact",
+              "rule": "required"
+            },
+            {
+              "field": "renewal_date",
+              "rule": "required"
+            }
+          ]
+        }
+      },
+      "valid": true,
+      "note": "one entry for each value, so the form can name them all before a save"
+    },
+    {
+      "id": "record-rejects-no-meta",
+      "value": {
+        "id": "sub_8fK2mQ7xW3pLzR",
+        "billing_contact": null
+      },
+      "valid": false,
+      "note": "with no _meta a client cannot tell a record that lacks nothing from a service that does not say (HA10)"
+    },
+    {
+      "id": "record-rejects-meta-that-is-not-an-object",
+      "value": {
+        "id": "sub_8fK2mQ7xW3pLzR",
+        "billing_contact": null,
+        "_meta": [
+          {
+            "field": "billing_contact",
+            "rule": "required"
+          }
+        ]
+      },
+      "valid": false,
+      "note": "a bare list has no place for a second statement about the record"
+    },
+    {
+      "id": "record-rejects-meta-without-missing",
+      "value": {
+        "id": "sub_8fK2mQ7xW3pLzR",
+        "billing_contact": null,
+        "_meta": {}
+      },
+      "valid": false,
+      "note": "missing is always present, and empty when the record lacks none (HA10)"
+    },
+    {
+      "id": "record-rejects-missing-as-null",
+      "value": {
+        "id": "sub_8fK2mQ7xW3pLzR",
+        "billing_contact": null,
+        "_meta": {
+          "missing": null
+        }
+      },
+      "valid": false,
+      "note": "the record that lacks none has an empty list. A null is a second spelling of it"
+    },
+    {
+      "id": "record-rejects-a-second-reserved-key",
+      "value": {
+        "id": "sub_8fK2mQ7xW3pLzR",
+        "billing_contact": null,
+        "_meta": {
+          "missing": [
+            {
+              "field": "billing_contact",
+              "rule": "required"
+            }
+          ]
+        },
+        "_links": {
+          "self": "/api/v1/subscriptions/sub_8fK2mQ7xW3pLzR"
+        }
+      },
+      "valid": false,
+      "note": "_meta is the one key that starts with an underscore. What the server says about the record goes inside it (HA8, HA10)"
+    },
+    {
+      "id": "record-rejects-a-camel-case-field",
+      "value": {
+        "id": "sub_8fK2mQ7xW3pLzR",
+        "billing_contact": "Ada Park",
+        "renewalDate": "2027-03-01",
+        "_meta": {
+          "missing": []
+        }
+      },
+      "valid": false,
+      "note": "a field of the record is a wire name, and wire names are snake_case (HA8)"
+    },
+    {
+      "id": "record-rejects-a-meta-member-with-an-underscore",
+      "value": {
+        "id": "sub_8fK2mQ7xW3pLzR",
+        "billing_contact": null,
+        "_meta": {
+          "missing": [
+            {
+              "field": "billing_contact",
+              "rule": "required"
+            }
+          ],
+          "_version": 3
+        }
+      },
+      "valid": false,
+      "note": "_meta is already apart from the fields, so a member inside it needs no underscore"
+    },
+    {
+      "id": "record-rejects-a-meta-member-in-camel-case",
+      "value": {
+        "id": "sub_8fK2mQ7xW3pLzR",
+        "billing_contact": null,
+        "_meta": {
+          "missing": [
+            {
+              "field": "billing_contact",
+              "rule": "required"
+            }
+          ],
+          "readOnly": true
+        }
+      },
+      "valid": false,
+      "note": "a member of _meta is a wire name too (HA8)"
+    },
+    {
+      "id": "record-rejects-a-message-in-an-entry",
+      "value": {
+        "id": "sub_8fK2mQ7xW3pLzR",
+        "billing_contact": null,
+        "_meta": {
+          "missing": [
+            {
+              "field": "billing_contact",
+              "rule": "required",
+              "message": "Enter a billing contact."
+            }
+          ]
+        }
+      },
+      "valid": false,
+      "note": "an entry is a code and carries no prose. The client writes the sentence (HA10)"
+    },
+    {
+      "id": "record-rejects-an-entry-without-field",
+      "value": {
+        "id": "sub_8fK2mQ7xW3pLzR",
+        "billing_contact": null,
+        "_meta": {
+          "missing": [
+            {
+              "rule": "required"
+            }
+          ]
+        }
+      },
+      "valid": false,
+      "note": "an entry with no field gives the form nothing to name"
+    },
+    {
+      "id": "record-rejects-an-entry-without-rule",
+      "value": {
+        "id": "sub_8fK2mQ7xW3pLzR",
+        "billing_contact": null,
+        "_meta": {
+          "missing": [
+            {
+              "field": "billing_contact"
+            }
+          ]
+        }
+      },
+      "valid": false,
+      "note": "the rule is the code the refused save carries, so the two can be compared (HA10)"
+    },
+    {
+      "id": "record-rejects-an-entry-that-is-a-string",
+      "value": {
+        "id": "sub_8fK2mQ7xW3pLzR",
+        "billing_contact": null,
+        "_meta": {
+          "missing": [
+            "billing_contact"
+          ]
+        }
+      },
+      "valid": false,
+      "note": "a bare name leaves no place for the rule"
+    },
+    {
+      "id": "record-rejects-a-field-that-is-not-a-code",
+      "value": {
+        "id": "sub_8fK2mQ7xW3pLzR",
+        "billing_contact": null,
+        "_meta": {
+          "missing": [
+            {
+              "field": "Billing contact",
+              "rule": "required"
+            }
+          ]
+        }
+      },
+      "valid": false,
+      "note": "field is the key, never its label. The client has the label (HA10, 090 WC6)"
+    },
+    {
+      "id": "record-rejects-a-rule-that-is-a-sentence",
+      "value": {
+        "id": "sub_8fK2mQ7xW3pLzR",
+        "billing_contact": null,
+        "_meta": {
+          "missing": [
+            {
+              "field": "billing_contact",
+              "rule": "This field is required."
+            }
+          ]
+        }
+      },
+      "valid": false,
+      "note": "a client compares the rule, and a sentence changes when someone rewords it (HA9)"
+    },
+    {
+      "id": "record-rejects-an-entry-for-a-field-it-does-not-have",
+      "value": {
+        "id": "sub_8fK2mQ7xW3pLzR",
+        "_meta": {
+          "missing": [
+            {
+              "field": "billing_contact",
+              "rule": "required"
+            }
+          ]
+        }
+      },
+      "valid": false,
+      "schemaCannotCatch": true,
+      "note": "field is the key as the record spells it, and this record has no such key. A service that leaves an empty field out of the record reaches this. The schema cannot compare a value with the keys beside it, so the runner check does (HA10)"
+    }
+  ],
+  "behaviour": [
+    {
+      "id": "record-lists-exactly-what-its-save-is-refused-for",
+      "stimulus": "read a saved record that lacks two required values, as a caller who can set both, then save it with nothing changed",
+      "expect": {
+        "first_response.body._meta.missing": "one entry for each of the two values",
+        "second_response.status_code": 422,
+        "second_response.body.errors": "the same set of field and rule pairs as _meta.missing, in any order",
+        "stored_record": "unchanged"
+      },
+      "note": "one function answers both questions. A list kept by hand beside the save's own rule differs from the refusal the first time one of them changes (HA10)"
+    },
+    {
+      "id": "record-lists-nothing-once-saved-whole",
+      "stimulus": "save that record with each listed value filled in, then read it again",
+      "expect": {
+        "first_response.status_code": "2xx",
+        "second_response.body._meta.missing": []
+      },
+      "note": "the person who fills in every field the form names has a save that is accepted, and the list is present and empty after it (HA10)"
+    },
+    {
+      "id": "record-does-not-list-an-optional-empty-field",
+      "stimulus": "read a saved record whose only empty field is optional",
+      "expect": {
+        "body.<the field>": "empty",
+        "body._meta.missing": []
+      },
+      "note": "an optional field and a required one are empty in the same way, and the list is what tells them apart (HA10)"
+    },
+    {
+      "id": "record-does-not-list-a-value-the-caller-cannot-set",
+      "stimulus": "read one record that lacks two required values, first as a caller who can set both, then as a caller who can set only one of them",
+      "expect": {
+        "first_response.body._meta.missing": "both values",
+        "second_response.body._meta.missing": "only the value the second caller can set"
+      },
+      "note": "the list is for the caller who reads the record. A form that names a value the person cannot set asks for what they cannot give (HA10)"
+    },
+    {
+      "id": "record-lists-nothing-for-a-caller-who-can-only-read",
+      "stimulus": "read a saved record that lacks a required value, as a caller who can read it and cannot save it",
+      "expect": {
+        "body._meta.missing": []
+      },
+      "note": "the key is still present. This caller has no save for the list to describe (HA10)"
+    },
+    {
+      "id": "record-gets-no-invented-value",
+      "stimulus": "save a record, make one of its empty fields required, migrate the store, then read the record",
+      "expect": {
+        "body.<the field>": "null",
+        "body._meta.missing": "names the field",
+        "stored_column": "null"
+      },
+      "note": "a default nobody chose hides the missing value from the person who knows it (HA10, 025 SD10)"
+    },
+    {
+      "id": "record-in-a-collection-carries-no-meta",
+      "stimulus": "read a collection whose items the client does not edit in place, where one item's record lacks a required value",
+      "expect": {
+        "body.data[]": "no item carries _meta"
+      },
+      "note": "the list describes a save, and a page of a collection has none. An endpoint whose items a client edits in place is outside this case (HA10)"
+    }
+  ],
+  "client_behaviour": [
+    {
+      "id": "form-names-a-missing-value-when-it-opens",
+      "stimulus": "open the form on a record whose _meta.missing names one of its fields, and touch nothing",
+      "expect": {
+        "at_the_start_of_the_form": "names the value",
+        "at_the_field": "says the value is needed",
+        "save_requests_sent": 0
+      },
+      "note": "the person learns it before they edit, and the client learns it from the record, never from a trial save (090 WC9)"
+    },
+    {
+      "id": "form-names-a-missing-value-by-its-label",
+      "stimulus": "open the form on a record whose _meta.missing names a field whose label differs from its key",
+      "expect": {
+        "text_shown": "holds the field's label",
+        "text_shown_not": "the key"
+      },
+      "note": "a person reads words, never an identifier (090 WC9, WC6)"
+    },
+    {
+      "id": "form-does-not-show-a-missing-value-as-an-error",
+      "stimulus": "open the form on a record whose _meta.missing names one of its fields, and touch nothing",
+      "expect": {
+        "at_the_field": "not marked as an error, and not marked invalid for assistive technology"
+      },
+      "note": "nothing has been refused yet, so the form asks and does not reject (090 WC9)"
+    },
+    {
+      "id": "form-does-not-name-an-optional-empty-field",
+      "stimulus": "open the form on a record with two empty fields, where _meta.missing names one of them",
+      "expect": {
+        "named": "the listed field",
+        "not_named": "the other field"
+      },
+      "note": "a client that works the list out from empty values names both (090 WC9)"
+    },
+    {
+      "id": "form-stops-naming-a-value-once-it-is-filled-in",
+      "stimulus": "open the form on a record whose _meta.missing names two fields, fill in the first, then fill in the second, and send no save",
+      "expect": {
+        "after_the_first": "names the second alone",
+        "after_the_second": "names nothing, at its start or at a field"
+      },
+      "note": "the form follows what the person has done, so it never asks for a value that is already there (090 WC9)"
+    },
+    {
+      "id": "form-shows-nothing-for-an-empty-list",
+      "stimulus": "open the form on a record whose _meta.missing is empty and one of whose fields is empty",
+      "expect": {
+        "at_the_start_of_the_form": "nothing about a missing value",
+        "at_each_field": "nothing about a missing value"
+      },
+      "note": "an empty list says the record lacks nothing, so there is nothing to say (090 WC9, 050 HA10)"
+    },
+    {
+      "id": "form-asks-for-a-reload-on-a-field-it-does-not-know",
+      "stimulus": "open the form on a record whose _meta.missing names a key the record has and the form does not show",
+      "expect": {
+        "text_shown": "says to reload the page",
+        "text_shown_not": "the key",
+        "client": "keeps running"
+      },
+      "note": "the server asks for a value this copy of the page cannot show, so the page is old (090 WC9)"
+    },
+    {
+      "id": "form-for-a-new-record-names-nothing",
+      "stimulus": "open the form for a new record, which has required fields and no value in any of them",
+      "expect": {
+        "at_the_start_of_the_form": "nothing about a missing value",
+        "required_marks": "as the form always shows them"
+      },
+      "note": "nothing changed for this person, and the form's own marks are enough (090 WC9)"
+    },
+    {
+      "id": "form-every-one-that-saves-the-record-names-the-value",
+      "stimulus": "open each form that saves the record, on a record whose _meta.missing names each field the server can list",
+      "expect": {
+        "each_form": "names every listed value and has a field for each",
+        "each_form_not": "asks for a reload"
+      },
+      "note": "a form that lacks a field sends the person elsewhere to finish a save they started here (090 WC9)"
+    },
+    {
+      "id": "form-ignores-a-meta-member-it-does-not-know",
+      "stimulus": "open the form twice on one record, the second time with a member in _meta the client has never seen",
+      "expect": {
+        "second_form": "identical to the first"
+      },
+      "note": "a service adds statements about a record, and a client released before one meets it (050 HA10)"
+    }
+  ]
+}

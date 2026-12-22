@@ -1,0 +1,16 @@
+{
+  "standard": "050",
+  "judged_by": {
+    "validity": {
+      "instance": "value",
+      "schema": "https://contracts.aurumalpha.dev/records/record.schema.json",
+      "checks": ["missing_field_is_a_key_of_the_record"]
+    }
+  },
+  "validity": [
+    { "id": "listed-field-is-a-key", "value": { "owner": null, "_meta": { "missing": [{ "field": "owner", "rule": "required" }] } }, "valid": true },
+    { "id": "empty-list", "value": { "owner": null, "_meta": { "missing": [] } }, "valid": true },
+    { "id": "absent-field-claimed-valid", "value": { "owner": null, "_meta": { "missing": [{ "field": "owner", "rule": "required" }, { "field": "region", "rule": "required" }] } }, "valid": true },
+    { "id": "reserved-key-claimed-valid", "value": { "owner": null, "_meta": { "missing": [{ "field": "_meta", "rule": "required" }] } }, "valid": true }
+  ]
+}

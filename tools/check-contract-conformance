@@ -59,6 +59,11 @@ its x-repository-file annotation like every other declaration. The runner
 check declared_slug_is_not_pinned rejects a declaration that repeats a slug
 the register pins.
 
+contracts/records/record.schema.json judges a saved record that says which
+required values it lacks (050 HA10). The runner check
+missing_field_is_a_key_of_the_record rejects a record whose _meta.missing
+names a field the record does not have.
+
 A case names the RFC requirement it asserts in `rfc`: a list of "RFC <number>"
 or "RFC <number> §<section>". A malformed label is a finding, and so is an id
 that starts rfc<number>- with no label for that RFC. --rfc lists the labelled
@@ -722,6 +727,17 @@ def declared_slug_is_not_pinned(ctx: Context, case: dict, declaration) -> None:
             ctx.reject(f"declares the slug {slug!r}, which {PROBLEM_REGISTER} pins")
 
 
+def missing_field_is_a_key_of_the_record(ctx: Context, case: dict, record) -> None:
+    """050 HA10: an entry of _meta.missing names a field by its key, as the
+    record spells it. _meta is not a field, so an entry cannot name it."""
+    meta = record.get("_meta") if isinstance(record, dict) else None
+    missing = meta.get("missing") if isinstance(meta, dict) else None
+    for i, entry in enumerate(missing if isinstance(missing, list) else []):
+        name = entry.get("field") if isinstance(entry, dict) else None
+        if isinstance(name, str) and (name == "_meta" or name not in record):
+            ctx.reject(f"_meta.missing[{i}] names the field {name!r}, which the record does not have")
+
+
 def engine_enum_equals_profile_engines(ctx: Context) -> None:
     schema = ctx.schemas.get(ADMISSION_SCHEMA_ID) or {}
     enum = sorted(((schema.get("properties") or {}).get("engine") or {}).get("enum") or [])
@@ -749,6 +765,7 @@ CHECKS = {
     "problem_type_agrees_with_register": problem_type_agrees_with_register,
     "about_blank_is_a_listed_status_with_its_title": about_blank_is_a_listed_status_with_its_title,
     "declared_slug_is_not_pinned": declared_slug_is_not_pinned,
+    "missing_field_is_a_key_of_the_record": missing_field_is_a_key_of_the_record,
 }
 PART_CHECKS = {
     "engine_enum_equals_profile_keys": engine_enum_equals_profile_engines,
@@ -1553,6 +1570,17 @@ def self_test() -> int:
         failures.append(f"pinned-title fixture refused an about:blank the register lists (got {title})")
     if any("right-title-and-status" in finding or "a-service-s-own-slug" in finding for finding in title):
         failures.append(f"pinned-title fixture refused a case the register admits (got {title})")
+
+    with contextlib.redirect_stdout(io.StringIO()):
+        absent, _ = run_all(contracts_of("missing-field"))
+    for expected in (
+        "absent-field-claimed-valid: expected valid, got _meta.missing[1] names the field 'region'",
+        "reserved-key-claimed-valid: expected valid, got _meta.missing[0] names the field '_meta'",
+    ):
+        if not any(expected in finding for finding in absent):
+            failures.append(f"missing-field fixture did not report {expected!r} (got {absent or ['no findings']})")
+    if any("listed-field-is-a-key" in finding or "empty-list" in finding for finding in absent):
+        failures.append(f"missing-field fixture refused a record whose listed fields are its keys (got {absent})")
 
     failures.extend(guard_self_test())
 

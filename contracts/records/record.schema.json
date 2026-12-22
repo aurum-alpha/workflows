@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.aurumalpha.dev/records/record.schema.json",
+  "title": "Aurum Alpha saved record",
+  "description": "One saved record as a response carries it for editing. Governed by standards/050-http.md HA10, and read by the client under standards/090-web-client.md WC9. Every key is a field of the record, in snake_case (HA8), except _meta, the one reserved key, which holds what the server says about the record. This schema fixes no field of the record: a service's OpenAPI document does. That each listed field is a key of the record is a relation JSON Schema cannot express, and the runner check missing_field_is_a_key_of_the_record in corpus.json holds it. schemaVersion 1, which evolves additively per PC6.",
+  "type": "object",
+  "propertyNames": {
+    "description": "HA8: a field name is snake_case and never starts with an underscore. _meta is the one key that does, so a field called missing stays a field.",
+    "anyOf": [
+      { "const": "_meta" },
+      { "pattern": "^[a-z][a-z0-9_]*$" }
+    ]
+  },
+  "properties": {
+    "_meta": { "$ref": "#/$defs/meta" }
+  },
+  "required": ["_meta"],
+  "$defs": {
+    "code": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*$",
+      "description": "A snake_case name a client compares whole (HA8, HA9)."
+    },
+    "meta": {
+      "type": "object",
+      "description": "What the server says about the record (HA10). The object is open: a new statement about the record is a new member here, never a second reserved key, and a client ignores a member it does not know.",
+      "propertyNames": {
+        "description": "A member's name is snake_case, as every wire name is (HA8), and starts with no underscore.",
+        "pattern": "^[a-z][a-z0-9_]*$"
+      },
+      "properties": {
+        "missing": {
+          "type": "array",
+          "description": "Each required value the saved record lacks, for the caller who reads it (HA10). It is always present, and empty when the record lacks none. An empty field that is not listed is optional. A value this caller cannot set now is not listed.",
+          "items": { "$ref": "#/$defs/missing" }
+        }
+      },
+      "required": ["missing"]
+    },
+    "missing": {
+      "type": "object",
+      "description": "One missing value, as a code (HA10). The set is closed, so it carries no prose: the client writes the sentence.",
+      "properties": {
+        "field": {
+          "$ref": "#/$defs/code",
+          "description": "The field's key, as this record spells it (HA10)."
+        },
+        "rule": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_-]*$",
+          "description": "The code errors[].rule carries when a save of this record is refused for the field: 'required' (HA9, HA10)."
+        }
+      },
+      "required": ["field", "rule"],
+      "additionalProperties": false
+    }
+  }
+}

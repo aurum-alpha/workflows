@@ -1,0 +1,586 @@
+{
+  "contract": "idempotency",
+  "standard": "050",
+  "schemaVersion": 1,
+  "description": "The conformance corpus for designs/050-idempotency-key-field.md. Four parts, each judged by running an implementation; no schema decides them. 'fields' reads the Idempotency-Key field (050 HA6). 'lines' are the request's field lines in order, each without its name and before HTTP strips its whitespace. A reader joins them with a comma and a space, as RFC 9651 4.2 does, strips leading and trailing SP and HTAB, and parses an RFC 9651 Item whose bare item must be a String, its parameters parsed and ignored, with nothing after them. It then checks the String's content against primitives' idempotencyKey (020 IP7). A case expects 'key', the content; 'absent', for no field line; or 'refused', naming 'malformed' (no Item holding a String) or 'unadmitted_form' (a String in no form IP7 admits). Both refusals answer 400 malformed-idempotency-key. 'serializations' writes the field: 'field' is the value sent, and a key in no admitted form is 'refused'. 'uuidv5' is RFC 9562's name-based UUID of 'namespace' and the bytes 'name_hex'. 'derivations' derives the key a caller that keeps nothing between attempts rebuilds from the call: the UUIDv5 of 'namespace' over the name built from the call's caller, method, path, body and attempt, in that order, each as its UTF-8 bytes preceded by their length as a 4-byte big-endian unsigned integer. 'name_hex' is that name, so a mismatch shows whether the name or the hash differs.",
+  "fields": [
+    {
+      "id": "a-quoted-uuidv4-is-the-key",
+      "lines": [
+        "\"8e03978e-40d5-43e8-bc93-6894a57f9324\""
+      ],
+      "why": "the draft's form: an RFC 9651 Item whose bare item is a String; the key is what the quotes enclose",
+      "expect": {
+        "key": "8e03978e-40d5-43e8-bc93-6894a57f9324"
+      }
+    },
+    {
+      "id": "a-quoted-uuidv7-is-the-key",
+      "lines": [
+        "\"01923e8a-7f4e-7cc3-9a2b-3f8d2c1b0a99\""
+      ],
+      "why": "UUIDv7 is admitted for a client that already mints it (020 IP7)",
+      "expect": {
+        "key": "01923e8a-7f4e-7cc3-9a2b-3f8d2c1b0a99"
+      }
+    },
+    {
+      "id": "a-quoted-uuidv5-is-the-key",
+      "lines": [
+        "\"74d1f019-45ab-5dc0-9eea-54516908d940\""
+      ],
+      "why": "UUIDv5 is admitted for a caller that derives its key from the call (020 IP7)",
+      "expect": {
+        "key": "74d1f019-45ab-5dc0-9eea-54516908d940"
+      }
+    },
+    {
+      "id": "no-field-line-is-absent",
+      "lines": [],
+      "why": "absence is reported, not refused: what an endpoint does without a key is the endpoint's (050 HA6)",
+      "expect": {
+        "absent": true
+      }
+    },
+    {
+      "id": "a-bare-uuid-is-malformed",
+      "lines": [
+        "8e03978e-40d5-43e8-bc93-6894a57f9324"
+      ],
+      "why": "a bare UUID is no String; it is not even an Item, since a bare item starting with a digit is a number",
+      "expect": {
+        "refused": "malformed"
+      }
+    },
+    {
+      "id": "a-token-is-malformed",
+      "lines": [
+        "abc"
+      ],
+      "why": "an RFC 9651 Token is an Item, and not a String",
+      "expect": {
+        "refused": "malformed"
+      }
+    },
+    {
+      "id": "a-byte-sequence-is-malformed",
+      "lines": [
+        ":aGVsbG8=:"
+      ],
+      "why": "a Byte Sequence is an Item, and not a String",
+      "expect": {
+        "refused": "malformed"
+      }
+    },
+    {
+      "id": "an-integer-is-malformed",
+      "lines": [
+        "42"
+      ],
+      "why": "an Integer is an Item, and not a String",
+      "expect": {
+        "refused": "malformed"
+      }
+    },
+    {
+      "id": "an-empty-field-line-is-malformed",
+      "lines": [
+        ""
+      ],
+      "why": "a field line with no value holds no Item",
+      "expect": {
+        "refused": "malformed"
+      }
+    },
+    {
+      "id": "an-unterminated-string-is-malformed",
+      "lines": [
+        "\"8e03978e-40d5-43e8-bc93-6894a57f9324"
+      ],
+      "why": "a String ends at an unescaped DQUOTE (RFC 9651 4.2.5)",
+      "expect": {
+        "refused": "malformed"
+      }
+    },
+    {
+      "id": "an-escape-other-than-quote-or-backslash-is-malformed",
+      "lines": [
+        "\"8e03978e-40d5-43e8-bc93-6894a57f932\\4\""
+      ],
+      "why": "only \\\" and \\\\ are escapes in a String (RFC 9651 4.2.5)",
+      "expect": {
+        "refused": "malformed"
+      }
+    },
+    {
+      "id": "a-control-character-in-the-string-is-malformed",
+      "lines": [
+        "\"8e03978e-40d5-43e8-bc93-6894a57f9324\t\""
+      ],
+      "why": "a String holds SP and VCHAR only (RFC 9651 4.2.5)",
+      "expect": {
+        "refused": "malformed"
+      }
+    },
+    {
+      "id": "a-non-ascii-character-in-the-string-is-malformed",
+      "lines": [
+        "\"8e03978e-40d5-43e8-bc93-6894a57f932é\""
+      ],
+      "why": "a String holds printable ASCII only; RFC 9651's Display String is another type",
+      "expect": {
+        "refused": "malformed"
+      }
+    },
+    {
+      "id": "text-after-the-string-is-malformed",
+      "lines": [
+        "\"8e03978e-40d5-43e8-bc93-6894a57f9324\"x"
+      ],
+      "why": "nothing but parameters may follow the bare item (RFC 9651 4.2)",
+      "expect": {
+        "refused": "malformed"
+      }
+    },
+    {
+      "id": "space-before-a-parameter-is-malformed",
+      "lines": [
+        "\"8e03978e-40d5-43e8-bc93-6894a57f9324\" ;a=1"
+      ],
+      "why": "a parameter's ';' follows the bare item directly; RFC 9651 allows space only after it",
+      "expect": {
+        "refused": "malformed"
+      }
+    },
+    {
+      "id": "two-field-lines-are-malformed",
+      "lines": [
+        "\"8e03978e-40d5-43e8-bc93-6894a57f9324\"",
+        "\"01923e8a-7f4e-7cc3-9a2b-3f8d2c1b0a99\""
+      ],
+      "why": "RFC 9651 4.2 joins field lines with a comma before parsing, and an Item holds no comma",
+      "expect": {
+        "refused": "malformed"
+      }
+    },
+    {
+      "id": "two-identical-field-lines-are-malformed",
+      "lines": [
+        "\"8e03978e-40d5-43e8-bc93-6894a57f9324\"",
+        "\"8e03978e-40d5-43e8-bc93-6894a57f9324\""
+      ],
+      "why": "a repeated field line is still two members, which an Item cannot hold",
+      "expect": {
+        "refused": "malformed"
+      }
+    },
+    {
+      "id": "a-second-empty-field-line-is-malformed",
+      "lines": [
+        "\"8e03978e-40d5-43e8-bc93-6894a57f9324\"",
+        ""
+      ],
+      "why": "the joined value ends in a comma, which an Item cannot hold",
+      "expect": {
+        "refused": "malformed"
+      }
+    },
+    {
+      "id": "leading-and-trailing-whitespace-is-not-the-key",
+      "lines": [
+        " \t\"8e03978e-40d5-43e8-bc93-6894a57f9324\"\t "
+      ],
+      "why": "HTTP's optional whitespace around a field value is not part of it (RFC 9110 5.5)",
+      "expect": {
+        "key": "8e03978e-40d5-43e8-bc93-6894a57f9324"
+      }
+    },
+    {
+      "id": "space-inside-the-string-is-content",
+      "lines": [
+        "\" 8e03978e-40d5-43e8-bc93-6894a57f9324\""
+      ],
+      "why": "space inside the quotes is the String's content, so the content is no admitted form",
+      "expect": {
+        "refused": "unadmitted_form"
+      }
+    },
+    {
+      "id": "a-parameter-is-read-and-ignored",
+      "lines": [
+        "\"8e03978e-40d5-43e8-bc93-6894a57f9324\";foo=1"
+      ],
+      "why": "the draft defines no parameter, and RFC 9651 2.3 discourages refusing an unknown one",
+      "expect": {
+        "key": "8e03978e-40d5-43e8-bc93-6894a57f9324"
+      }
+    },
+    {
+      "id": "a-boolean-flag-parameter-is-ignored",
+      "lines": [
+        "\"8e03978e-40d5-43e8-bc93-6894a57f9324\";a"
+      ],
+      "why": "a parameter with no value is the Boolean true",
+      "expect": {
+        "key": "8e03978e-40d5-43e8-bc93-6894a57f9324"
+      }
+    },
+    {
+      "id": "space-after-the-semicolon-is-allowed",
+      "lines": [
+        "\"8e03978e-40d5-43e8-bc93-6894a57f9324\"; a=1"
+      ],
+      "why": "RFC 9651 4.2.3.2 discards space after ';'",
+      "expect": {
+        "key": "8e03978e-40d5-43e8-bc93-6894a57f9324"
+      }
+    },
+    {
+      "id": "every-bare-item-type-is-a-parameter-value",
+      "lines": [
+        "\"8e03978e-40d5-43e8-bc93-6894a57f9324\";i=-7;d=1.5;s=\"x\";t=foo/bar:baz;b=:aGk=:;f=?0;at=@1659578233;ds=%\"caf%c3%a9\""
+      ],
+      "why": "a parameter's value is any bare item, and each is parsed to be skipped",
+      "expect": {
+        "key": "8e03978e-40d5-43e8-bc93-6894a57f9324"
+      }
+    },
+    {
+      "id": "a-repeated-parameter-key-is-allowed",
+      "lines": [
+        "\"8e03978e-40d5-43e8-bc93-6894a57f9324\";a=1;a=2"
+      ],
+      "why": "RFC 9651 4.2.3.2 keeps the last of a repeated key",
+      "expect": {
+        "key": "8e03978e-40d5-43e8-bc93-6894a57f9324"
+      }
+    },
+    {
+      "id": "an-uppercase-parameter-key-is-malformed",
+      "lines": [
+        "\"8e03978e-40d5-43e8-bc93-6894a57f9324\";Foo=1"
+      ],
+      "why": "a key begins with a lowercase letter or '*' (RFC 9651 3.1.2)",
+      "expect": {
+        "refused": "malformed"
+      }
+    },
+    {
+      "id": "a-parameter-with-no-key-is-malformed",
+      "lines": [
+        "\"8e03978e-40d5-43e8-bc93-6894a57f9324\";=1"
+      ],
+      "why": "a parameter needs a key",
+      "expect": {
+        "refused": "malformed"
+      }
+    },
+    {
+      "id": "a-malformed-parameter-value-is-malformed",
+      "lines": [
+        "\"8e03978e-40d5-43e8-bc93-6894a57f9324\";q=1."
+      ],
+      "why": "a Decimal needs a digit after its point (RFC 9651 4.2.4)",
+      "expect": {
+        "refused": "malformed"
+      }
+    },
+    {
+      "id": "a-too-long-integer-parameter-is-malformed",
+      "lines": [
+        "\"8e03978e-40d5-43e8-bc93-6894a57f9324\";n=1234567890123456"
+      ],
+      "why": "an Integer has at most 15 digits (RFC 9651 4.2.4)",
+      "expect": {
+        "refused": "malformed"
+      }
+    },
+    {
+      "id": "a-decimal-date-parameter-is-malformed",
+      "lines": [
+        "\"8e03978e-40d5-43e8-bc93-6894a57f9324\";at=@1.5"
+      ],
+      "why": "a Date is an Integer (RFC 9651 4.2.9)",
+      "expect": {
+        "refused": "malformed"
+      }
+    },
+    {
+      "id": "an-invalid-display-string-parameter-is-malformed",
+      "lines": [
+        "\"8e03978e-40d5-43e8-bc93-6894a57f9324\";ds=%\"%C3%A9\""
+      ],
+      "why": "a Display String's percent escapes are lowercase hex (RFC 9651 4.2.10)",
+      "expect": {
+        "refused": "malformed"
+      }
+    },
+    {
+      "id": "text-after-a-parameter-is-malformed",
+      "lines": [
+        "\"8e03978e-40d5-43e8-bc93-6894a57f9324\";a=1 x"
+      ],
+      "why": "nothing follows the last parameter but space",
+      "expect": {
+        "refused": "malformed"
+      }
+    },
+    {
+      "id": "trailing-space-after-a-parameter-is-allowed",
+      "lines": [
+        "\"8e03978e-40d5-43e8-bc93-6894a57f9324\";a=1 "
+      ],
+      "why": "RFC 9651 4.2 discards trailing space; HTTP strips it first",
+      "expect": {
+        "key": "8e03978e-40d5-43e8-bc93-6894a57f9324"
+      }
+    },
+    {
+      "id": "a-quoted-display-handle-is-unadmitted",
+      "lines": [
+        "\"cus_V1StGXR8Z5jdHi6Bmy\""
+      ],
+      "why": "a String holding anything but an admitted form is refused at any length (020 IP7)",
+      "expect": {
+        "refused": "unadmitted_form"
+      }
+    },
+    {
+      "id": "a-quoted-uppercase-uuid-is-unadmitted",
+      "lines": [
+        "\"8E03978E-40D5-43E8-BC93-6894A57F9324\""
+      ],
+      "why": "a key compares byte for byte, so a second spelling is a second key (020 IP3, IP7)",
+      "expect": {
+        "refused": "unadmitted_form"
+      }
+    },
+    {
+      "id": "a-quoted-unhyphenated-uuid-is-unadmitted",
+      "lines": [
+        "\"8e03978e40d543e8bc936894a57f9324\""
+      ],
+      "why": "a UUID without its hyphens is no admitted form (020 IP7)",
+      "expect": {
+        "refused": "unadmitted_form"
+      }
+    },
+    {
+      "id": "a-quoted-uuidv1-is-unadmitted",
+      "lines": [
+        "\"c232ab00-9414-11ec-b3c8-9e6bdeced846\""
+      ],
+      "why": "UUIDv1 carries the minting host's MAC address and clock (020 IP7)",
+      "expect": {
+        "refused": "unadmitted_form"
+      }
+    },
+    {
+      "id": "a-quoted-nanoid-is-unadmitted",
+      "lines": [
+        "\"V1StGXR8_Z5jdHi6B-my\""
+      ],
+      "why": "nobody types a key (020 IP7)",
+      "expect": {
+        "refused": "unadmitted_form"
+      }
+    },
+    {
+      "id": "a-quoted-empty-string-is-unadmitted",
+      "lines": [
+        "\"\""
+      ],
+      "why": "an empty String is a String, and no admitted form",
+      "expect": {
+        "refused": "unadmitted_form"
+      }
+    },
+    {
+      "id": "a-key-quoted-twice-is-unadmitted",
+      "lines": [
+        "\"\\\"8e03978e-40d5-43e8-bc93-6894a57f9324\\\"\""
+      ],
+      "why": "a client that quotes a key and hands it to a client that quotes again sends quotes as content",
+      "expect": {
+        "refused": "unadmitted_form"
+      }
+    },
+    {
+      "id": "an-escaped-character-is-content",
+      "lines": [
+        "\"8e03978e-40d5-43e8-bc93-6894a57f932\\\\4\""
+      ],
+      "why": "an escape is decoded before the form is checked, and a backslash is no admitted character",
+      "expect": {
+        "refused": "unadmitted_form"
+      }
+    }
+  ],
+  "serializations": [
+    {
+      "id": "serialize-a-uuidv4",
+      "key": "8e03978e-40d5-43e8-bc93-6894a57f9324",
+      "why": "a client sends the key in quotes; an admitted form holds no quote or backslash, so nothing is escaped",
+      "expect": {
+        "field": "\"8e03978e-40d5-43e8-bc93-6894a57f9324\""
+      }
+    },
+    {
+      "id": "serialize-a-uuidv7",
+      "key": "01923e8a-7f4e-7cc3-9a2b-3f8d2c1b0a99",
+      "why": "UUIDv7 serializes as UUIDv4 does",
+      "expect": {
+        "field": "\"01923e8a-7f4e-7cc3-9a2b-3f8d2c1b0a99\""
+      }
+    },
+    {
+      "id": "serialize-a-uuidv5",
+      "key": "74d1f019-45ab-5dc0-9eea-54516908d940",
+      "why": "a derived key serializes as a minted one does",
+      "expect": {
+        "field": "\"74d1f019-45ab-5dc0-9eea-54516908d940\""
+      }
+    },
+    {
+      "id": "serialize-refuses-a-quoted-key",
+      "key": "\"8e03978e-40d5-43e8-bc93-6894a57f9324\"",
+      "why": "a key already in quotes would be sent quoted twice",
+      "expect": {
+        "refused": true
+      }
+    },
+    {
+      "id": "serialize-refuses-an-uppercase-uuid",
+      "key": "8E03978E-40D5-43E8-BC93-6894A57F9324",
+      "why": "the server would refuse it, so the client refuses it first",
+      "expect": {
+        "refused": true
+      }
+    },
+    {
+      "id": "serialize-refuses-a-nanoid",
+      "key": "V1StGXR8_Z5jdHi6B-my",
+      "why": "a nanoid is no admitted form",
+      "expect": {
+        "refused": true
+      }
+    },
+    {
+      "id": "serialize-refuses-an-empty-key",
+      "key": "",
+      "why": "an empty key is no admitted form",
+      "expect": {
+        "refused": true
+      }
+    }
+  ],
+  "uuidv5": [
+    {
+      "id": "uuidv5-rfc-9562-test-vector",
+      "why": "RFC 9562 appendix A.4: the DNS namespace and the name www.example.com",
+      "namespace": "6ba7b810-9dad-11d1-80b4-00c04fd430c8",
+      "name_hex": "7777772e6578616d706c652e636f6d",
+      "expect": {
+        "uuid": "2ed6657d-e927-568b-95e1-2665a8aea6a2"
+      }
+    }
+  ],
+  "derivations": [
+    {
+      "id": "derive-a-key-from-a-call",
+      "why": "the name is each part in order, caller, method, path, body and attempt, each as a 4-byte big-endian length and its bytes",
+      "namespace": "3c1f8e52-6a0d-4b97-a42e-71c50bd936f8",
+      "call": {
+        "caller": "0191d6a2-5b7e-7c3d-9f4a-2e8b1c6d0a57",
+        "method": "POST",
+        "path": "/api/leads",
+        "body": "{\"linkedin_url\":\"https://www.linkedin.com/in/example\"}",
+        "attempt": ""
+      },
+      "expect": {
+        "name_hex": "0000002430313931643661322d356237652d376333642d396634612d32653862316336643061353700000004504f53540000000a2f6170692f6c65616473000000367b226c696e6b6564696e5f75726c223a2268747470733a2f2f7777772e6c696e6b6564696e2e636f6d2f696e2f6578616d706c65227d00000000",
+        "key": "208f4115-cfd2-56ee-b920-09b028671990"
+      }
+    },
+    {
+      "id": "derive-a-new-attempt-word-is-a-new-key",
+      "why": "a caller that means to act again names a new attempt word (020 IP7)",
+      "namespace": "3c1f8e52-6a0d-4b97-a42e-71c50bd936f8",
+      "call": {
+        "caller": "0191d6a2-5b7e-7c3d-9f4a-2e8b1c6d0a57",
+        "method": "POST",
+        "path": "/api/leads",
+        "body": "{\"linkedin_url\":\"https://www.linkedin.com/in/example\"}",
+        "attempt": "again"
+      },
+      "expect": {
+        "name_hex": "0000002430313931643661322d356237652d376333642d396634612d32653862316336643061353700000004504f53540000000a2f6170692f6c65616473000000367b226c696e6b6564696e5f75726c223a2268747470733a2f2f7777772e6c696e6b6564696e2e636f6d2f696e2f6578616d706c65227d00000005616761696e",
+        "key": "c4de487e-c777-5f75-992e-e745a96de8a5"
+      }
+    },
+    {
+      "id": "derive-another-caller-is-another-key",
+      "why": "the name covers the caller's identity (020 IP7)",
+      "namespace": "3c1f8e52-6a0d-4b97-a42e-71c50bd936f8",
+      "call": {
+        "caller": "0191d6a2-5b7e-7c3d-9f4a-2e8b1c6d0a58",
+        "method": "POST",
+        "path": "/api/leads",
+        "body": "{\"linkedin_url\":\"https://www.linkedin.com/in/example\"}",
+        "attempt": ""
+      },
+      "expect": {
+        "name_hex": "0000002430313931643661322d356237652d376333642d396634612d32653862316336643061353800000004504f53540000000a2f6170692f6c65616473000000367b226c696e6b6564696e5f75726c223a2268747470733a2f2f7777772e6c696e6b6564696e2e636f6d2f696e2f6578616d706c65227d00000000",
+        "key": "ba84458e-a761-56fe-b6e0-e2525a022392"
+      }
+    },
+    {
+      "id": "derive-an-empty-body",
+      "why": "an empty part is its zero length, so it still holds its place",
+      "namespace": "3c1f8e52-6a0d-4b97-a42e-71c50bd936f8",
+      "call": {
+        "caller": "0191d6a2-5b7e-7c3d-9f4a-2e8b1c6d0a57",
+        "method": "POST",
+        "path": "/api/leads/0191d6a2-5b7e-7c3d-9f4a-2e8b1c6d0a99/retry",
+        "body": "",
+        "attempt": ""
+      },
+      "expect": {
+        "name_hex": "0000002430313931643661322d356237652d376333642d396634612d32653862316336643061353700000004504f5354000000352f6170692f6c656164732f30313931643661322d356237652d376333642d396634612d3265386231633664306139392f72657472790000000000000000",
+        "key": "7faac217-e240-5232-bf08-d4b6f863cdf0"
+      }
+    },
+    {
+      "id": "derive-parts-do-not-run-together-a",
+      "why": "a length prefix keeps a part's bytes inside it, a NUL included",
+      "namespace": "3c1f8e52-6a0d-4b97-a42e-71c50bd936f8",
+      "call": {
+        "caller": "a",
+        "method": "POST",
+        "path": "/x",
+        "body": "b\u0000",
+        "attempt": "c"
+      },
+      "expect": {
+        "name_hex": "000000016100000004504f5354000000022f780000000262000000000163",
+        "key": "d237c373-606c-5837-b0c3-ddd62993095a"
+      }
+    },
+    {
+      "id": "derive-parts-do-not-run-together-b",
+      "why": "the same bytes split differently are another name, and another key",
+      "namespace": "3c1f8e52-6a0d-4b97-a42e-71c50bd936f8",
+      "call": {
+        "caller": "a",
+        "method": "POST",
+        "path": "/x",
+        "body": "b",
+        "attempt": "\u0000c"
+      },
+      "expect": {
+        "name_hex": "000000016100000004504f5354000000022f780000000162000000020063",
+        "key": "38bae6f2-3302-5384-bf6a-81ea42b46b70"
+      }
+    }
+  ]
+}

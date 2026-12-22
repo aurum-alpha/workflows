@@ -129,7 +129,7 @@ distribution as a bar and a table. It does not reduce a standard to one word.
 
 | Page | Shows |
 |---|---|
-| Home | The charter, and the definition and enforcement state of every standard in one table. |
+| Home | An introduction for a reader who is not an engineer, then the definition and enforcement state of every standard in one table, then the charter. |
 | A standard | The document, rendered. Each rule heading carries its kind, its tier and its mechanism from the ledger. |
 | A rule | A stable address for a citation. `060 AU5` resolves to a URL, and the URL lands on the rule. |
 | The ledger | Every row, filtered by standard, kind and tier. Each row has its own address. One preset lists each requirement that is review only. |
@@ -140,6 +140,12 @@ distribution as a bar and a table. It does not reduce a standard to one word.
 | Solutions | Each register, linked from the rules it cites. |
 | Designs | Each design and its status. |
 | Implementations | One page per reference implementation, from its own report. |
+
+The introduction says why the site exists, in plain words. Most of a
+product's decisions are settled by standards already, and the site shows
+which of them a machine checks. It is the site's own content, in
+`site/src/introduction.md`, and no standard carries it. It states no rule and
+no count. `tools/check-doc-style` reads it with the documents.
 
 The ledger filter is a small script over the embedded model. The site ships
 no client framework. Search is a static index built after the pages.

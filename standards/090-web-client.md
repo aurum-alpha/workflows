@@ -437,6 +437,48 @@ adapter then classifies the text once (HA9).
 with other text. The client takes the same branch, marks the same fields and
 sends the same next request. Only the text it shows differs.
 
+### WC9. The client says what a record lacks when its form opens
+
+Kind: **convention**
+
+A saved record can lack a value the product now requires. The person learns
+that when the form opens. A refused save is the fallback, and never how the
+person first hears of it.
+
+**The client reads the list from the record.** It is `_meta.missing`
+([`050-http.md`](050-http.md) HA10). The client does not work it out from an
+empty value, because an optional field is empty too. It does not keep a list
+of its own, and it does not send a trial save to learn one.
+
+**The form names each missing value before the person edits.** It says so in
+one place at its start, and again at each field. It uses the field's label,
+never its key (WC6). A field that is not yet refused is not shown as an error.
+
+**The form names the act that waits for the value.** That act is the save. For
+a record saved in parts, it is the sending (HA10).
+
+**The form stops naming a value once the person fills it in.** It says
+nothing when none is left.
+
+**Every form that saves the record does this.** Each one has every field the
+list can name. A form that lacks one sends the person elsewhere to finish a
+save they started here.
+
+**A field the client does not know means the client is old.** The server
+asks for a value this copy of the page cannot show. The form says to reload
+the page.
+
+**A form for a new record names nothing.** Nothing changed for that person,
+and the form's own required marks are enough.
+
+**A part nobody has filled in yet names nothing either.** That holds while the
+record has never been sent. The person has still to reach that part, so it is
+new to them.
+
+How the message looks and reads belongs to the product's design system. The
+server still refuses an incomplete save, and WC8 says how the client reads
+that refusal.
+
 ## The artifacts
 
 Per PC3, under [`contracts/web-client/`](../contracts/web-client/):
@@ -453,6 +495,9 @@ Per PC3, under [`contracts/web-client/`](../contracts/web-client/):
   HA7's `429` with `Retry-After`. WC8's cases are the prose swap, the
   exception swap, the unknown type, and what the API client module hands a
   caller.
+
+WC9's cases are in [`contracts/records/corpus.json`](../contracts/records/),
+beside the shape they read.
 
 ## Decisions
 
@@ -477,6 +522,9 @@ Per PC3, under [`contracts/web-client/`](../contracts/web-client/):
 - **A string match admitted until the service adds a code.** Such a match
   has no owner and no end. Nothing fails when the words change, so nothing
   prompts its removal. A type or a member is a small change to the service.
+- **The missing value told by the refused save alone.** The person fills in the
+  form and presses save. Only then does the form ask for more. The server
+  knew when it answered the record.
 - **A gate that reads the client's source.** It would test what the source
   looks like, which PC4 forbids. It would also break whenever the framework
   or the file layout changed. The built bundle is what the browser receives,

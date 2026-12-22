@@ -16,7 +16,7 @@ Standards keep the future cheap, too. Code written to a standard can swap one to
 
 ## This site writes those decisions down, and shows which ones are checked
 
-Aurum Alpha writes the settled decisions down as rules, each with its reason and the standard behind it. This site shows every rule, and whether a machine checks it on every change or a person still has to. It is built from the rules themselves, at one exact version, so it can't say something they don't.
+Aurum Alpha writes the settled decisions down as rules, each with its reason and the standard behind it. This site shows every rule, and whether a machine checks it on every change or a person still has to. The full list of rules, each with how it is checked, is the ledger. It is built from the rules themselves, at one exact version, so it can't say something they don't.
 
 ## How to read this site
 

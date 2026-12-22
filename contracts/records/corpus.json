@@ -341,6 +341,17 @@
       "note": "one function answers both questions. A list kept by hand beside the save's own rule differs from the refusal the first time one of them changes (HA10)"
     },
     {
+      "id": "record-saved-in-parts-lists-what-its-sending-is-refused-for",
+      "stimulus": "read a record that is saved in parts and sent as a whole, and lacks a required value in two parts, then save one part whole, then send the record",
+      "expect": {
+        "first_response.body._meta.missing": "names a value in each of the two parts",
+        "second_response.status_code": "2xx",
+        "third_response.status_code": 422,
+        "third_response.body.errors": "the field and rule pairs the record still lacks, as a read after the second response lists them"
+      },
+      "note": "no save refuses such a record, so a list taken from the save alone is empty until the person sends it (HA10)"
+    },
+    {
       "id": "record-lists-nothing-once-saved-whole",
       "stimulus": "save that record with each listed value filled in, then read it again",
       "expect": {
@@ -404,6 +415,15 @@
         "save_requests_sent": 0
       },
       "note": "the person learns it before they edit, and the client learns it from the record, never from a trial save (090 WC9)"
+    },
+    {
+      "id": "form-names-the-act-that-waits-for-the-value",
+      "stimulus": "open the form of a record that is saved in parts and sent as a whole, where _meta.missing names one of its fields",
+      "expect": {
+        "at_the_start_of_the_form": "says the value is needed before the record is sent",
+        "at_the_start_of_the_form_not": "says the value is needed before a part is saved"
+      },
+      "note": "a part saves without the value, so a message that names the save is false (090 WC9)"
     },
     {
       "id": "form-names-a-missing-value-by-its-label",

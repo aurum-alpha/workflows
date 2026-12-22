@@ -60,6 +60,12 @@
       "php": "Platform\\RateLimit",
       "note": "designs/085-rate-limiting.md's limit, counting rule and memory store. The SQL store is ratelimit/ratelimitsql in Go, ratelimit/sql in TypeScript and Platform\\RateLimit\\Sql in PHP. The bindings are named for their framework beneath it: a net/http middleware in Go, ratelimit/express and ratelimit/nest in TypeScript, Platform\\RateLimit\\CodeIgniter in PHP."
     },
+    "idempotency": {
+      "go": "idempotency",
+      "ts": "idempotency",
+      "php": "Platform\\Idempotency",
+      "note": "designs/050-idempotency-key-field.md's reader, serializer, minting and UUIDv5 derivation for the Idempotency-Key field. The bindings sit beneath it: a net/http middleware in the Go package itself, idempotency/express in TypeScript, Platform\\Idempotency\\CodeIgniter in PHP. The browser's minting and serializing are the web client's http entry point."
+    },
     "log": {
       "go": "log",
       "ts": "log",
@@ -209,7 +215,7 @@
       }
     },
     "problem_slugs": {
-      "rule": "050 HA3 makes the URI the product's problemTypeBase, a slash and the slug; 060 fixes these slugs. contracts/http/problem-types.json carries each one's title.",
+      "rule": "050 HA3 makes the URI the product's problemTypeBase, a slash and the slug; 060 and 050 HA6 fix these slugs. contracts/http/problem-types.json carries each one's title.",
       "values": {
         "not-authenticated": 401,
         "unknown-subject": 403,
@@ -220,7 +226,8 @@
         "switch-not-permitted": 404,
         "malformed-body": 400,
         "invalid-request": 422,
-        "internal-error": 500
+        "internal-error": 500,
+        "malformed-idempotency-key": 400
       }
     },
     "problem_extension_members": {
@@ -365,6 +372,31 @@
         "grant",
         "active",
         "scope_name"
+      ]
+    },
+    "idempotency_refusals": {
+      "rule": "designs/050-idempotency-key-field.md, 050 HA6. Why the reader refused a field: malformed is no RFC 9651 Item holding a String, unadmitted_form is a String in no form 020 IP7 admits. Both answer 400 malformed-idempotency-key.",
+      "values": [
+        "malformed",
+        "unadmitted_form"
+      ]
+    },
+    "idempotency_scope_members": {
+      "rule": "designs/050-idempotency-key-field.md, 050 HA6. The store's key, handed over as three members and never joined: the active grant's tenant, empty for none; the caller's row public id (020 IP2); and the key as it arrived inside the quotes.",
+      "values": [
+        "tenant",
+        "caller",
+        "key"
+      ]
+    },
+    "idempotency_call_parts": {
+      "rule": "designs/050-idempotency-key-field.md, 020 IP7. The parts a derived key's name covers, in this order, each a 4-byte big-endian length and its bytes.",
+      "values": [
+        "caller",
+        "method",
+        "path",
+        "body",
+        "attempt"
       ]
     }
   },
@@ -601,6 +633,10 @@
       "CounterStore",
       "MemoryStore",
       "SqlStore"
+    ],
+    "idempotency": [
+      "Scope",
+      "Call"
     ],
     "auth/binding": [
       "Routes"

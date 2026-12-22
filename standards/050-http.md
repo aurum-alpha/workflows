@@ -304,9 +304,28 @@ every client once to gain the ability to never break them again.
 Change is **additive by default**, per PC6: new optional fields, new
 endpoints, new enum members a client can ignore. None of those bump the
 version. A removed field, a narrowed type, a changed meaning or a new
-required request field is breaking. Breaking means `/v2/` alongside
-`/v1/`, with the deprecation window stated in the API's documentation
-before `/v1/` stops answering.
+required request field is breaking. Where the API has an outside caller,
+breaking means `/v2/` alongside `/v1/`. The API's documentation states the
+deprecation window before `/v1/` stops answering.
+
+**The version protects a caller the product does not release.** That caller
+is an outside caller: a third party, a partner, or another product. It
+releases on its own schedule, and the product cannot change its code. Two
+versions give it time to move.
+
+**An API with no outside caller can break under the version it has.** Only the
+product's own clients call it. The product releases both sides, so it changes
+them together. A second version there has no reader. The path keeps its
+`/v1/`, because the API can gain an outside caller later.
+
+**An old copy of the product's own client can still be running.** An open
+browser tab and an installed app are two. The server refuses a request it no
+longer accepts, with a code (HA9), and the client shows that refusal. The
+server never accepts such a request and does the wrong thing with it.
+
+**The repository states in its Conventions that its API has no outside
+caller.** The statement ends with the first outside caller. From then, every
+part of this rule applies to each endpoint that caller reaches.
 
 Minor and patch versions do not appear in the path. The build's version is
 already reported by [`030-service.md`](030-service.md) SC5, which is where
@@ -604,6 +623,13 @@ product that serves no record for editing then has no case to answer.
   client's generator, whatever its shape. The draft answers a missing key
   with `400`. One type for every key the server cannot accept gives the
   caller one thing to handle.
+
+- **A new version for every breaking change, whoever calls the API.** Where the
+  product releases every client, no caller needs the old version. The product
+  still builds it, tests it and removes it.
+- **No version prefix until an outside caller arrives.** Adding the prefix is
+  then a breaking change itself. A prefix that is there from the start costs
+  nothing.
 
 - **A numeric errno beside `type`.** RFC 9457 makes `type` the identifier of
   a problem, and PC2 takes the standard protocol first. A number beside it

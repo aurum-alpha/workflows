@@ -32,6 +32,13 @@ Principle 11). In CI the workflow token reads the package.
 cannot read the package. Every other check in `ci.yml` still runs on the
 pull request.
 
+## The introduction
+
+The home page opens with `src/introduction.md`, written for a reader who is
+not an engineer. It is the site's own content, so no standard carries it, and
+it states no rule and no count. `tools/check-doc-style` reads it with the
+documents.
+
 ## What the build adds
 
 Copied from the installed package:

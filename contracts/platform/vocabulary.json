@@ -215,7 +215,7 @@
       }
     },
     "problem_slugs": {
-      "rule": "050 HA3 makes the URI the product's problemTypeBase, a slash and the slug; 060 and 050 HA6 fix these slugs. contracts/http/problem-types.json carries each one's title.",
+      "rule": "050 HA3 makes the URI the product's problemTypeBase, a slash and the slug; 060 fixes these slugs. contracts/http/problem-types.json carries each one's title.",
       "values": {
         "not-authenticated": 401,
         "unknown-subject": 403,
@@ -226,8 +226,7 @@
         "switch-not-permitted": 404,
         "malformed-body": 400,
         "invalid-request": 422,
-        "internal-error": 500,
-        "malformed-idempotency-key": 400
+        "internal-error": 500
       }
     },
     "problem_extension_members": {

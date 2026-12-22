@@ -103,3 +103,23 @@ details { margin: var(--space-3) 0; }
 details pre { max-height: 32rem; }
 tr:target, section:target, details:target { background: var(--signal-risk-tint); box-shadow: inset var(--border-accent-width) 0 0 var(--rule-signal); }
 .catalog td:first-child { white-space: nowrap; }
+
+/* The analytics consent banner: a bar along the foot of the viewport. Accept
+   and decline carry the same weight, so declining is as easy as agreeing. */
+.consent {
+  position: fixed;
+  inset: auto 0 0 0;
+  z-index: var(--z-toast);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-4) var(--space-6);
+  padding: var(--space-4) var(--space-6);
+  background: var(--surface-card);
+  border-top: var(--border-hairline);
+  box-shadow: var(--shadow-overlay);
+}
+.consent[hidden] { display: none; }
+.consent p { margin: 0; max-width: 60ch; font-size: var(--text-body-sm); }
+.consent-actions { display: flex; gap: var(--space-3); }

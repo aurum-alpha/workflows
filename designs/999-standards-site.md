@@ -152,6 +152,27 @@ no count. `tools/check-doc-style` reads it with the documents.
 The ledger filter is a small script over the embedded model. The site ships
 no client framework. Search is a static index built after the pages.
 
+### Analytics
+
+The site counts visits with Google Analytics 4, in the organisation's
+existing property and web stream. Its reports tell the site apart by
+hostname. The measurement ID is configuration, public by design, because it
+ships in every page that loads the tag.
+
+- **Nothing loads before consent.** A banner asks first, and accepting and
+  declining carry equal weight. The tag is fetched only on acceptance.
+  Advertising storage stays denied under Consent Mode v2 whatever the visitor
+  chooses.
+- **The choice is reversible.** A footer link reopens the banner. Declining
+  after accepting turns analytics off and deletes its cookies.
+- **Only the served site reports.** The banner's script acts on the site's
+  own hostname alone. A local build or a pull request's artifact, served
+  anywhere else, loads nothing. One artifact is built and proved on the pull
+  request and deployed unchanged, so the switch sits in the page, not in the
+  build.
+- **No ID, no analytics.** A build without a measurement ID renders no
+  banner, no footer link and no tag.
+
 ### The brand
 
 The site takes its brand from the package the organisation's design system

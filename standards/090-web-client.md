@@ -454,8 +454,8 @@ of its own, and it does not send a trial save to learn one.
 one place at its start, and again at each field. It uses the field's label,
 never its key (WC6). A field that is not yet refused is not shown as an error.
 
-**The form names the act that waits for the value.** That act is the save, or
-the sending where a record is saved in parts (HA10).
+**The form names the act that waits for the value.** That act is the save. For
+a record saved in parts, it is the sending (HA10).
 
 **The form stops naming a value once the person fills it in.** It says
 nothing when none is left.

@@ -541,9 +541,9 @@ both questions. A second list, kept by hand, disagrees with the refusal the
 first time one of them changes. The person then fills in every field the form
 names, and the save is still refused.
 
-**A record saved in parts and sent as a whole is judged by the sending.** Each
-part saves without the rest, so no save refuses the record. The list is then
-what the sending is refused for.
+**Some records are saved in parts and sent as a whole.** Each part saves
+without the rest, so no save refuses the record. The list is then what the
+sending is refused for.
 
 **The list is for the caller who reads the record.** A value that caller
 cannot set now is not in it. A caller who can only read the record gets an

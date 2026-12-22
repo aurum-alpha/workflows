@@ -11,7 +11,9 @@ service's.
 
 ## Status
 
-`built`. The sections below describe the code.
+`building`.
+
+The sections below describe the code each implementation built.
 
 ## What it answers
 

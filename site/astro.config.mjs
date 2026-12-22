@@ -13,10 +13,12 @@ import { rewriteLinks } from "./src/lib/links.mjs";
 import { annotateRules } from "./src/lib/rules.mjs";
 import { scrollTables } from "./src/lib/tables.mjs";
 
-// The base path is configuration: /workflows at the GitHub Pages address, and
-// / under a custom domain.
+// The address is configuration. The organisation's own Pages site carries the
+// custom domain code.aurumalpha.com, and GitHub serves every project site
+// under it at /<repository>, so the base path stays /workflows
+// (designs/999-standards-site.md, "Build and publish").
 const base = process.env.SITE_BASE ?? "/workflows";
-const site = process.env.SITE_URL ?? "https://aurum-alpha.github.io";
+const site = process.env.SITE_URL ?? "https://code.aurumalpha.com";
 
 const model = renderModel();
 

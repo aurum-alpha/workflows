@@ -59,6 +59,35 @@ Three consequences, each a failure that only appears when the set is data:
   authorize must not be editable by anyone holding database access or an admin
   screen.
 
+#### A permission is a type, and a program names it by symbol
+
+**A permission has its own type in every language, and a call site names it by
+a symbol**. An application declares each permission once, in one file, in the
+form its language offers:
+
+| Language | The declaration | A call site |
+|---|---|---|
+| Go | `const InvoiceVoid rbac.Permission = "invoice.void"` | `permission.InvoiceVoid` |
+| TypeScript | an `as const` object, whose values are the permission union | `permission.InvoiceVoid` |
+| PHP | a string-backed enum that implements the module's interface | `Permission::InvoiceVoid` |
+
+- **The platform module takes that type, and never a plain string**. This
+  covers a guard, a check, a role and a store.
+- **Text becomes a permission only where it enters the program**: a request
+  body, a database column, or a framework that passes text. The conversion
+  there refuses text that is not RB2's shape.
+- **The set answers whether a permission exists**, and it lists every one. A
+  conversion checks the shape, and the shape does not prove that the
+  application declares the name. So text from outside is checked against the
+  set as well.
+- **A permission's text appears in the declaration and nowhere else**. Some
+  type systems accept a string literal where the type is expected. There, a
+  check in CI reports the literal.
+
+A string argument accepts any string, so a misspelling reaches the check at
+runtime. A symbol makes it a build failure, and a search for the symbol finds
+every call site.
+
 ### RB2. A permission is `resource.action`
 
 Kind: **convention**
@@ -557,11 +586,12 @@ of authorization, for one object or for a list.
 
 The decision is made in two steps, and the library makes both:
 
-1. **The route fails early**. Middleware asks whether the active grant's role
-   holds the permission in any form, at the session's scope. A role that holds
-   it in no form is refused there with `permission_not_held`. For an
-   unconditional entry this is the whole decision. For a conditional entry a
-   request that passes is allowed nothing yet.
+1. **The route fails early**. The platform module's guard asks whether the
+   active grant's role holds the permission in any form, at the session's
+   scope. A role that holds it in no form is refused there with
+   `permission_not_held`. For an unconditional entry this is the whole
+   decision. For a conditional entry a request that passes is allowed nothing
+   yet. The next section states the guard.
 2. **The handler checks the object**. The object check makes every decision
    the primitive makes. Then it compares the object's tenant with the
    session's (RB10). Then it evaluates the role entry's groups against the
@@ -578,6 +608,83 @@ allows.
 `object_required`. A check that has not seen the object cannot say a
 condition holds for it, so it fails closed. An unconditional entry answers
 the primitive exactly as it does without conditions.
+
+#### The route step is a guard, declared on the route
+
+**A route declares its permission on the route, and the platform module's
+guard checks it**. The route names one permission, any of several, or all of
+several. The guard runs after authentication, on every route that declares
+one. A product writes no route step of its own. A check written by hand in
+each handler picks its own scope and its own refusal, and no corpus judges
+it.
+
+**The guard decides at the active grant's scope, and it takes no scope
+option** (RB10). A route that names a scope decides it in the handler, under
+RB5's containment. That scope is a narrower one from the path, a row's own
+tenant, or `global` for a route over everything. That decision is the object
+step, not the guard's. A scope option on the guard lets a declaration widen
+what the session holds.
+
+**The guard hands its decision to the handler**. The handler does not make
+the route step again. For an unconditional entry that decision is the whole
+answer. For a conditional entry the handler makes the object check of step 2,
+on the object it fetched.
+
+**A refusal has one answer in every binding**. The guard answers `403`
+problem+json with the type `forbidden` ([`050-http.md`](050-http.md) HA3).
+The body says the request was refused, and it names no permission, role or
+denial (RB8). Before it answers, the guard records one refusal event under
+the permission that refused it. When it cannot record that event, it answers
+`500` with the type `audit-failed` ([`080-audit.md`](080-audit.md) AE3,
+AE8).
+
+The same case gets the same status, headers, body and event from every
+binding. [`guard.json`](../contracts/rbac/guard.json) states each case, and
+each binding's suite runs every case by its id.
+
+**A product can change a refusal's answer, through one hook**. Every binding
+has the hook and documents it beside the guard. The hook receives the request
+and the decision. It returns an answer, or it returns nothing and the guard's
+own answer stands. An answer is a status from `400` to `599`, with the type,
+title and detail of its problem. The guard writes that answer under its own
+headers and request id, so a product can answer `404` to hide that a record
+exists.
+
+The hook changes the answer and nothing else:
+
+- **The request stays refused**. The handler does not run.
+- **The event is already recorded**, with the denial it was refused for,
+  whatever status the hook returns.
+- **A refusal the guard could not record is never handed to the hook**. Its
+  answer stays `500` `audit-failed`.
+- **The answer names no permission, role or denial** (RB8). The decision is
+  handed over for the log.
+
+A hook that fails answers `500` with the type `internal-error`. The refusal it
+was handed stays recorded.
+
+**A requirement that can never be right fails before a request meets it**. Two
+are: a permission the set does not declare, and a requirement that names no
+permission. A binding that can refuse one at build time or at start-up does,
+and its test for that corpus case proves the refusal there. In every binding,
+the coverage function below also names the route.
+
+A guard that still meets an undeclared permission answers `500` with the type
+`internal-error`. It records no refusal and asks no hook. That is a defect,
+and RB1 makes it an error, never a denial. A guard that still meets an empty
+requirement refuses the request (RB7).
+
+**Each binding exports a coverage function, and a product's suite calls
+it**. The function names every authenticated route that declares no
+permission. A requirement that names no permission declares none, and the
+guard refuses every request to it (RB7). The function leaves out the routes
+the module mounts itself: `/me`, `/me/grants` and `/me/active`
+([`060-auth.md`](060-auth.md) AU6, AU8). It also leaves out an allow-list the
+product passes, and each entry on that list carries its reason.
+
+The corpus judges a guard that runs. A route with no guard is a route the
+corpus never sees, and the coverage function is what names it. The reason on
+each allow-list entry puts the exception in front of a reviewer.
 
 #### `constraint` is a query optimization and nothing else
 
@@ -628,6 +735,12 @@ Per PC3, under [`contracts/rbac/`](../contracts/rbac/):
   fixed `now`, then a list of checks. Each check names the grant it is made
   in and the decision it expects. One corpus judges every implementation,
   which is why RB7 requires a pure function.
+- **`guard.json`**: the route guard's corpus (RB11). Each case names a
+  requirement, a session and a recorder that works or fails. It then states
+  the answer every binding gives. That answer is the decision the handler
+  receives, or the status, headers, problem and audit event of the refusal.
+- **`guard.schema.json`**: the shape of `guard.json`, which the contract
+  check holds the file to.
 
 ## Decisions
 
@@ -663,6 +776,19 @@ Per PC3, under [`contracts/rbac/`](../contracts/rbac/):
   (RB11).
 - **NOT in a condition group**. RB6 has no negative grants, and a negated
   condition is a negative grant inside a role.
+- **A scope option on the route guard**. It would let a route check a scope
+  from its path in one declaration. It is also a scope the request chose, on
+  the one step every route runs, and nothing stops it being wider than the
+  session's. A route that names a scope decides it in the handler, under RB5's
+  containment (RB11).
+- **A refusal hook that writes the response itself**. It gives the product the
+  whole response, and each language then fails its own way. A hook that only
+  logs and writes nothing sends an empty `200` in Go, and leaves the request
+  open in Express. A hook that returns its answer cannot do either (RB11).
+- **A `403` for a guard wired with an undeclared permission**. It keeps the
+  request refused. It also looks exactly like a correct refusal, so the wiring
+  fault hides, and the event names an action that is not a permission. The
+  guard answers it as an error (RB1, RB11).
 - **Every list filtered in the query, as the rule**. A query predicate is data
   retrieval, and access control is the object check alone. The object check
   is correct without any predicate, and most lists are bounded and check each

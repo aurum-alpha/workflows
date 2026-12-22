@@ -471,6 +471,10 @@ the page.
 **A form for a new record names nothing.** Nothing changed for that person,
 and the form's own required marks are enough.
 
+**A part nobody has filled in yet names nothing either.** That holds while the
+record has never been sent. The person has still to reach that part, so it is
+new to them.
+
 How the message looks and reads belongs to the product's design system. The
 server still refuses an incomplete save, and WC8 says how the client reads
 that refusal.

@@ -23,7 +23,7 @@ const rows = rowsOf(model, standard.document);
 const source = `${githubBase()}/blob/${model.commit}/${standard.document}`;
 ---
 <Page title={standard.title}>
-  <Breadcrumbs items={[{ label: "Standards", href: root }, { label: standard.title }]} style={{ marginTop: "var(--space-5)" }} />
+  <Breadcrumbs items={[{ label: "Standards", href: `${root}standards/` }, { label: standard.title }]} style={{ marginTop: "var(--space-5)" }} />
   <aside class="standard-state">
     <p>
       {standard.number ? <span><code>{standard.number}</code> · </span> : null}

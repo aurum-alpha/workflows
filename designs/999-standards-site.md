@@ -129,7 +129,8 @@ distribution as a bar and a table. It does not reduce a standard to one word.
 
 | Page | Shows |
 |---|---|
-| Home | An introduction for a reader who is not an engineer, then the definition and enforcement state of every standard in one table, then the charter. |
+| Introduction | The site root. Why the site exists, in plain words, for a reader who is not an engineer, and a key to the four tiers. |
+| Standards | The definition and enforcement state of every standard in one table, then the charter. A link to the charter lands here. |
 | A standard | The document, rendered. Each rule heading carries its kind, its tier and its mechanism from the ledger. |
 | A rule | A stable address for a citation. `060 AU5` resolves to a URL, and the URL lands on the rule. |
 | The ledger | Every row, filtered by standard, kind and tier. Each row has its own address. One preset lists each requirement that is review only. |
@@ -143,7 +144,8 @@ distribution as a bar and a table. It does not reduce a standard to one word.
 
 The introduction says why the site exists, in plain words. Most of a
 product's decisions are settled by standards already, and the site shows
-which of them a machine checks. It is the site's own content, in
+which of them a machine checks. It is a tab of its own, so a reader who is not
+an engineer lands on prose, and the table waits one tab along. It is the site's own content, in
 `site/src/introduction.md`, and no standard carries it. It states no rule and
 no count. `tools/check-doc-style` reads it with the documents.
 

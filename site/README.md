@@ -34,7 +34,7 @@ pull request.
 
 ## The introduction
 
-The home page opens with `src/introduction.md`, written for a reader who is
+The site root is `src/introduction.md`, the Introduction tab, written for a reader who is
 not an engineer. It is the site's own content, so no standard carries it, and
 it states no rule and no count. `tools/check-doc-style` reads it with the
 documents.

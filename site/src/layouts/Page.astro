@@ -17,7 +17,8 @@ const model = loadModel();
 const root = rootOf(import.meta.env.BASE_URL);
 const commitUrl = `${githubBase()}/commit/${model.commit}`;
 const nav = [
-  ["Standards", root],
+  ["Introduction", root],
+  ["Standards", `${root}standards/`],
   ["Ledger", `${root}ledger/`],
   ["Contracts", `${root}contracts/`],
   ["RFCs", `${root}rfcs/`],
@@ -27,10 +28,11 @@ const nav = [
   ["Agent standard", `${root}standards/agents/`],
 ];
 // The section a page belongs to: the longest navigation path it sits under.
-// A standard's page sits under the home page, which lists the standards.
+// A standard's page sits under standards/, which lists the standards. Every
+// path sits under the root, so the introduction is current on the root alone.
 const path = Astro.url.pathname;
 const current = nav
-  .filter(([, href]) => path.startsWith(href))
+  .filter(([, href]) => (href === root ? path === root : path.startsWith(href)))
   .sort((a, b) => b[1].length - a[1].length)[0]?.[1];
 const items = nav.map(([label, href]) => ({ label, href, current: href === current }));
 const logo = `${root}brand/logo`;

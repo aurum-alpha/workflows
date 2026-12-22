@@ -48,7 +48,7 @@ export function rootOf(base) {
 // to the contract's directory, lands there. A catalog job lands on its row.
 export function pageFor(model, path, base) {
   const root = rootOf(base);
-  if (path === "README.md") return root;
+  if (path === "README.md") return `${root}standards/`;
   const standard = model.standards.find((s) => s.document === path);
   if (standard) return `${root}standards/${standard.slug}/`;
   const register = model.registers.find((r) => r.document === path);

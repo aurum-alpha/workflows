@@ -12,8 +12,19 @@ import { inlineHtml } from "../lib/inline.mjs";
 const model = loadModel();
 const base = import.meta.env.BASE_URL;
 const root = rootOf(base);
-const titles = new Map([["README.md", "The charter"], ...model.standards.map((s) => [s.document, s.title])]);
-const documents = [...new Set(model.ledger.map((r) => r.document))];
+// A standard is labelled with its number, then its title, as the Standards
+// table numbers it. The charter and the agent standard carry no number.
+const titles = new Map([
+  ["README.md", "The charter"],
+  ...model.standards.map((s) => [s.document, s.number ? `${s.number} ${s.title}` : s.title]),
+]);
+const numberOf = new Map(model.standards.map((s) => [s.document, s.number]));
+// The charter first, then the standards in number order, then any document
+// without a number.
+const rank = (d) => (d === "README.md" ? "" : numberOf.get(d) ?? "\uffff");
+const documents = [...new Set(model.ledger.map((r) => r.document))].sort((a, b) =>
+  rank(a).localeCompare(rank(b)) || a.localeCompare(b),
+);
 const ledgerDocument = pageFor(model, "standards/999-enforcement.md", base);
 const ruleHref = (row) => {
   const rule = model.rules.find((r) => r.id === row.rule && r.document === row.document);

@@ -18,6 +18,18 @@ Standards keep the future cheap, too. Code written to a standard can swap one to
 
 Aurum Alpha writes the settled decisions down as rules, each with its reason and the standard behind it. This site shows every rule, and whether a machine checks it on every change or a person still has to. The full list of rules, each with how it is checked, is the ledger. It is built from the rules themselves, at one exact version, so it can't say something they don't.
 
+## What's on each tab
+
+- **Introduction:** this page. Why the site exists, and how to read it.
+- **Standards:** the rule books. Each standard covers one area, such as logins or how code ships, and gives every rule with its reason. The table counts how many of each standard's rules a machine checks. Start here to see what's covered.
+- **Ledger:** every rule from every standard in one list, with what checks it. Filter it by standard or tier. Open it to find the rules nobody checks by machine yet.
+- **Contracts:** the test cases behind a standard. Each case is a concrete example: this input is right, that one is wrong. Software built to the standard runs these cases to prove it complies. Engineers open this tab.
+- **RFCs:** the public standards the rules rest on. Each RFC section listed here links to the test cases that hold software to it. Open it to see where a rule comes from.
+- **Catalog:** shared steps for testing, building and shipping code. A project reuses these steps instead of writing its own. Engineers open this tab.
+- **Solutions:** products and libraries already known to meet a standard. A team picks one here and skips the research.
+- **Designs:** how a shared part gets built the same way in every product. A limit on how often someone can call a service is one example. Engineers open this tab.
+- **Agent standard:** the rules for AI coding assistants that work on this code. They follow the same rules a person does.
+
 ## How to read this site
 
 - **Gated:** a machine checks the rule on every change, and a change that breaks it can't go in.

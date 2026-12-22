@@ -129,7 +129,7 @@ distribution as a bar and a table. It does not reduce a standard to one word.
 
 | Page | Shows |
 |---|---|
-| Introduction | The site root. Why the site exists, in plain words, for a reader who is not an engineer, and a key to the four tiers. |
+| Introduction | The site root. Why the site exists, in plain words, for a reader who is not an engineer, what each tab holds, and a key to the four tiers. |
 | Standards | The definition and enforcement state of every standard in one table, then the charter. A link to the charter lands here. |
 | A standard | The document, rendered. Each rule heading carries its kind, its tier and its mechanism from the ledger. |
 | A rule | A stable address for a citation. `060 AU5` resolves to a URL, and the URL lands on the rule. |

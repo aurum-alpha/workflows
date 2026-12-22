@@ -663,12 +663,16 @@ The hook changes the answer and nothing else:
 A hook that fails answers `500` with the type `internal-error`. The refusal it
 was handed stays recorded.
 
-**A permission the set does not declare fails before a request meets it**. A
-binding whose language can refuse the name refuses it at build time or at
-start-up. In every binding, the coverage function below also names each route
-that declares one. A guard that still meets one answers `500` with the type
+**A requirement that can never be right fails before a request meets it**. Two
+are: a permission the set does not declare, and a requirement that names no
+permission. A binding that can refuse one at build time or at start-up does,
+and its test for that corpus case proves the refusal there. In every binding,
+the coverage function below also names the route.
+
+A guard that still meets an undeclared permission answers `500` with the type
 `internal-error`. It records no refusal and asks no hook. That is a defect,
-and RB1 makes it an error, never a denial.
+and RB1 makes it an error, never a denial. A guard that still meets an empty
+requirement refuses the request (RB7).
 
 **Each binding exports a coverage function, and a product's suite calls
 it**. The function names every authenticated route that declares no

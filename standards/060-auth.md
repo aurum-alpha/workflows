@@ -816,8 +816,10 @@ Nothing gates that the table and the services agree about what a route needs.
 Both failure cases surface the first time the route is used. A route sent
 straight through that the service guards is refused by the service. A route
 sent to the relying party that needed no login asks for one nobody needed.
-What is worth asserting is app-specific and belongs in the repository that
-owns it: that every registered route runs the authorization check at all.
+What is worth asserting is that every authenticated route declares its
+permission. The platform module's coverage function names each route that
+does not, and the product's suite calls it ([`070-rbac.md`](070-rbac.md)
+RB11).
 
 An internal tool that is also a public package runs with no identity provider
 by routing every path straight to its service. It is the same table and the

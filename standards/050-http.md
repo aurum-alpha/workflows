@@ -190,6 +190,12 @@ segment in its base, as in `https://example.com/problems/billing`.
 branch on one class, so that each does not invent a spelling. The first is
 `entitlement-required`, a `403` whose `errors` name the capability or metric
 the tenant's plan lacks, under the [billing standard](075-billing.md) BL4.
+The route guard of [`070-rbac.md`](070-rbac.md) RB11 writes two more. A
+refusal is `forbidden`, a `403`. A refusal the guard could not record is
+`audit-failed`, a `500` ([`080-audit.md`](080-audit.md) AE8). Every binding
+writes both with the register's title and status.
+
+A product's refusal hook can answer a refusal with a type of its own (RB11).
 
 **The pinned types are a register.**
 [`contracts/http/problem-types.json`](../contracts/http/problem-types.json)

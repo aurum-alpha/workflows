@@ -11,7 +11,7 @@ service's.
 
 ## Status
 
-`planned`.
+`built`. The sections below describe the code.
 
 ## What it answers
 
@@ -187,6 +187,14 @@ vector: the DNS namespace and `www.example.com` give
 `2ed6657d-e927-568b-95e1-2665a8aea6a2`. SHA-1 is the hash RFC 9562 fixes for
 a UUIDv5. It names; it protects nothing, as IP7 says of a derived key.
 
+**A code scanner that reports SHA-1 here as a weak algorithm is answered by
+dismissing the finding as a false positive**, with this reason. RFC 9562
+section 5.5 fixes the hash, and any other hash makes a key IP7 does not
+admit. The hash names a retried call and keeps no secret. Guessing a key
+gains nothing, because the caller is a part of the name and the store's key
+is scoped to the caller (IP7, HA6). The code keeps SHA-1, and nothing is
+written to quiet the scanner.
+
 ## Decisions
 
 | Not taken | Why |
@@ -206,16 +214,18 @@ a UUIDv5. It names; it protects nothing, as IP7 says of a derived key.
 | UUIDv3 for the derived key | IP7 admits one name-based form, and it is UUIDv5. |
 | A pinned Structured Fields library in each language | The field needs one Item held to a String, with parameters skipped: one parser of a few hundred lines over a grammar RFC 9651 fixes, which the shared cases test. A general library brings Lists, Dictionaries and serialisation nobody here calls, into every product that links a platform module. The Go module carries no dependency at all, and the other modules keep to the same reasoning. |
 | A UUID library | Every language here has a cryptographic generator and SHA-1 in its standard library, and a UUIDv4 or UUIDv5 is a few lines over them. |
+| Another hash for the derived key, or code shaped to quiet a scanner's SHA-1 finding | RFC 9562 fixes SHA-1 for a UUIDv5, and another hash makes a key IP7 does not admit. The finding is dismissed with the reason under "Deriving a key from the call". |
+| A regular expression to trim the field's whitespace | The field is the caller's. An anchored alternation backtracks over a long run of spaces and tabs, so each reader trims with an index from each end, which reads each character once. |
 | A body hash in the store's key | HA6 compares the body to answer a changed body with `422`. That is the store's comparison, made after the lookup, and the lookup's key is the caller and the key. |
 
 ## Per language
 
 | Language | Where it sits | Departure the language forces |
 |---|---|---|
-| Go | An `idempotency` package holds the reader, the serializer, `New`, the UUIDv5 function and the derivation helper. A `net/http` middleware in the same package reads the field, answers the refusal and puts the key on the request's context. `idempotency.From` reads the scoped key back, after the identity middleware has run. | A key and a namespace are a `string` and a `[16]byte`. The three outcomes are a key and an error, with `ErrAbsent`, `ErrMalformed`, `ErrUnadmittedForm` and `ErrNoCaller` for `errors.Is`. |
-| TypeScript, Node | An `idempotency` entry point holds the core. `idempotency/express` is a middleware that answers the refusal and sets the key on the request, and a function reads the scoped key back. Express stays an optional peer. | `crypto.randomUUID()` mints the key, and `node:crypto` hashes the UUIDv5. |
-| TypeScript, browser | The web client's `http` entry point mints with `crypto.randomUUID()`, and its request function serializes the key it is handed. It carries no reader and no derivation: a browser holds its key until its retries end. | The serializer throws a `TypeError` on a key in no admitted form, before the request is sent. |
-| PHP | `Platform\Idempotency` holds the core over plain strings. `Platform\Idempotency\CodeIgniter` is a filter that answers the refusal and keeps the key for the request. | `random_bytes(16)` mints the key, and `sha1()` hashes the UUIDv5. PHP's server interface joins a header's field lines with a comma and a space before the application sees them, which is step 1 of the parse already done, so the reader takes one joined value as readily as a list. |
+| Go | An `idempotency` package holds `Parse` over the field lines, `Admitted`, `New`, `Format`, `NewV5`, `Call` with `Derive`, and `Middleware`. The middleware takes `MiddlewareOptions` with the problem type base and a `CallerOf` function, as the rate limiter's does: the product says who the caller is, and the package reads no identity type. `From` reads the scoped key back inside the handler. | A key is a `string` and a namespace a `[16]byte`. The outcomes are a key and an error, with `ErrAbsent`, `ErrMalformed`, `ErrUnadmittedForm` and `ErrNoCaller` for `errors.Is`, and `Reason` spells the first two as the vocabulary does. |
+| TypeScript, Node | An `idempotency` entry point holds `readIdempotencyKey` over the field lines, `isAdmittedKey`, `newIdempotencyKey`, `formatIdempotencyKey`, `uuidv5`, `callName` and `deriveIdempotencyKey`. `idempotency/express` holds `idempotencyKey`, a middleware taking the problem type base and a `callerOf` function, and `idempotencyScope`, which answers the scope, `'absent'` or `'no_caller'`. The middleware reads `headersDistinct`, so it sees every field line. Express stays an optional peer. | The reader answers a tagged union, `key`, `absent` or `refused` with its reason, where Go answers an error. `crypto.randomUUID()` mints the key, and `node:crypto` hashes the UUIDv5. |
+| TypeScript, browser | The web client's `http` entry point holds `newIdempotencyKey`, `formatIdempotencyKey` and `isAdmittedKey`. Its request function takes the key unquoted and sends it through the serializer on every attempt. It carries no reader and no derivation: a browser holds its key until its retries end. | The serializer throws a `TypeError` on a key in no admitted form, an already quoted one included, before the request is sent. |
+| PHP | `Platform\Idempotency` holds `Field::parse`, `Key::new`, `Key::format`, `Key::v5`, `Key::derive`, `Call`, `Scope` and `NoScope`. `Platform\Idempotency\Http\IdempotencyGuard` is framework-free: it takes `Problems` and a `callerOf` closure, answers the refusal, and reads the scope. `Platform\Idempotency\CodeIgniter\IdempotencyKeyFilter` wraps the guard. | `random_bytes(16)` mints the key, and `sha1()` hashes the UUIDv5. PHP's server interface joins a header's field lines with a comma and a space before the application sees them, which is step 1 of the parse already done. The filter keeps no state between itself and the handler: the handler asks `IdempotencyKeyFilter::scope()`, which parses the field again. |
 
 ## Open questions
 

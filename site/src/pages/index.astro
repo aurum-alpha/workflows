@@ -1,8 +1,10 @@
 ---
-// Home: the definition and enforcement state of every standard in one table,
-// then the charter (designs/999-standards-site.md, "The pages").
+// Home: the introduction for a reader who is not an engineer, then the
+// definition and enforcement state of every standard in one table, then the
+// charter (designs/999-standards-site.md, "The pages").
 import { getEntry, render } from "astro:content";
 import Page from "../layouts/Page.astro";
+import { Content as Introduction } from "../introduction.md";
 import TierBar from "../components/TierBar.astro";
 import { loadModel, pageFor, rootOf } from "../lib/model.mjs";
 import { TIERS, definition, rowsOf, tierCounts } from "../lib/state.mjs";
@@ -34,8 +36,11 @@ const ledger = (document, extra = "") =>
   `${root}ledger/?document=${encodeURIComponent(document)}${extra}`;
 ---
 <Page title="Standards" wide>
+  <article class="introduction aa-prose">
+    <Introduction />
+  </article>
   <section class="state">
-    <h1>The standards and the state of every rule</h1>
+    <h2>The standards and the state of every rule</h2>
     <p>
       Each standard's rules by enforcement tier, measured from the{" "}
       <a href={`${root}ledger/`}>ledger</a> at this commit. A rule that is

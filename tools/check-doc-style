@@ -29,8 +29,9 @@ rule and its reason, never the story of its own drafting.
         "previously said", "used to read", "amended", "at the time this was
         written", "learned the hard way", "caught in production"
 
-What it reads: README.md, AGENTS.md, standards/*.md, solutions/*.md and designs/*.md by
-default, or the paths given. What it skips: fenced code, tables, headings,
+What it reads: README.md, AGENTS.md, standards/*.md, solutions/*.md, designs/*.md and
+the standards site's introduction, site/src/introduction.md, by default, or the
+paths given. What it skips: fenced code, tables, headings,
 HTML comments, and the target of every link. A list item is its own
 paragraph. A sentence ends at a full stop, a question mark or an exclamation
 mark followed by space and a capital, a quote, an asterisk or a bracket, so
@@ -220,6 +221,7 @@ def default_paths(root: pathlib.Path) -> list[pathlib.Path]:
     out += sorted(root.glob("standards/*.md"))
     out += sorted(root.glob("solutions/*.md"))
     out += sorted(root.glob("designs/*.md"))
+    out.append(root / "site" / "src" / "introduction.md")
     return [p for p in out if p.exists()]
 
 

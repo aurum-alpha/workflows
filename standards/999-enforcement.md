@@ -163,9 +163,10 @@ The job runs the schema-decided half of every vendored corpus, as each
 corpus's `judged_by` map states it, with the runner checks the corpus names.
 It proves `rbac/decisions.json` and `billing/entitlements.json` are fixtures
 a runner can load, with the billing catalog valid against its schema. It
-validates every repository file a schema names in `x-repository-file`. A
-part judged by running an implementation is the product suite's, and
-`check-corpus-coverage` holds that set.
+holds `rbac/guard.json` to `rbac/guard.schema.json` and to the problem type
+register. It validates every repository file a schema names in
+`x-repository-file`. A part judged by running an implementation is the
+product suite's, and `check-corpus-coverage` holds that set.
 
 ¹¹ `job-go-build` rejects a module path Go would reject, on every build, and
 rejects a release commit whose version major and module path disagree.
@@ -182,11 +183,11 @@ waiting on it fails red on a stale push and still spends the runners.
 branch, and no job here holds a clone of every repository. Until one does, a person
 runs it over local clones and opens the pull request it writes.
 
-Each platform module still executes `check()` itself. Each product that
-answers for billing still executes `entitlementsFor()` itself. The behaviour
-half of the auth corpus runs only where a repository has a live stack, and
-decides nothing where it does not. A repository that vendors none of the
-three corpora passes.
+Each platform module still executes `check()` itself, and runs the guard
+corpus against each binding's guard. Each product that answers for billing
+still executes `entitlementsFor()` itself. The behaviour half of the auth
+corpus runs only where a repository has a live stack, and decides nothing
+where it does not. A repository that vendors none of the four corpora passes.
 
 ## Developer commands standard
 
@@ -400,8 +401,9 @@ Rules from [`070-rbac.md`](070-rbac.md).
 | RB8 | A decision carries its reason | convention | the reason's presence and shape are corpus-checked; whether it is *informative* is a judgment, like SC2's | gated¹⁰ |
 | RB9 | A cached decision is keyed by everything the decision depends on | requirement | **two corpus cases, one per term a key loses**: the same permission checked in two scopes, allowed in the first and denied in the second; and the same permission at one scope under two active grants, denied in the first and allowed in the second. Each runs its first half as a `before`, so a cache missing scope fails the one and a cache missing the active grant fails the other | gated¹⁰ |
 | RB10 | The scope of a request comes from the authenticated session, never from the request | requirement | **one live behaviour case**: a request carrying a tenant header or hostname for a tenant the session is not bound to, against a resource the subject would be allowed in that tenant, must be refused. An implementation reading scope from the request passes every single-tenant test and fails this one. Where the argument is actually read from resists a static checker honestly and is the review question | gated¹⁰ |
-| RB11 | A role's permission can be conditional on the object, and the library decides it | convention | the condition cases of the decision corpus, [`../contracts/rbac/decisions.json`](../contracts/rbac/decisions.json), run by each platform module's own tests. That a handler writes no ownership check of its own is the review question | **review only** |
+| RB11 | A role's permission can be conditional on the object, and the library decides it | convention | the condition cases of the decision corpus, [`../contracts/rbac/decisions.json`](../contracts/rbac/decisions.json), run by each platform module's own tests. The route step is the guard corpus, [`../contracts/rbac/guard.json`](../contracts/rbac/guard.json), run by each binding's suite, and each binding's coverage function, called by a product's suite, names an authenticated route that declares no permission. The gate it is getting is `check-corpus-coverage`, once each platform module lists the guard corpus in its `contracts/ANSWERS`. That a handler writes no ownership check and no route step of its own is the review question | **review only** |
 | — | One corpus judges every implementation of `check` | requirement | `job-contract-conformance` running [`../contracts/rbac/decisions.json`](../contracts/rbac/decisions.json). Static, and it needs no service: the fixture, an active grant per case, and the decision each case expects. **It decides the one thing nothing else can, that an implementation in one language and an implementation in another return the same decision**, because both read this file rather than each other | gated¹⁰ |
+| — | One corpus judges every binding's route guard | requirement | `job-contract-conformance` holds [`../contracts/rbac/guard.json`](../contracts/rbac/guard.json) to its schema, to the problem type register, and to its own fixture, so every role, permission, denial and event in it agrees. Each binding's suite runs every case by its id. **That run decides that every binding answers one case the same way**: the status, the headers, the problem and the audit event. `check-corpus-coverage` gates the run once each platform module lists the corpus in its `contracts/ANSWERS` | **review only** |
 ## Audit standard
 
 Rules from [`080-audit.md`](080-audit.md).

@@ -175,6 +175,13 @@ outcome is `failure`, and `reason` and `decision.denial` carry the RB8
 denial. `auth.access_denied` is never used for it. One query over
 a permission then returns what was done under it and what was refused.
 
+**The route guard records one event for each request it refuses**, before it
+answers ([`070-rbac.md`](070-rbac.md) RB11). Two refusals carry no event. A
+route that names no permission gives no action to record the refusal under. A
+request with no authenticated actor gives nobody to record it as. A recorder
+that fails turns the refusal into a `500` (AE8).
+[`guard.json`](../contracts/rbac/guard.json) states the event for each case.
+
 ### AE4. An audit event is self-contained, immutable, and outlives its subject
 
 Kind: **requirement**

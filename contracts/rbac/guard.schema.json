@@ -1,0 +1,584 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://contracts.aurumalpha.dev/rbac/guard.schema.json",
+  "title": "The route guard corpus",
+  "description": "The shape of contracts/rbac/guard.json, the corpus of the route step of standards/070-rbac.md RB11. A fixture declares the permissions, the conditions, the roles, the person a session carries and the one route every case is asked on. Each case declares a requirement, a session and whether the audit recorder works, and states the answer every binding's guard gives. schemaVersion 1. It evolves additively per PC6.",
+  "type": "object",
+  "properties": {
+    "contract": {
+      "const": "rbac"
+    },
+    "schemaVersion": {
+      "const": 1
+    },
+    "description": {
+      "type": "string",
+      "minLength": 1
+    },
+    "fixture": {
+      "$ref": "#/$defs/fixture"
+    },
+    "cases": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/case"
+      }
+    }
+  },
+  "required": [
+    "contract",
+    "schemaVersion",
+    "description",
+    "fixture",
+    "cases"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "fixture": {
+      "type": "object",
+      "properties": {
+        "permissions": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "description": "RB1's declared set for every case. A permission a case requires is in it, except where the case expects the error undeclared_permission.",
+          "items": {
+            "$ref": "https://contracts.aurumalpha.dev/rbac/model.schema.json#/$defs/permission"
+          }
+        },
+        "conditions": {
+          "type": "array",
+          "description": "The conditions the roles name (RB11). The route step reads none of them, and a role entry names only a declared one.",
+          "items": {
+            "$ref": "https://contracts.aurumalpha.dev/rbac/model.schema.json#/$defs/condition"
+          }
+        },
+        "roles": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/role"
+          }
+        },
+        "actor": {
+          "type": "object",
+          "description": "The person an authenticated session carries. The guard records a refusal as this actor.",
+          "properties": {
+            "type": {
+              "const": "user"
+            },
+            "id": {
+              "$ref": "https://contracts.aurumalpha.dev/identifiers/primitives.schema.json#/$defs/publicId"
+            }
+          },
+          "required": [
+            "type",
+            "id"
+          ],
+          "additionalProperties": false
+        },
+        "route": {
+          "type": "object",
+          "description": "The one route every case is asked on. 'pattern' writes a path parameter as {id}; a binding writes it in its own router's spelling.",
+          "properties": {
+            "method": {
+              "type": "string",
+              "pattern": "^[A-Z]+$"
+            },
+            "pattern": {
+              "type": "string",
+              "pattern": "^/"
+            },
+            "path": {
+              "type": "string",
+              "pattern": "^/"
+            }
+          },
+          "required": [
+            "method",
+            "pattern",
+            "path"
+          ],
+          "additionalProperties": false
+        },
+        "envelope_members": {
+          "type": "array",
+          "description": "Every member a refusal's problem carries, and no other (050 HA3, 070 RB8).",
+          "items": {
+            "type": "string"
+          },
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "permissions",
+        "conditions",
+        "roles",
+        "actor",
+        "route",
+        "envelope_members"
+      ],
+      "additionalProperties": false
+    },
+    "role": {
+      "type": "object",
+      "description": "A role of RB3: rbac/model.schema.json's role, with its origin.",
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9_]*$"
+        },
+        "origin": {
+          "enum": [
+            "system",
+            "tenant"
+          ]
+        },
+        "permissions": {
+          "type": "array",
+          "items": {
+            "$ref": "https://contracts.aurumalpha.dev/rbac/model.schema.json#/$defs/permission"
+          }
+        },
+        "conditions": {
+          "type": "object",
+          "propertyNames": {
+            "$ref": "https://contracts.aurumalpha.dev/rbac/model.schema.json#/$defs/permission"
+          },
+          "additionalProperties": {
+            "$ref": "https://contracts.aurumalpha.dev/rbac/model.schema.json#/$defs/conditionGroups"
+          }
+        }
+      },
+      "required": [
+        "name",
+        "origin",
+        "permissions"
+      ],
+      "additionalProperties": false
+    },
+    "requirement": {
+      "type": "object",
+      "description": "What the route declares (RB11 step 1): one permission, any of several, or all of several. An empty list is admitted here because the guard refuses it (RB7), and a case holds that.",
+      "properties": {
+        "mode": {
+          "enum": [
+            "one",
+            "any",
+            "all"
+          ]
+        },
+        "permissions": {
+          "type": "array",
+          "items": {
+            "$ref": "https://contracts.aurumalpha.dev/rbac/model.schema.json#/$defs/permission"
+          }
+        }
+      },
+      "required": [
+        "mode",
+        "permissions"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "description": "One names exactly one permission.",
+          "if": {
+            "properties": {
+              "mode": {
+                "const": "one"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "permissions": {
+                "minItems": 1,
+                "maxItems": 1
+              }
+            }
+          }
+        }
+      ]
+    },
+    "session": {
+      "type": "object",
+      "description": "What authentication handed the guard. 'actor' is authenticated where the session carries the fixture's actor, and none where it carries nobody. 'active_grant' names a fixture role and the scope the grant is held at, or is null where the session acts in no grant.",
+      "properties": {
+        "actor": {
+          "enum": [
+            "authenticated",
+            "none"
+          ]
+        },
+        "active_grant": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "properties": {
+                "role": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9_]*$"
+                },
+                "scope": {
+                  "$ref": "https://contracts.aurumalpha.dev/rbac/model.schema.json#/$defs/scope"
+                }
+              },
+              "required": [
+                "role",
+                "scope"
+              ],
+              "additionalProperties": false
+            }
+          ]
+        }
+      },
+      "required": [
+        "actor",
+        "active_grant"
+      ],
+      "additionalProperties": false
+    },
+    "request": {
+      "type": "object",
+      "description": "What the request carries beyond the fixture's route. The guard reads none of it (RB10).",
+      "properties": {
+        "headers": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "query": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "routeDecision": {
+      "type": "object",
+      "description": "The decision the guard hands the handler (RB11 step 1): what was asked, at which scope, and the grant that satisfied it. For a list it names the permission that decided: the one held in any, and the last in all.",
+      "properties": {
+        "allowed": {
+          "const": true
+        },
+        "permission": {
+          "$ref": "https://contracts.aurumalpha.dev/rbac/model.schema.json#/$defs/permission"
+        },
+        "scope": {
+          "$ref": "https://contracts.aurumalpha.dev/rbac/model.schema.json#/$defs/scope"
+        },
+        "reason": {
+          "type": "object",
+          "properties": {
+            "role": {
+              "type": "string"
+            },
+            "scope": {
+              "$ref": "https://contracts.aurumalpha.dev/rbac/model.schema.json#/$defs/scope"
+            }
+          },
+          "required": [
+            "role",
+            "scope"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "allowed",
+        "permission",
+        "scope",
+        "reason"
+      ],
+      "additionalProperties": false
+    },
+    "headers": {
+      "type": "object",
+      "description": "The response headers that matter, by lower-case name. The value {request_id} means the same value as the body's request_id, which the service minted (040 OC2).",
+      "properties": {
+        "content-type": {
+          "const": "application/problem+json"
+        },
+        "cache-control": {
+          "const": "no-store"
+        },
+        "x-content-type-options": {
+          "const": "nosniff"
+        },
+        "x-request-id": {
+          "const": "{request_id}"
+        }
+      },
+      "required": [
+        "content-type",
+        "cache-control",
+        "x-content-type-options",
+        "x-request-id"
+      ],
+      "additionalProperties": false
+    },
+    "problem": {
+      "type": "object",
+      "description": "The refusal's problem+json body (050 HA3). 'type_slug' is what follows the product's base and a slash in 'type'. The register, contracts/http/problem-types.json, gives the slug its title and status. request_id is in every body and is not stated here, because the service mints it.",
+      "properties": {
+        "type_slug": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1
+        },
+        "status": {
+          "type": "integer",
+          "minimum": 400,
+          "maximum": 599
+        },
+        "detail": {
+          "type": "string",
+          "minLength": 1
+        },
+        "instance": {
+          "type": "string",
+          "pattern": "^/"
+        }
+      },
+      "required": [
+        "type_slug",
+        "title",
+        "status"
+      ],
+      "additionalProperties": false
+    },
+    "event": {
+      "type": "object",
+      "description": "The refusal event the guard records (080 AE3), as far as a case fixes it. The envelope members, the actor's address and the target's id are the binding's: a target's id is the digest of its type and display that each platform module derives the same way.",
+      "properties": {
+        "action": {
+          "$ref": "https://contracts.aurumalpha.dev/rbac/model.schema.json#/$defs/permission"
+        },
+        "outcome": {
+          "const": "failure"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1
+        },
+        "actor": {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "user"
+            },
+            "id": {
+              "$ref": "https://contracts.aurumalpha.dev/identifiers/primitives.schema.json#/$defs/publicId"
+            }
+          },
+          "required": [
+            "type",
+            "id"
+          ],
+          "additionalProperties": false
+        },
+        "target": {
+          "type": "object",
+          "properties": {
+            "type": {
+              "const": "route"
+            },
+            "display": {
+              "type": "string",
+              "pattern": "^[A-Z]+ /"
+            }
+          },
+          "required": [
+            "type",
+            "display"
+          ],
+          "additionalProperties": false
+        },
+        "decision": {
+          "$ref": "https://contracts.aurumalpha.dev/audit/event.schema.json#/$defs/decision"
+        }
+      },
+      "required": [
+        "action",
+        "outcome",
+        "reason",
+        "actor",
+        "target",
+        "decision"
+      ],
+      "additionalProperties": false
+    },
+    "admitted": {
+      "type": "object",
+      "description": "The guard lets the request through to the handler, hands it the decision, and records nothing.",
+      "properties": {
+        "admitted": {
+          "const": true
+        },
+        "decision": {
+          "$ref": "#/$defs/routeDecision"
+        },
+        "event": {
+          "type": "null"
+        }
+      },
+      "required": [
+        "admitted",
+        "decision",
+        "event"
+      ],
+      "additionalProperties": false
+    },
+    "refused": {
+      "type": "object",
+      "description": "The guard answers the request itself, and the handler does not run. 'denial' is the RB8 reason the decision carries, for the log and the event, never for the body. 'event' is null where no event is recorded. 'log' is the error line a refusal that could not be recorded writes, with that event inline (080 AE8). 'error' names a call the guard could not make, which is an error and not a refusal (RB1, RB8).",
+      "properties": {
+        "admitted": {
+          "const": false
+        },
+        "status": {
+          "type": "integer",
+          "minimum": 400,
+          "maximum": 599
+        },
+        "headers": {
+          "$ref": "#/$defs/headers"
+        },
+        "problem": {
+          "$ref": "#/$defs/problem"
+        },
+        "denial": {
+          "enum": [
+            "no_active_grant",
+            "permission_not_held",
+            "no_permissions_requested"
+          ]
+        },
+        "error": {
+          "const": "undeclared_permission"
+        },
+        "event": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/event"
+            }
+          ]
+        },
+        "log": {
+          "type": "object",
+          "properties": {
+            "level": {
+              "const": "error"
+            },
+            "event": {
+              "$ref": "#/$defs/event"
+            }
+          },
+          "required": [
+            "level",
+            "event"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "admitted",
+        "status",
+        "headers",
+        "problem",
+        "event"
+      ],
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "description": "A refusal carries a denial, and an error carries none.",
+          "oneOf": [
+            {
+              "required": [
+                "denial"
+              ],
+              "not": {
+                "required": [
+                  "error"
+                ]
+              }
+            },
+            {
+              "required": [
+                "error"
+              ],
+              "not": {
+                "required": [
+                  "denial"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "case": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$",
+          "description": "The case's name. Each binding names it in one test of its own."
+        },
+        "requires": {
+          "$ref": "#/$defs/requirement"
+        },
+        "session": {
+          "$ref": "#/$defs/session"
+        },
+        "request": {
+          "$ref": "#/$defs/request"
+        },
+        "recorder": {
+          "enum": [
+            "works",
+            "fails"
+          ],
+          "description": "Whether the audit recorder accepts an event. One that fails refuses every write."
+        },
+        "expect": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/admitted"
+            },
+            {
+              "$ref": "#/$defs/refused"
+            }
+          ]
+        },
+        "note": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "id",
+        "requires",
+        "session",
+        "recorder",
+        "expect",
+        "note"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

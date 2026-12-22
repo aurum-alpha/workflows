@@ -35,6 +35,15 @@ tool proves each fixture is loadable and every case is well-formed, and that
 every declared permission in the RBAC fixture is `resource.action` (070 RB2),
 so a truncated copy fails here rather than silently covering a different set.
 
+contracts/rbac/guard.json is the corpus of the route guard (070 RB11 step 1),
+and each platform module runs it against each binding's guard. This tool
+validates the whole file against contracts/rbac/guard.schema.json, then checks
+what that schema cannot express: every role names declared permissions and
+conditions, every case names a declared role and declared permissions (except
+the case that expects the error undeclared_permission), a refusal's problem
+type agrees with the register, and each event is recorded under the permission
+that refused, with the case's denial, the fixture's actor and the route.
+
 contracts/http/problem-types.json is the register of problem types a standard
 pins (050 HA3). This tool proves each entry is well-formed, each slug is listed
 once, no entry names a host, and every slug the platform vocabulary carries is
@@ -66,7 +75,9 @@ check-corpus-coverage.
 
 --self-test runs the checker against tools/testdata/contract-conformance,
 including a schema whose $ref names a file that is not there. That fixture
-is what fails if the $ref walk stops walking.
+is what fails if the $ref walk stops walking. It also runs the guard corpus
+checks over this catalog's own contracts/rbac/guard.json, and over three
+copies of it each carrying one fault the schema cannot see.
 
 Run:  tools/check-contract-conformance [--root DIR] [--contracts DIR]
       tools/check-contract-conformance --self-test
@@ -109,6 +120,8 @@ ENTITLEMENTS_OPS = {
 CATALOG_SCHEMA_ID = "https://contracts.aurumalpha.dev/billing/catalog.schema.json"
 SUBSCRIPTION_SCHEMA_ID = "https://contracts.aurumalpha.dev/billing/subscription.schema.json"
 ADMISSION_SCHEMA_ID = "https://contracts.aurumalpha.dev/json-document-storage/admission.schema.json"
+GUARD_CORPUS = pathlib.Path("rbac") / "guard.json"
+GUARD_SCHEMA_ID = "https://contracts.aurumalpha.dev/rbac/guard.schema.json"
 
 PROBLEM_REGISTER = pathlib.Path("http") / "problem-types.json"
 VOCABULARY = pathlib.Path("platform") / "vocabulary.json"
@@ -159,7 +172,7 @@ def find_contracts(root: pathlib.Path, explicit: pathlib.Path | None) -> pathlib
     if (
         any(candidate.glob("*/corpus.json"))
         or any(candidate.rglob("*.schema.json"))
-        or any((candidate / rel).is_file() for rel in ("rbac/decisions.json", "billing/entitlements.json"))
+        or any((candidate / rel).is_file() for rel in ("rbac/decisions.json", "rbac/guard.json", "billing/entitlements.json"))
     ):
         return candidate
     return None
@@ -1060,6 +1073,119 @@ def run_rbac_structure(contracts: pathlib.Path) -> list[str]:
     return findings
 
 
+def run_rbac_guard(contracts: pathlib.Path, registry) -> list[str]:
+    """070 RB11 step 1's corpus: the file against its own schema, then the
+    cross-references a schema cannot state."""
+    path = contracts / GUARD_CORPUS
+    if not path.is_file():
+        return []
+    data = load_json(path)
+    if not (contracts / "rbac" / "guard.schema.json").is_file():
+        return [f"{GUARD_CORPUS}: carried without rbac/guard.schema.json, the schema that judges it"]
+    findings = [f"{GUARD_CORPUS}: {message}" for message in schema_errors(registry, GUARD_SCHEMA_ID, data)]
+    if findings:
+        return findings
+    register_path = contracts / PROBLEM_REGISTER
+    register = load_json(register_path) if register_path.is_file() else None
+    by_slug = (
+        {e["slug"]: e for e in register.get("types", []) if isinstance(e, dict) and isinstance(e.get("slug"), str)}
+        if isinstance(register, dict)
+        else None
+    )
+    return guard_findings(data, by_slug)
+
+
+def guard_findings(data: dict, by_slug: dict | None) -> list[str]:
+    """What guard.schema.json cannot express. `by_slug` is the problem type
+    register by slug, or None where the contracts tree carries none."""
+    rel = GUARD_CORPUS.as_posix()
+    findings: list[str] = []
+    fixture = data["fixture"]
+    declared = set(fixture["permissions"])
+    conditions = {(c["resource"], c["name"]) for c in fixture["conditions"]}
+    roles = {}
+    for role in fixture["roles"]:
+        roles[role["name"]] = role
+        for permission in role["permissions"]:
+            if permission not in declared:
+                findings.append(f"{rel}: role {role['name']} holds {permission}, which the fixture does not declare (RB3)")
+        for permission, groups in (role.get("conditions") or {}).items():
+            if permission not in role["permissions"]:
+                findings.append(f"{rel}: role {role['name']} puts conditions on {permission}, which it does not hold (RB3)")
+            resource = permission.split(".", 1)[0]
+            for group in groups:
+                for reference in group:
+                    name = reference if isinstance(reference, str) else reference.get("name")
+                    if (resource, name) not in conditions:
+                        findings.append(f"{rel}: role {role['name']} names {name} on {permission}, and no {resource} condition is declared by that name (RB11)")
+    actor = fixture["actor"]["id"]
+    route = fixture["route"]
+    display = f"{route['method']} {route['pattern']}"
+    members = set(fixture["envelope_members"])
+    for case in data["cases"]:
+        cid = case["id"]
+        required = case["requires"]["permissions"]
+        expect = case["expect"]
+        grant = case["session"]["active_grant"]
+        undeclared = [p for p in required if p not in declared]
+        if expect.get("error") == "undeclared_permission":
+            if not undeclared:
+                findings.append(f"{cid}: expects undeclared_permission, and every permission it requires is declared")
+        elif undeclared:
+            findings.append(f"{cid}: requires {', '.join(undeclared)}, which the fixture does not declare")
+        if grant is not None and grant["role"] not in roles:
+            findings.append(f"{cid}: acts in role {grant['role']}, which the fixture does not declare")
+        if expect["admitted"]:
+            decision = expect["decision"]
+            if grant is None or case["session"]["actor"] != "authenticated":
+                findings.append(f"{cid}: is admitted with no active grant or no actor")
+            else:
+                if decision["permission"] not in required:
+                    findings.append(f"{cid}: the decision names {decision['permission']}, which the route does not require")
+                if decision["reason"]["role"] != grant["role"] or decision["scope"] != grant["scope"]:
+                    findings.append(f"{cid}: the decision is not made in the active grant's role at its scope (RB10)")
+            continue
+        problem = expect["problem"]
+        if problem["status"] != expect["status"]:
+            findings.append(f"{cid}: answers {expect['status']} with a problem whose status is {problem['status']}")
+        stated = {"type" if key == "type_slug" else key for key in problem} | {"request_id"}
+        if not stated <= members:
+            findings.append(f"{cid}: the problem states {', '.join(sorted(stated - members))}, which envelope_members does not list")
+        if by_slug is not None:
+            entry = by_slug.get(problem["type_slug"])
+            if entry is None:
+                findings.append(f"{cid}: type slug {problem['type_slug']} is not in {PROBLEM_REGISTER}")
+            elif entry.get("title") != problem["title"] or entry.get("status") != problem["status"]:
+                findings.append(
+                    f"{cid}: type slug {problem['type_slug']} is {problem['status']} {problem['title']!r} here, "
+                    f"and {entry.get('status')} {entry.get('title')!r} in {PROBLEM_REGISTER}"
+                )
+        recorded = [("event", expect["event"])] + ([("log.event", expect["log"]["event"])] if "log" in expect else [])
+        for where, event in recorded:
+            if event is None:
+                continue
+            permission = event["decision"]["permission"]
+            if event["action"] != permission:
+                findings.append(f"{cid}: {where} action is {event['action']}, not the permission that refused, {permission} (AE3)")
+            if permission not in required:
+                findings.append(f"{cid}: {where} is recorded under {permission}, which the route does not require")
+            if not (event["reason"] == event["decision"].get("denial") == expect.get("denial")):
+                findings.append(f"{cid}: {where} reason, decision denial and the case's denial disagree")
+            if case["session"]["actor"] != "authenticated" or event["actor"]["id"] != actor:
+                findings.append(f"{cid}: {where} names an actor the session does not carry")
+            if event["target"]["display"] != display:
+                findings.append(f"{cid}: {where} target is {event['target']['display']!r}, not the route {display!r}")
+            if grant is None and "scope" in event["decision"]:
+                findings.append(f"{cid}: {where} names a scope for a session that acts in no grant")
+            if grant is not None and event["decision"].get("scope") != grant["scope"]:
+                findings.append(f"{cid}: {where} is not decided at the active grant's scope (RB10)")
+        if expect["event"] is not None and case["recorder"] == "fails":
+            findings.append(f"{cid}: records an event with a recorder that fails")
+        if "log" in expect and (case["recorder"] != "fails" or expect["status"] != 500):
+            findings.append(f"{cid}: logs an unrecorded refusal, and is not a 500 with a recorder that fails (AE8)")
+    return [f if f.startswith(rel) else f"{rel}: {f}" for f in findings]
+
+
 def catalog_integrity(catalog: dict, path: pathlib.Path) -> list[str]:
     findings: list[str] = []
     caps = [c["id"] for c in catalog.get("capabilities") or [] if isinstance(c, dict) and isinstance(c.get("id"), str)]
@@ -1211,6 +1337,9 @@ def run_all(contracts: pathlib.Path, root: pathlib.Path | None = None) -> tuple[
     if (contracts / "rbac" / "decisions.json").is_file():
         findings.extend(run_rbac_structure(contracts))
         fixtures.append("rbac/decisions.json")
+    if (contracts / GUARD_CORPUS).is_file():
+        findings.extend(run_rbac_guard(contracts, registry))
+        fixtures.append(GUARD_CORPUS.as_posix())
     if (contracts / "billing" / "entitlements.json").is_file():
         findings.extend(run_entitlements_fixture(contracts, registry))
         fixtures.append("billing/entitlements.json")
@@ -1221,7 +1350,7 @@ def run_all(contracts: pathlib.Path, root: pathlib.Path | None = None) -> tuple[
     schema_n = sum(1 for _ in contracts.rglob("*.schema.json"))
     summary = f"ok  {schema_n} schema(s) parse and resolve; {total} schema-decided cases under {contracts}"
     if fixtures:
-        summary += f"; fixtures {' and '.join(fixtures)} loadable"
+        summary += f"; fixtures {', '.join(fixtures)} loadable"
     if root is not None:
         summary += f"; {files} repository file(s) validated"
     return findings, summary
@@ -1234,6 +1363,43 @@ def report(findings: list[str], ok_line: str) -> int:
     for finding in findings:
         print(f"fail  {finding}", file=sys.stderr)
     return 1
+
+
+def guard_self_test() -> list[str]:
+    """The catalog's own guard corpus passes the cross-reference checks, and
+    each of three faults the schema cannot see is reported."""
+    contracts = HERE.parent / "contracts"
+    if not (contracts / GUARD_CORPUS).is_file():
+        return [f"the guard corpus is missing at {contracts / GUARD_CORPUS}"]
+    data = load_json(contracts / GUARD_CORPUS)
+    register = load_json(contracts / PROBLEM_REGISTER)
+    by_slug = {e["slug"]: e for e in register["types"]}
+    failures = [f"the guard corpus was refused: {finding}" for finding in guard_findings(data, by_slug)]
+
+    def refused_case(corpus: dict) -> dict:
+        return next(c for c in corpus["cases"] if not c["expect"]["admitted"] and c["expect"]["event"] is not None)
+
+    def wrong_status(corpus: dict) -> None:
+        refused_case(corpus)["expect"]["problem"]["status"] = 404
+        refused_case(corpus)["expect"]["status"] = 404
+
+    def undeclared(corpus: dict) -> None:
+        corpus["cases"][0]["requires"]["permissions"] = ["invoice.export"]
+
+    def wrong_action(corpus: dict) -> None:
+        refused_case(corpus)["expect"]["event"]["action"] = "invoice.read"
+
+    for mutate, expected in (
+        (wrong_status, "type slug forbidden is 404 'Forbidden' here, and 403 'Forbidden'"),
+        (undeclared, "requires invoice.export, which the fixture does not declare"),
+        (wrong_action, "event action is invoice.read, not the permission that refused"),
+    ):
+        broken = json.loads(json.dumps(data))
+        mutate(broken)
+        found = guard_findings(broken, by_slug)
+        if not any(expected in finding for finding in found):
+            failures.append(f"the guard corpus check did not report {expected!r} (got {found or ['no findings']})")
+    return failures
 
 
 def self_test() -> int:
@@ -1313,6 +1479,8 @@ def self_test() -> int:
         failures.append(f"pinned-title fixture refused an about:blank the register lists (got {title})")
     if any("right-title-and-status" in finding or "a-service-s-own-slug" in finding for finding in title):
         failures.append(f"pinned-title fixture refused a case the register admits (got {title})")
+
+    failures.extend(guard_self_test())
 
     if failures:
         for failure in failures:

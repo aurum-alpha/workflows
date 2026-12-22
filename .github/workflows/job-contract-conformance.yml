@@ -7,13 +7,14 @@ name: contract-conformance
 # vendors, as each corpus's judged_by map states it: instances validated against the
 # named schema, the runner checks the corpus names applied, and the verdict
 # compared with the case's own. It proves decisions.json and entitlements.json
-# are fixtures a runner can load; each platform module still executes check()
-# itself, and each product that answers for billing still executes
-# entitlementsFor() itself. It validates every repository file a schema names
-# in x-repository-file. A part judged by running an implementation needs a
-# live stack and is the product suite's. A repository that vendors no
-# contract passes. --self-test is the catalog's own proof that a broken $ref
-# is a finding.
+# are fixtures a runner can load, and holds rbac/guard.json to its schema and
+# to the problem type register; each platform module still executes check()
+# and runs the guard corpus itself, and each product that answers for billing
+# still executes entitlementsFor() itself. It validates every repository file
+# a schema names in x-repository-file. A part judged by running an
+# implementation needs a live stack and is the product suite's. A repository
+# that vendors no contract passes. --self-test is the catalog's own proof that
+# a broken $ref is a finding.
 
 on:
   workflow_call:

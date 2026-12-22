@@ -401,6 +401,9 @@ identifiers are all snake_case already. One spelling therefore covers a
 service's database, its log lines, its events and its API. Deviating on
 this one surface is what would need the argument.
 
+**One key starts with an underscore, and it is `_meta`** (HA10). No field name
+starts with one, in a request or in a response.
+
 **The rule binds the bytes, never the identifier in source code**. A Go
 server writes `CreatedAt string` with `json:"created_at"`: the field
 follows
@@ -492,6 +495,61 @@ upstreams answer prose and no code. The adapter that calls such an upstream
 reads its text in one place, and maps it to a type of the service's own. The
 upstream's words reach a caller only as `detail`.
 
+### HA10. A saved record says which required values it lacks
+
+Kind: **convention**
+
+A product can start to require a value after records without it are saved. A
+client that loads such a record sees an empty value. An optional field is
+empty in the same way, so the client cannot tell the two apart. Only the
+server knows, and it says so in the record.
+
+**A response that carries one saved record for editing carries `_meta`.** The
+shape is
+[`contracts/records/record.schema.json`](../contracts/records/record.schema.json):
+
+```json
+{
+  "id": "sub_8fK2mQ7xW3pLzR",
+  "billing_contact": null,
+  "_meta": {
+    "missing": [{ "field": "billing_contact", "rule": "required" }]
+  }
+}
+```
+
+**`_meta` holds what the server says about the record.** Every other key is a
+field of the record. HA8 keeps the underscore for this one key, so a field
+called `missing` stays a field. A new statement about the record is a new
+member of `_meta`, never a second reserved key. A client ignores a member of
+`_meta` it does not know.
+
+**`missing` lists each required value the saved record lacks.** It is always
+present, and it is empty when the record lacks none. An empty field that is
+not in the list is optional.
+
+**Each entry is a code, and carries no prose.** `field` is the key as the
+record spells it. `rule` is the code that `errors[].rule` carries when the
+save is refused (HA9). The client writes the sentence.
+
+**The list comes from the rule that refuses the save.** One function answers
+both questions. A second list, kept by hand, disagrees with the refusal the
+first time one of them changes. The person then fills in every field the form
+names, and the save is still refused.
+
+**The list is for the caller who reads the record.** A value that caller
+cannot set now is not in it. A caller who can only read the record gets an
+empty list.
+
+**The column stays nullable while saved records lack the value.** The absent
+case is real, as [`025-structured-data.md`](025-structured-data.md) SD10 asks.
+The server requires the value on each save. A default that nobody chose is
+not written to fill the gap. It hides the missing value from the person who
+knows it.
+
+A list of records does not carry `_meta` on each item, unless the client edits
+an item in place.
+
 ## The artifacts
 
 Per PC3, under [`contracts/http/`](../contracts/http/):
@@ -509,6 +567,15 @@ Per PC3, under [`contracts/http/`](../contracts/http/):
   repeats. A `429` carries `Retry-After`. An unknown route answers
   problem+json rather than a framework's HTML error page. Every type a
   service answers is pinned or declared, with the declared status and title.
+
+HA10's artifacts are under [`contracts/records/`](../contracts/records/). A
+product that serves no record for editing then has no case to answer.
+
+- **`record.schema.json`**: a saved record with its `_meta`.
+- **`corpus.json`**: validity cases for the shape, and behavioural cases for
+  the server. The save is refused for exactly what `missing` names. The
+  client's cases are there too, for
+  [`090-web-client.md`](090-web-client.md) WC9.
 
 ## Decisions
 
@@ -558,6 +625,19 @@ Per PC3, under [`contracts/http/`](../contracts/http/):
 - **Deleting the entry of a type the service no longer answers.** The slug
   would then be free. A caller, a dashboard or a runbook that still holds
   the code would read the new failure as the old one.
+- **JSON:API for HA10.** It has a `meta` member, and it wraps every resource in
+  its own envelope with its own media type. Every response would change to
+  carry one list.
+- **HAL for HA10.** It reserves `_links` and `_embedded` beside the fields,
+  which is the form `_meta` takes. It says nothing about a missing value.
+- **The `required` keyword of the JSON Schema a service publishes.** It says
+  what a type requires. It does not say what this record lacks, or what this
+  caller can set. The client would run the server's rules a second time.
+- **`missing` as a key of its own beside the fields.** A record can have a field
+  of that name. A second statement about the record would need a second
+  reserved name.
+- **An empty value read as a missing one.** An optional field is empty in the
+  same way. The form would ask for a value nobody needs.
 - **The types as an enum in the OpenAPI document alone.** That document's
   path is each repository's own, so no gate can find it (PC7). An enum
   also has no place for a status, a title or a retired mark.

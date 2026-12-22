@@ -1,0 +1,87 @@
+---
+// Standards: the definition and enforcement state of every standard in one
+// table, then the charter (designs/999-standards-site.md, "The pages").
+import { getEntry, render } from "astro:content";
+import Page from "../../layouts/Page.astro";
+import TierBar from "../../components/TierBar.astro";
+import { loadModel, pageFor, rootOf } from "../../lib/model.mjs";
+import { TIERS, definition, rowsOf, tierCounts } from "../../lib/state.mjs";
+import { Badge } from "@aurum-alpha/design/website";
+import { definitionMark, tierMark } from "../../lib/marks.mjs";
+
+const model = loadModel();
+const base = import.meta.env.BASE_URL;
+const root = rootOf(base);
+const charter = await getEntry("documents", "README.md");
+const { Content } = await render(charter);
+
+const documents = [
+  { label: "The charter", prefix: "D", number: null, document: "README.md", href: pageFor(model, "README.md", base), state: "written" },
+  ...model.standards.map((s) => ({
+    label: s.title,
+    prefix: s.prefix,
+    number: s.number,
+    document: s.document,
+    href: pageFor(model, s.document, base),
+    state: definition(model, s),
+  })),
+  ...model.capabilities
+    .filter((c) => !c.document)
+    .map((c) => ({ label: c.name, prefix: null, number: null, document: null, href: null, state: "listed" })),
+];
+
+const ledger = (document, extra = "") =>
+  `${root}ledger/?document=${encodeURIComponent(document)}${extra}`;
+---
+<Page title="Standards" wide>
+  <section class="state">
+    <h1>The standards and the state of every rule</h1>
+    <p>
+      Each standard's rules by enforcement tier, measured from the{" "}
+      <a href={`${root}ledger/`}>ledger</a> at this commit. A rule that is
+      review only has no gate yet. The table does not reduce a standard to one
+      word, because the unenforced rule is the fact it exists to show.
+    </p>
+    <table class="state-table">
+      <thead>
+        <tr>
+          <th scope="col">#</th>
+          <th scope="col">Prefix</th>
+          <th scope="col">Document</th>
+          <th scope="col">Definition</th>
+          <th scope="col">Rows by tier</th>
+          {TIERS.map((tier) => <th scope="col" class="num"><Badge {...tierMark(tier)}>{tier}</Badge></th>)}
+          <th scope="col" class="num">Requirements, review only</th>
+        </tr>
+      </thead>
+      <tbody>
+        {documents.map((d) => {
+          const rows = d.document ? rowsOf(model, d.document) : [];
+          const review = rows.filter((r) => r.tier === "review only" && r.kind.startsWith("requirement"));
+          return (
+            <tr>
+              <td>{d.number ?? "—"}</td>
+              <td>{d.prefix ?? "—"}</td>
+              <td>{d.href ? <a href={d.href}>{d.label}</a> : d.label}</td>
+              <td><Badge {...definitionMark(d.state)}>{d.state}</Badge></td>
+              <td class="bar-cell"><TierBar rows={rows} /></td>
+              {tierCounts(rows).map((c) => (
+                <td class="num">
+                  {c.count ? <a href={ledger(d.document, `&tier=${encodeURIComponent(c.tier)}`)}>{c.count}</a> : "·"}
+                </td>
+              ))}
+              <td class="num">
+                {review.length
+                  ? <a href={ledger(d.document, "&kind=requirement&tier=review%20only")}>{review.length}</a>
+                  : "·"}
+              </td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+  </section>
+  <article class="document aa-prose">
+    <Content />
+  </article>
+</Page>

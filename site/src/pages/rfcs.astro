@@ -22,11 +22,11 @@ const caseHref = (c) => {
   return `${root}contracts/${contractName(contract)}/#${caseAnchor(c.id)}`;
 };
 ---
-<Page title="RFC index">
-  <h1>RFC index</h1>
+<Page title="RFC Index">
+  <h1>RFC Index</h1>
   <p>
-    Every RFC section a corpus case names in its <code>rfc</code> list, with
-    the cases that assert it.
+    Every RFC section that a conformance test case names in its
+    <code>rfc</code> list, with the cases that verify it.
   </p>
   {rfcs.length ? null : <p class="muted">No case names an RFC.</p>}
   {rfcs.map((rfc) => (

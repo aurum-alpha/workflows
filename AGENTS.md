@@ -225,6 +225,27 @@ reference. Link the issue in the body of the pull request. A *closing keyword*
 makes GitHub close the issue when the pull request merges. Use one only when
 the pull request completes the work.
 
+**The code and the documents name no issue.** The branch, the commit message
+and the pull request carry the issue reference. `git blame` leads from a line
+to its commit, and the commit leads to its pull request and its issue. Code,
+comments, tests, log messages, schemas, API descriptions and documents
+therefore contain no issue number and no pull request number.
+
+A number does not state the reason for the code, so the reader has to leave
+the repository to understand one line. The number also breaks. Work can move
+to another tracker, and a copy of the repository can go to a new owner. In
+both cases the number refers to a different issue, or to nothing.
+
+**A comment states its own reason.** It names the rule, the constraint, the
+case that the code guards, or the alternative that failed. A reader understands
+the line without opening the tracker. A comment that only cites an issue
+explains nothing, and a reviewer refuses it.
+
+A reference that is already in a file is removed when the code around it
+changes. A change never adds one. A changelog keeps its references, because a
+changelog is history. An applied migration keeps them too, because nobody edits
+an applied migration.
+
 ### 3. The Docs Win, and a Correction Lands in the Docs
 
 When the code and the governing documents disagree, **the documents are right
@@ -517,7 +538,7 @@ The checker cannot prove everything, so a reviewer has to answer the remaining
 questions. The reviewer asks whether the work queue is honoured, whether the
 approval gate is respected, and whether each correction was made in the
 documents. The reviewer also asks whether a built design was updated to match
-its code.
+its code, and whether the change adds an issue or pull request number.
 
 The gate runs in each repository's own CI, so a repository adopts it by calling
 the job. A repository that still has violations states that through the job's

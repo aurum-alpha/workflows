@@ -279,6 +279,7 @@ These rules are from [`../AGENTS.md`](../AGENTS.md).
 | A8 | The human approval gate is honoured | requirement | No checker enforces this rule. Who approved an action resists a checker, because the conversation records it and the repository does not. `AGENTS.md` names this as a review question. | **review only** |
 | A9 | Docs win over code, and a correction lands in the docs | convention | No checker enforces this rule. Whether a correction belongs in a document resists a checker, because it is a judgment. `AGENTS.md` names this as a review question. | **review only** |
 | A10 | Agent guidance states no count of findings, errors, warnings or failures | convention | `check-agent-docs` A6 | gated¹ |
+| A11 | The code and the documents name no issue, and a comment states its own reason | convention | No checker enforces this rule. Whether a comment states its reason resists a checker, because it is a judgment. A reference that is already in a file waits for the code around it to change. `AGENTS.md` names this as a review question. | **review only** |
 
 ## Platform Standard
 

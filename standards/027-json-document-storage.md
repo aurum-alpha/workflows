@@ -1,6 +1,6 @@
-# JSON document storage: the relational JSON column first, when a document database is admitted beside it, and which structured-data rules transfer
+# JSON Document Storage: The Relational JSON Column First, When a Document Database Is Admitted Beside It, and Which Structured-Data Rules Transfer
 
-## Why this exists
+## Why This Exists
 
 A JSON document database stores each record as one document instead of as rows
 in related tables. It is easier to start with than a relational database,
@@ -21,364 +21,449 @@ the JSON column the default. A document database is an exception, and the
 product must state the reason for it. This combination is called the *hybrid
 model*.
 
-## The rules
+## The Rules
 
-### DS1. The relational store is the system of record, and a document store is admitted by declaration
+### DS1. The Relational Store Is the System of Record, and a Document Store Is Admitted by Declaration
 
 Kind: **trade-off**
 
-**Every entity the product owns has its authoritative row in the relational
-store. A document store is admitted only for data that is a document by
-nature, and only after the JSON column has been found insufficient. It is
-never admitted for anything whose integrity a relational constraint
-governs**. A document store holds no foreign key, no uniqueness that survives
-a race, and no check on a money field. It holds no transaction across an
-arbitrary set of documents. Data that needs any of those is rows under 025
-SD10, whatever shape the code finds convenient.
+**Every entity that the product owns has its authoritative row in the
+relational store.**
 
-*A document by nature* means the unit is read and written whole, and its
-shape is decided per document rather than per collection. Examples are a
-form a user designed, a payload a provider sent, a page a renderer assembled.
-No other entity holds a reference into its interior. That is the test SD10
-already states for the JSON column, so the column is the first answer. The
-column is one row, one `jsonb` value, queried with SQL/JSON path under SD1,
-inside the row's transaction and isolation predicate, in the row's backup.
-SQL/JSON path is part of ISO/IEC 9075 and every engine SD7 admits implements
-it, which is PC2's case for the column as the first answer.
+A document store is admitted only for data that is a document by nature. It is
+admitted only after the JSON column has been found insufficient. It is never
+admitted for data whose integrity a relational constraint governs.
 
-A document database is admitted only when the column fails one of three
-tests, and the admission
-([`admission.schema.json`](../contracts/json-document-storage/admission.schema.json))
-names which test and which engine class. "A document store" without saying
-which kind leaves the choice to whoever builds the feature.
-[The hybrid model](#the-hybrid-model-the-json-column-or-a-document-database)
-below says which engine each test usually leads to:
+A document store lacks four things that a relational database has:
+
+- It has no foreign key.
+- It has no uniqueness that survives a race between two writes.
+- It has no check on a money field.
+- It has no transaction across an arbitrary set of documents.
+
+Data that needs any of these is stored as rows under 025 SD10, whatever
+structure is convenient for the code.
+
+*A document by nature* has two properties. It is read and written as a whole,
+and its structure is decided for each document rather than for the whole
+collection. Examples are a form that a user designed, a payload that a provider
+sent, and a page that a renderer assembled. In addition, no other entity holds
+a reference to anything inside it.
+
+SD10 already states that test for the JSON column, so the column is the first
+answer. The column is one `jsonb` value in one row, and SQL/JSON path queries
+it under SD1. It is inside the row's transaction, the row's isolation predicate
+and the row's backup. SQL/JSON path is part of ISO/IEC 9075, and every engine
+that SD7 admits implements it. PC2 prefers a published standard, which is a
+further reason to try the column first.
+
+A document database is admitted only when the column fails one of three tests.
+The *admission* is the declaration that admits the store
+([`admission.schema.json`](../contracts/json-document-storage/admission.schema.json)).
+It names the test that the column failed, and the class of engine. A statement
+that says only "a document store" leaves the choice of engine to whoever builds
+the feature. [The hybrid
+model](#the-hybrid-model-the-json-column-or-a-document-database) below states
+which engine each test usually leads to:
 
 | Test | The column is insufficient when | Typical role |
 |---|---|---|
-| `query_shape` | The product filters, sorts, ranks or aggregates *inside* the documents in ways the relational engine's JSON indexing cannot serve: relevance, faceting, geospatial ranking over a user-authored shape. | derived (a search index) |
-| `scale` | The collection's volume or write rate measurably degrades the transactional rows it sits beside, and the documents relate to nothing but their owner. The declaration states the number. | primary (an archive) |
-| `derivedness` | The data is a projection of many rows into one read-optimised shape, rebuilt from them, read far more than written, and the projection's cost is what the column cannot amortise. | derived (a read model) |
+| `query_shape` | The product filters, sorts, ranks or aggregates *inside* the documents, in ways that the relational engine's JSON indexing cannot serve. Examples are relevance, faceting, and geospatial ranking over a structure that a user designed. | derived (a search index) |
+| `scale` | The collection's volume or write rate measurably slows the transactional rows beside it, and the documents relate to nothing except their owner. The declaration states the number. | primary (an archive) |
+| `derivedness` | The data is a projection, which means that it is computed from many rows into one structure that is optimised for reading. It is rebuilt from those rows, and it is read far more often than it is written. The column cannot recover the cost of the projection. | derived (a read model) |
 
 The admission is `document-store-admission.json` at the service's root
-([`000-platform.md`](000-platform.md) PC7), validated against the schema, and
-the rest of this document binds to it. It states
-role, engine, collections with their schemas and indexes, rebuild job, backup
-posture. **A document store with no admission is not admitted**, in the sense
-057 JB3 gives an undeclared job. A store nobody declared is a store nobody
-decided.
+([`000-platform.md`](000-platform.md) PC7). It is validated against the schema,
+and the rest of this document applies to it. It states the role, the engine,
+the collections with their schemas and indexes, the rebuild job, and how the
+store is backed up.
 
-Two of the three tests carry a number. `scale` is stated in the admission as
-the collection's size and write rate, and what they did to the table beside
-them. "It will be big" is a forecast and not a test. `derivedness` is stated
-as the read-to-write ratio and the cost of the join the projection replaces.
-`query_shape` is stated as the query the column could not serve, committed as
-the text DS3 requires. A reviewer can then try it against the column and
-agree.
+**A document store without an admission is not admitted.** 057 JB3 treats an
+undeclared job in the same way. When nobody declared a store, nobody decided to
+use it.
+
+The admission states evidence for the test that the column failed. Two of the
+three tests need a number, and the third needs a query:
+
+- **`scale`** is stated as the size and the write rate of the collection, and
+  what they did to the table beside it. "It will be big" is a forecast and not
+  a test.
+- **`derivedness`** is stated as the ratio of reads to writes, and the cost of
+  the join that the projection replaces.
+- **`query_shape`** is stated as the query that the column could not serve,
+  committed as the text that DS3 requires. A reviewer can then try the query
+  against the column and agree.
 
 A cache is a different kind of stateful server under
-[`000-platform.md`](000-platform.md#terms), with different loss semantics,
-and is not a document store under this document.
+[`000-platform.md`](000-platform.md#terms), and losing its contents has
+different consequences. It is not a document store under this document.
 
-### DS2. A document store is derived or primary, and most are derived
+### DS2. A Document Store Is Derived or Primary, and Most Are Derived
 
 Kind: **trade-off**
 
-**Every admitted store is declared in one of two roles, and the role decides
-whether its loss is an incident or an inconvenience.**
+**Every admitted store is declared in one of two roles.** The role decides
+whether the loss of the store is an incident or an inconvenience.
 
 | Role | What it is | Can be lost | Backup | Rebuilt by |
 |---|---|---|---|---|
-| `derived` | A projection of the system of record: a search index, a read model, a denormalised view. Every document can be recomputed from rows that still exist. | Yes. Its recovery is its rebuild. | None, by declaration ([`028-backup-and-recovery.md`](028-backup-and-recovery.md) reads the field). | A job (DS8). |
-| `primary` | The only copy of what it holds. Nothing in the product can recompute it. | No. It is a database in every sense of 025 and of 028. | Required, declared under 028. | Nothing; that is the definition. |
+| `derived` | A projection of the system of record, such as a search index, a read model or a denormalised view. Every document can be computed again from rows that still exist. | Yes. Its recovery is its rebuild. | None, by declaration ([`028-backup-and-recovery.md`](028-backup-and-recovery.md) reads the field). | A job (DS8). |
+| `primary` | The only copy of what it holds. Nothing in the product can compute it again. | No. It is a database in every sense of 025 and of 028. | Required, and declared under 028. | Nothing. That is the definition of the role. |
 
-**A store is `primary` only when it holds data with no relational integrity to
-lose (DS1) that cannot be reproduced**. Examples are a user-authored form
-definition, and an archive of provider payloads the provider will not
-resend. A search index, a pre-joined read model, a materialised report:
-derived, however expensive the rebuild, because the rows exist. **A store
-declared `derived` whose rebuild cannot in fact reproduce it is a `primary`
-store that was misdeclared and is not being backed up**.
+**A store is `primary` only when two conditions are true.** Its data has no
+relational integrity to lose (DS1), and the data cannot be reproduced. Examples
+are a form definition that a user wrote, and an archive of payloads that the
+provider will not send again.
 
-A derived store has exactly one writer, the projection job (DS8). A server
-never writes a derived document directly. A write that bypasses the
-projection is one the rebuild will not reproduce, which makes the store
+A search index, a read model with joins computed in advance, and a materialised
+report are all derived. They are derived however expensive the rebuild is,
+because the rows exist.
+
+**A store that is declared `derived` is misdeclared when its rebuild cannot in
+fact reproduce it.** Such a store is `primary`. Because of the wrong
+declaration, nothing backs it up.
+
+A derived store has exactly one writer, which is the projection job (DS8). A
+server never writes a derived document directly. The rebuild does not reproduce
+a write that bypasses the projection. Such a write therefore makes the store
 primary by accident.
 
-### DS3. Which structured-data rules transfer, and which do not
+### DS3. Which Structured-Data Rules Transfer, and Which Do Not
 
 Kind: **convention**
 
-[`025-structured-data.md`](025-structured-data.md) says its rules do not
-transfer to a document store by analogy. This rule says which transfer, by
-argument. It says which are left behind because the property they protect
-does not exist here:
+[`025-structured-data.md`](025-structured-data.md) says that its rules do not
+transfer to a document store by analogy. This rule therefore considers each one
+separately. It states which rules transfer, with the reason. It also states
+which rules do not transfer, because the property that they protect does not
+exist in a document store:
 
 | 025 rule | Here | Why |
 |---|---|---|
-| SD1, the query is authored text | **Transfers in its reasoning.** The query is written in the engine's own language (a query document, a search DSL body, a path expression), committed as text, bound to values through the driver, and read in review as it will run. No object-document mapper writes it at runtime; a thin mapper from document to language type is admitted, as SD1 admits a row mapper. | The review, debugging and profiling surface is the query; and operator injection through a document engine's query language is injection: a value never enters a query by string assembly, and an untrusted key never becomes an operator. |
-| SD1, the paging query | **Transfers verbatim.** A cursor is `id > $cursor ORDER BY id LIMIT n` on the UUIDv7 id (DS4). A skip count serves a page-number endpoint alone, within HA4's depth limit. | A skip is linear in what it skips and unstable under writes, in any engine. |
-| SD2, an ordered `.sql` file | **Does not transfer.** There is no DDL, so there is no ordered history of it; DS6 and DS7 do what a migration did. | The artifact SD2 binds does not exist. |
-| SD3, the migrate image and the credential split | **Changes shape.** The collection and index declaration is applied by a deployment-step job before rollout, under a declaration credential the runtime never holds (DS7). | The property survives: schema change is a discrete step, never at boot, under a credential the server cannot use. |
-| SD4, expand-only | **Transfers in its reasoning.** A field is added within a version; a version is bumped over three releases; a rewrite is a backfill (DS6, DS7). | Rollback is safe only when the previous release's reader accepts what the current one wrote. |
-| SD5, declared isolation levels | **Transfers verbatim.** Every scoped document carries the field for every containing level (DS4). | The joinless predicate is the point, and a document store cannot join at all. |
-| SD6, isolation proven by enumeration | **Transfers verbatim**, the enumeration walking the admission's collections instead of a catalog (DS4). | There is no catalog; the admission is the catalog. |
-| SD7, per-engine storage profile | **Transfers in form** (DS9). | The wrong native type is how the identifiers rules fail silently, in any engine. |
-| SD8, seeds and fixtures | **Transfers verbatim.** Reference documents are applied through the declaration step and converge; fixtures never reach a store holding real data. | The same failure: a demo tenant found in production. |
-| SD9, an attached resource reached with the least it needs | **Transfers verbatim.** Connection from the environment; a runtime role that cannot create collections or indexes; TLS; a bounded pool surfaced in readiness; query parameters never in telemetry. | SD9 restates [factor IV](https://12factor.net/backing-services), and the factor does not know what engine it is talking to. |
-| SD10, the schema carries its invariants | **Does not transfer, and its absence is DS1's test.** A document store enforces none of them. | Data that needs an invariant is relational; this is the line, not a gap. |
-| SD11, one request, one transaction | **Does not transfer.** The document is the unit of atomicity; a change that must be atomic across a row and a document is written to the row, and the document follows through the outbox and the projection. An engine's multi-document transaction is not relied on. | A property of one engine is not a property this contract can bind. |
-| SD12, a deleted row is gone | **Transfers verbatim**, and further: a derived document is deleted when its source row is, by the projection; a store is never the reason a hard delete becomes soft. | The compliance sentence is the same sentence. |
-| SD13, private to its service; tested on the real engine | **Transfers verbatim.** One service, one store, one credential, every process holding it built from the one repository; tests run against the engine the product runs, never an in-memory stand-in. | A shared collection is a shared table with a different name; a query proven against a substitute is a different query proven. |
+| SD1, the query is authored text | **Transfers in its reasoning.** The query is written in the engine's own language, such as a query document, the body of a search DSL, or a path expression. It is committed as text, it is bound to values through the driver, and a reviewer reads it as it will run. No object-document mapper writes it at runtime. A thin mapper from a document to a language type is admitted, as SD1 admits a row mapper. | The query is what people review, debug and profile. Operator injection through the query language of a document engine is also injection. A value never enters a query by string assembly, and an untrusted key never becomes an operator. |
+| SD1, the paging query | **Transfers verbatim.** A cursor is `id > $cursor ORDER BY id LIMIT n` on the UUIDv7 id (DS4). A skip count serves only a page-number endpoint, within the depth limit of HA4. | In any engine, the cost of a skip grows in proportion to what it skips, and its result is unstable while documents are written. |
+| SD2, an ordered `.sql` file | **Does not transfer.** A document store has no DDL, so no ordered history of DDL exists. DS6 and DS7 do what a migration did. | The artifact that SD2 applies to does not exist. |
+| SD3, the migrate image and the credential split | **Changes shape.** A job in a deployment step applies the declaration of collections and indexes before rollout. It uses a declaration credential that the runtime never holds (DS7). | The property remains: a schema change is a separate step, never runs at start, and uses a credential that the server cannot use. |
+| SD4, expand-only | **Transfers in its reasoning.** A field is added within a version. A version is increased over three releases. A rewrite is a backfill (DS6, DS7). | Rollback is safe only when the reader of the previous release accepts what the current release wrote. |
+| SD5, declared isolation levels | **Transfers verbatim.** Every scoped document carries the field for every containing level (DS4). | The purpose of the rule is a predicate without a join, and a document store cannot join at all. |
+| SD6, isolation proven by enumeration | **Transfers verbatim.** The enumeration reads the collections from the admission instead of from the engine's system catalog (DS4). | A document store has no system catalog, so the admission takes its place. |
+| SD7, per-engine storage profile | **Transfers in form** (DS9). | In any engine, a wrong native type makes the identifiers rules fail without an error. |
+| SD8, seeds and fixtures | **Transfers verbatim.** Reference documents are applied through the declaration step, and applying them again gives the same result. Fixtures never reach a store that holds real data. | The failure is the same: a demonstration tenant is found in production. |
+| SD9, an attached resource reached with the least it needs | **Transfers verbatim.** The connection comes from the environment. The runtime role cannot create collections or indexes. The connection uses TLS. The pool is bounded, and readiness reports its state. Query parameters are never in telemetry. | SD9 restates [factor IV](https://12factor.net/backing-services), and that factor does not depend on the kind of engine. |
+| SD10, the schema carries its invariants | **Does not transfer, and its absence is the test in DS1.** A document store enforces none of the invariants. | Data that needs an invariant is relational. This is the boundary between the two stores, and not a gap in this standard. |
+| SD11, one request, one transaction | **Does not transfer.** The document is the unit of atomicity. When a change must be atomic across a row and a document, it is written to the row. The document follows through the outbox and the projection. A product does not rely on an engine's multi-document transaction. | This contract cannot require a property that is specific to one engine. |
+| SD12, a deleted row is gone | **Transfers verbatim**, and goes further. The projection deletes a derived document when its source row is deleted. A store is never the reason that a hard delete becomes a soft delete. | The compliance argument is the same. |
+| SD13, private to its service; tested on the real engine | **Transfers verbatim.** One service has one store and one credential, and every process that holds the credential is built from the one repository. Tests run against the engine that the product runs, and never against an in-memory substitute. | A shared collection is a shared table with a different name. A test against a substitute proves a different query. |
 
-### DS4. A document is identified and scoped the way a row is
+### DS4. A Document Is Identified and Scoped the Way a Row Is
 
 Kind: **convention**; the isolation fields: **requirement**
 
-**The document's id is the public id of the entity it describes where it
-describes one, and a UUIDv7 minted for it otherwise. It is stored in the
-engine's id field and is never the engine's generated identifier**. A derived
-document for an invoice carries the invoice's public id, so the projection
-is an upsert by key and the rebuild converges. A primary document that is
-its own entity is minted a UUIDv7 per [`020-identifiers.md`](020-identifiers.md)
-IP2. An engine's generated identifier is a second format outside IP2's
-table, usually carrying a timestamp and a machine id a consumer would parse
-against IP3. It leaves the service no more than an integer key does under
-IP1.
+**When a document describes an entity, its id is the public id of that
+entity.** Otherwise, its id is a new UUIDv7. The id is stored in the engine's
+id field, and it is never the identifier that the engine generates.
 
-**Every scoped document carries, as top-level fields, the tenant public id
-and the id of every containing isolation level** the product declares under
-[`025-structured-data.md`](025-structured-data.md) SD5. The fields carry the
-names the rows use: `tenant_id`, and `client_org_id` beneath it where that
-level exists. Every query carries the predicate on those fields; a missing
-isolation context denies, as SD6 requires; there is no bypass. **Every index
-on a scoped collection leads with the outermost isolation field**, for
-SD10's reason. On a partitioned store that also keeps a tenant together.
+For example, a derived document for an invoice carries the public id of the
+invoice. The projection then *upserts* by that key, which means that it inserts
+the document or updates the existing one. Running the rebuild again therefore
+gives the same result. A primary document that is its own entity gets a new
+UUIDv7 per [`020-identifiers.md`](020-identifiers.md) IP2.
 
-**Isolation is proven by enumeration**, as SD6 proves it, the suite walking
-the collections from the admission. A collection used but not declared is
-the finding.
+An identifier that the engine generates is a second format, outside the table
+of IP2. It usually contains a timestamp and a machine id. A consumer would
+parse them, which IP3 forbids. Such an identifier never leaves the service, in
+the same way that an integer key never leaves it under IP1.
 
-### DS5. Every document carries the envelope
+**Every scoped document carries its isolation fields at the top level.** They
+are the tenant's public id and the id of every containing isolation level. The
+product declares those levels under
+[`025-structured-data.md`](025-structured-data.md) SD5. The fields have the
+same names as in the rows: `tenant_id`, and `client_org_id` beneath it where
+that level exists.
+
+Every query carries the predicate on those fields. A missing isolation context
+denies access, as SD6 requires, and no bypass exists.
+
+**Every index on a scoped collection starts with the outermost isolation
+field.** The reason is the one in SD10. The predicate is fast only when the
+index starts with the same field. On a partitioned store, this order also keeps
+the documents of one tenant together.
+
+**Isolation is proven by enumeration**, as SD6 proves it. The test suite reads
+the collections from the admission and tests each one. A collection that is
+used but not declared is the finding.
+
+### DS5. Every Document Carries the Envelope
 
 Kind: **convention**
 
-**Whatever else a document holds, it carries the five fields of
-[`document-envelope.schema.json`](../contracts/json-document-storage/document-envelope.schema.json)
-at its top level:**
+The *envelope* is the set of standard fields that surrounds the content of a
+document. The *body* is that content.
+
+**Every document carries the five fields of the envelope at its top level,
+whatever else it contains.** The schema is
+[`document-envelope.schema.json`](../contracts/json-document-storage/document-envelope.schema.json):
 
 | Field | Value | Why it is in every document |
 |---|---|---|
-| `id` | The DS4 identifier, in the engine's id field. | The key the projection upserts by and the cursor pages by. |
-| `tenant_id` | The tenant public id where the collection is scoped, plus the field for each contained level. | DS4. Absent only on a collection the admission marks unscoped; the corpus asks the admission, not the document, for permission to omit it. |
-| `schema_version` | A positive integer: the version of the collection's schema the document was written under. | DS6. The only place an existing document's schema can be recorded, because no DDL recorded it. |
-| `created_at` | RFC 3339 UTC instant per IP4, stored per the engine's profile. | SD10's two timestamps, for SD10's reason. |
-| `updated_at` | As above, maintained on every write. | The projection's freshness (DS8) is measured from it. |
+| `id` | The identifier of DS4, in the engine's id field. | The projection upserts by this key, and a cursor pages by it. |
+| `tenant_id` | The public id of the tenant where the collection is scoped, plus the field for each contained level. | DS4. It is absent only on a collection that the admission marks as unscoped. The conformance test cases read the admission, and not the document, to decide whether the field can be omitted. |
+| `schema_version` | A positive integer. It is the version of the collection's schema under which the document was written. | DS6. No DDL records the schema of an existing document, so this field is the only place that can record it. |
+| `created_at` | An RFC 3339 UTC instant per IP4, stored as the engine's profile states. | SD10 requires two timestamps on every table, and the same reason applies here. |
+| `updated_at` | The same format. It is maintained on every write. | The freshness of the projection (DS8) is measured from it. |
 
-The envelope schema is the one schema under `contracts/` that is **open**.
-The body belongs to the collection's own versioned schema, and the envelope
-only says what must be present around it. Every version of a collection's
-schema keeps these five fields with these meanings. So a reader can read the
-envelope of a document whose version it does not know and refuse it by name
-(DS6). Nothing in the envelope is a soft-delete marker: SD12 transfers.
+The envelope schema is the one schema under `contracts/` that is **open**,
+which means that it accepts fields that it does not list. The body belongs to
+the versioned schema of the collection. The envelope states only which fields
+must be present around the body.
 
-### DS6. The schema lives in the documents, and a reader honours a version window
+Every version of a collection's schema keeps these five fields with these
+meanings. A reader can therefore read the envelope of a document whose version
+it does not know, and refuse the document by naming that version (DS6). No
+field in the envelope marks a document as soft-deleted, because SD12 transfers.
+
+### DS6. Every Document States Its Schema Version, and a Reader Accepts a Window of Versions
 
 Kind: **requirement**
 
-**A document store has no schema to migrate. So the schema is versioned per
-collection, and every document says which version it is. The discipline SD4
-puts on DDL is put here on the reader and the writer.**
+**A document store has no schema to migrate. The schema is therefore versioned
+per collection, and every document states its version.**
 
-- **Within a version, change is additive**. A new *optional* field is added
-  to the collection's schema without a version change, per PC6. A reader
-  ignores any field it does not know. A reader that refuses a document for
-  carrying a field its schema does not list has made every additive change a
-  breaking one. The corpus's detector case catches exactly that reader.
-- **A version is minted for a change that is not additive**: a field becomes
-  required, is removed, renamed, retyped, or changes meaning. The new version
-  gets a new schema under a new URI.
+In a relational database, SD4 controls how DDL changes the schema. Here, the
+same discipline applies to the reader and the writer.
+
+- **Within a version, change is additive.** A new *optional* field is added to
+  the collection's schema without a change of version, per PC6. A reader
+  ignores any field that it does not know. Suppose that a reader refuses a
+  document because it contains a field that the reader's schema does not list.
+  Every additive change is then a breaking change. One conformance test case
+  detects exactly that reader.
+- **A change that is not additive creates a new version.** Such a change makes
+  a field required, or removes, renames or retypes it. A change to the meaning
+  of a field is also not additive. The new version gets a new schema under a
+  new URI.
 - **A reader accepts the current version and the one before it, and refuses
-  everything else by name**. A document above the window can carry a
-  required field the reader cannot interpret. One below it is a document the
-  backfill (DS7) ought to have rewritten. Either is refused with the version
-  named, never read on a guess, because a document misread silently is
-  corrupted on its next write. A document at the previous version is
-  upgraded on read with the current version's defaults and is not rewritten
-  by the reader. A read path that writes fails under a read-only credential.
-- **A version bump is three releases, for SD4's reason.** Release one ships a
-  reader that accepts `N` and `N+1` and a writer still writing `N`. Release
-  two writes `N+1` and runs the backfill (DS7), and release three drops `N`,
-  only after the backfill has reported nothing left. A release that first
-  accepts `N+1` and first writes it at once fails during its own rollout,
-  while replicas of the previous release still read. A release that drops
-  `N` before the backfill completes refuses the documents it left behind. The
-  corpus's `rollouts` part decides both.
+  every other version.** The refusal names the version. The two accepted
+  versions are the *version window*.
+- **A version increase takes three releases.** The reason is the one in SD4:
+  rollback is safe only when the previous release can read new documents.
 
-Each version's schema is a JSON Schema, draft 2020-12, in the repository,
-named in the admission against its number. The document format is JSON
-([RFC 8259](https://www.rfc-editor.org/rfc/rfc8259)), and the contract is the
-file in the repository, which any language and any editor can open. Where an
-engine offers its own validator, usually a subset of an older draft, the
-declaration can render into it as a backstop. The reader validates a document
-against the schema before the body of any handler or job runs, which is 057
-JB1's rule for a document.
+A document above the window can contain a required field that the reader cannot
+interpret. A document below the window is one that the backfill (DS7) was
+expected to rewrite. The reader refuses both, names the version, and never
+guesses. When a document is misread without an error, its next write corrupts
+it.
 
-### DS7. A rewrite is a backfill job, and the declaration is applied at deployment
+A reader upgrades a document at the previous version when it reads it, with the
+defaults of the current version. The reader does not rewrite the document. A
+read path that writes fails under a read-only credential.
+
+The three releases of a version increase from `N` to `N+1` are:
+
+1. **Release one** contains a reader that accepts `N` and `N+1`, and a writer
+   that still writes `N`.
+2. **Release two** writes `N+1` and runs the backfill (DS7).
+3. **Release three** stops accepting `N`, but only after the backfill has
+   reported nothing left.
+
+Two shortcuts fail. A release that first accepts `N+1` and also first writes it
+fails during its own rollout, while replicas of the previous release still
+read. A release that stops accepting `N` before the backfill completes refuses
+the documents that the backfill has not reached. The `rollouts` part of the
+conformance test cases decides both.
+
+Each version's schema is a JSON Schema, draft 2020-12, in the repository. The
+admission names it beside its version number. The document format is JSON ([RFC
+8259](https://www.rfc-editor.org/rfc/rfc8259)). The contract is the file in the
+repository, which any language and any editor can open.
+
+Some engines have their own validator, which usually supports a subset of an
+older draft. The declaration can render the schema into that validator as an
+additional protection. The reader validates a document against the schema
+before the body of any handler or job runs. This is the rule of 057 JB1,
+applied to a document.
+
+### DS7. A Rewrite Is a Backfill Job, and the Declaration Is Applied at Deployment
 
 Kind: **convention**
 
-**Existing documents are rewritten by a job under 057 JB10, and never by a
-script. The job is long, single-flight, on demand, idempotent and
-rate-bounded, in keyset batches of the id, run until it reports nothing
-left**. A version bump's rewrite, a field's population, a re-projection after
-a bug: each is that job. It is declared under JB3, leaves JB5's run record,
-and is resumable from JB7's checkpoint. A store with no migration history has
-nothing else that could say the rewrite happened.
+**A job under 057 JB10 rewrites existing documents, and a script never does.**
+The job is long, single-flight, on demand, idempotent and rate-bounded.
+*Single-flight* means that only one run executes at a time. The job works in
+keyset batches of the id, and it is run until it reports nothing left.
 
-**The collection and index declaration is the document store's migrate
-step**. The admission names each collection, its current schema version, its
-indexes and any reference documents. A deployment-triggered job,
+Each of these is such a job: the rewrite for a version increase, the population
+of a field, and a new projection after a bug. The job is declared under JB3 and
+leaves the run record of JB5. It can resume from the checkpoint of JB7. A store
+without a migration history has nothing else that could show that the rewrite
+happened.
+
+**The declaration of collections and indexes is the document store's migrate
+step.**
+
+The admission names each collection, its current schema version, its indexes
+and any reference documents. A job that the deployment triggers,
 `documents.declare`, applies it before rollout, in the same position as
-`schema.migrate`; the job is `once_ever`, blocking, `single_flight`,
-idempotent. It converges: what exists is left alone, what is missing is
-created. Nothing is dropped without the `-- expand-only-ok: <release>` reason
-SD4 requires of a `DROP`. An index the previous release's queries depend on
-is a column that release reads.
+`schema.migrate`. The job is `once_ever`, blocking, `single_flight` and
+idempotent.
 
-The job runs under a **declaration credential** that can create collections
-and indexes and that the runtime credential lacks (SD3's split, SD9's least
-privilege). It ships in the migrate image, which exists to hold what the
-server must never see. The declaration is a desired state, not a sequence of
-steps, so it has no ordered file history. The run record of
-`documents.declare` per release is the history.
+The job converges: it does not change what exists, and it creates what is
+missing. It drops nothing without the `-- expand-only-ok: <release>` reason
+that SD4 requires of a `DROP`. When the queries of the previous release depend
+on an index, that index is treated as a column that the previous release reads.
 
-### DS8. A derived store is rebuilt by a job, its freshness is watched, and it is not backed up
+The job runs under a **declaration credential**, which can create collections
+and indexes. The runtime credential cannot. This is the split of SD3 and the
+least privilege of SD9. The job ships in the migrate image, which exists to
+hold what the server must never see. The declaration states the required
+result, and not a sequence of steps, so it has no ordered history of files. The
+run record of `documents.declare` for each release is the history.
+
+### DS8. A Derived Store Is Rebuilt by a Job, Its Freshness Is Watched, and It Is Not Backed Up
 
 Kind: **convention**
 
-**A derived store is written by a projection and recreated by a rebuild, both
-jobs, both declared in the admission by name.**
+**A projection writes a derived store, and a rebuild creates it again.** Both
+are jobs, and the admission declares both by name.
 
-- **The projection** is a per-event job in the service's pool, consuming the
+- **The projection** is a per-event job in the service's pool. It consumes the
   service's own events through the outbox
-  ([`055-messaging.md`](055-messaging.md) AM4). A row changes, the event is
-  produced in that transaction, and the projection upserts the document by
-  its id (DS4). It is idempotent under JB2 because the upsert is keyed. The
-  store lags the record by exactly the queue's lag, and a wrong document is a
-  projection bug, never a lost write.
+  ([`055-messaging.md`](055-messaging.md) AM4). A row changes, and the event is
+  produced in that transaction. The projection then upserts the document by its
+  id (DS4). It is idempotent under JB2, because the upsert uses a key.
 - **The rebuild** is `documents.rebuild`, which is `on_demand`,
-  `single_flight`, `long`, `idempotent`, JB10's shape. It walks the system of
-  record in keyset batches and re-projects every document, converging on
-  what the projection would have produced. It is the store's recovery,
-  exercised by [`028-backup-and-recovery.md`](028-backup-and-recovery.md)'s
-  drill as a rebuild into a scratch store and a comparison.
-- **Freshness is a periodic job's success**, in JB8's pattern.
-  `documents.reconcile` compares a sample of the record against the store on
-  a schedule and succeeds when the store is within the declared lag. Its
-  `stale_after` is what alerts. A drifted store produces no error of its own,
-  and JB8 exists for the failure that produces nothing.
-- **It is excluded from backup by declaration**. The admission declares
-  `backup: rebuild` and names the rebuild job, and that is what 028 reads to
-  leave the store out. A derived store that is backed up has two recovery
-  paths, and a restore of a stale copy over a live record is a corruption.
+  `single_flight`, `long` and `idempotent`, as JB10 describes. It reads the
+  system of record in keyset batches and projects every document again. The
+  result is what the projection would have produced. The rebuild is how the
+  store is recovered. The drill of
+  [`028-backup-and-recovery.md`](028-backup-and-recovery.md) exercises it, by a
+  rebuild into a scratch store and a comparison.
+- **Freshness is the success of a periodic job**, in the pattern of JB8.
+  `documents.reconcile` compares a sample of the system of record with the
+  store on a schedule. It succeeds when the store is within the declared lag.
+  The alert comes from its `stale_after`. A store that no longer matches the
+  record produces no error of its own, and JB8 exists for failures that produce
+  nothing.
+- **A derived store is excluded from backup by declaration.** The admission
+  declares `backup: rebuild` and names the rebuild job. Standard 028 reads that
+  declaration and leaves the store out. A derived store with a backup has two
+  ways to recover. Restoring an old copy over a live record is a corruption.
 
-### DS9. An engine is admitted by a storage-profile entry
+Because the projection writes every document, the store is behind the system of
+record by exactly the lag of the queue. A wrong document is a bug in the
+projection, and never a lost write.
+
+### DS9. An Engine Is Admitted by a Storage-Profile Entry
+
+Kind: **convention**
+
+**No engine is mandated, and no engine is admitted until it has a
+storage-profile entry.** The entries are in
+[`storage-profiles.json`](../contracts/json-document-storage/storage-profiles.json).
+They have the form that [`025-structured-data.md`](025-structured-data.md) SD7
+established. For each primitive, such as an identifier or an instant, an entry
+states the native representation in which it is stored. It also states why the
+obvious alternative is wrong. An entry fixes:
+
+- how the identifier of DS4 is stored, and which engine identifier is not used;
+- how the instants of IP4 are stored, and at what precision;
+- that the isolation fields are top-level, are indexed, and come first in every
+  index on a scoped collection;
+- the form into which `documents.declare` renders indexes;
+- what "authored text" means for the engine's query language under DS3;
+- the engine's own maximum document size, so that the ceiling of DS10 is below
+  it;
+- which roles the engine can take (a search engine is a projection by
+  construction, and it is `derived` only);
+- whether the engine is admitted as a profile of a protocol with several
+  implementations, or as a single implementation.
+
+### DS10. A Document Is Not a Blob, and a Blob Is Not a Document
 
 Kind: **convention**
 
-**No engine is mandated, and no engine is admitted until
-[`storage-profiles.json`](../contracts/json-document-storage/storage-profiles.json)
-carries its entry**, in the form [`025-structured-data.md`](025-structured-data.md)
-SD7 established. The form is, for each primitive, the native representation
-it lands in, and why the obvious alternative is wrong. An entry fixes:
-
-- how the DS4 identifier is stored, and which engine identifier is not used;
-- how IP4 instants land, at what precision;
-- that the isolation fields are top-level, indexed and lead every index on a
-  scoped collection;
-- the form `documents.declare` renders indexes into;
-- what "authored text" is for the engine's query language under DS3;
-- the engine's own ceiling, so DS10's sits under it;
-- which roles the engine can take; a search engine is a projection by
-  construction and is `derived` only;
-- whether it is admitted as a profile of a multi-implementation protocol or
-  as a single implementation.
-
-### DS10. A document is not a blob, and a blob is not a document
-
-Kind: **convention**
+A *blob* is a sequence of bytes, such as a file or an image, that is stored as
+an object.
 
 **A document body larger than 256 KiB is a blob under
-[`026-blob-storage.md`](026-blob-storage.md), and the document carries the
-blob's reference rather than its content**. A document is read, indexed,
-cached and replicated whole. Past a few hundred kibibytes it is being used
-as a file, and every read of its metadata pays for its content. The ceiling
-sits well below any admitted engine's own limit, because that limit is what
-the engine survives, not what a design targets. The admission states each
-collection's ceiling at or below 256 KiB, and the writer enforces it. A
-document that would exceed it is refused rather than truncated.
+[`026-blob-storage.md`](026-blob-storage.md).** The document then carries a
+reference to the blob, and not its content. A document is read, indexed, cached
+and replicated as a whole. A document larger than a few hundred kibibytes is
+being used as a file, and every read of its metadata also reads its content.
 
-The rule holds in the other direction. A document store never holds encoded
-file content; a base64 image in a JSON field is a blob that escaped its
-standard. A blob store never holds a record queried by field.
+The ceiling is well below the limit of any admitted engine. An engine's own
+limit states what the engine survives, and a design needs a lower target. The
+admission states the ceiling of each collection, at or below 256 KiB, and the
+writer enforces it. A document that would exceed the ceiling is refused, and it
+is not truncated.
 
-## The hybrid model: the JSON column or a document database
+The rule also applies in the other direction. A document store never holds
+encoded file content. For example, a base64 image in a JSON field is a blob,
+and standard 026 applies to it. A blob store never holds a record that is
+queried by field.
 
-**The relational store holds every row and, in its JSON column, every JSON
-document that can live beside its owner**. That is the default, and it needs
-no declaration. **A document database is attached beside it**, never instead
-of it, one admission (DS1) per store, each its own backing service under
+## The Hybrid Model: The JSON Column or a Document Database
+
+**The relational store holds every row.** Its JSON column holds every JSON
+document that can be stored beside its owner. That is the default, and it needs
+no declaration.
+
+**A document database is attached beside the relational store, and never
+instead of it.** Each document store has one admission (DS1). Each one is a
+backing service of its own under
 [`025-structured-data.md`](025-structured-data.md) SD13.
 
-### Stay on the JSON column when
+### When to Stay on the JSON Column
 
-- the document is read and written whole, beside the row that owns it. The
-  reads that reach inside it are by a handful of known paths a JSON index
-  serves;
-- the collection's size and write rate are a fraction of the table it sits
-  in, and nobody has a number that says otherwise;
-- the document must change in the same transaction as its owner, or its
-  isolation must be the row's predicate and nothing looser;
-- the product has one persistence engine today and this would be the second.
-  The second engine is a second backup, a second credential split, a second
-  profile, a second failure mode in every drill. It is bought with a stated
-  reason, not with a preference.
+- The document is read and written as a whole, beside the row that owns it.
+  Some reads look inside the document, but they use a small number of known
+  paths that a JSON index serves.
+- The size and the write rate of the collection are a fraction of the table
+  that contains it. Nobody has a number that shows otherwise.
+- The document must change in the same transaction as its owner, or its
+  isolation must be the predicate of the row and nothing less strict.
+- The product has one persistence engine today, and the document database would
+  be the second. A second engine brings a second backup, a second credential
+  split, a second profile, and a second failure mode in every drill. It needs a
+  stated reason, and a preference is not sufficient.
 
-### Move to a document database when the column fails a test, and choose by the test
+### Move to a Document Database When the Column Fails a Test, and Choose by the Test
 
 | Engine class | Admitted as | Answers | Role | What it gives up |
 |---|---|---|---|---|
-| **General-purpose document engine** | A **protocol profile**, because several servers implement the same wire protocol independently and a repository moves between them by connection string | `scale`: a large, write-heavy collection of self-contained documents that relates to nothing but its owner, queried by many interior fields with secondary indexes, whose volume is degrading the transactional tables beside it. `query_shape` where the shape is rich secondary indexing over per-document shapes rather than relevance. | `primary` or `derived` | Foreign keys, cross-document uniqueness, checks, a transaction with the owner row (DS3: SD10 and SD11 do not transfer). |
-| **Key-value document store** | A **single implementation**, because the access-pattern design and the index economics are that engine's and do not transfer | `scale` at the far end: a collection accessed by known keys along access patterns designed up front (a per-tenant event log, a session-shaped record, a device's last-known state) at a write rate the relational engine will not sustain, with no ad-hoc query at all. | `primary` (its own copy) or `derived` (a keyed read model) | Every query the design did not anticipate; secondary indexes are declared and paid for; no interior query language. |
-| **Search engine** | A **single implementation per lineage**, because a shared ancestry that has since diverged is two engines and not one profile | `query_shape`: relevance ranking, full-text analysis, faceting, aggregation and geospatial ranking over user-authored shapes, which the relational engine's JSON indexing cannot serve. | `derived` only, by construction | Durability as a system of record: an index is a projection, rebuilt from rows (DS8), and the profile admits no other role. |
+| **General-purpose document engine** | A **protocol profile**, because several servers implement the same wire protocol independently. A repository moves between them by changing the connection string. | `scale`: a large collection with many writes, whose volume slows the transactional tables beside it. Its documents are self-contained, relate to nothing except their owner, and are queried by many interior fields with secondary indexes. It also answers `query_shape`, where the need is rich secondary indexing over structures that differ per document, and not relevance. | `primary` or `derived` | Foreign keys, uniqueness across documents, checks, and a transaction with the owner row (DS3: SD10 and SD11 do not transfer). |
+| **Key-value document store** | A **single implementation**, because the design of the access patterns and the cost of the indexes are specific to that engine and do not transfer. | `scale` at the extreme: a collection that is read by known keys, along access patterns that are designed in advance. Examples are a per-tenant event log, a record with the structure of a session, and the last known state of a device. The relational engine cannot sustain the write rate, and no ad hoc query exists at all. | `primary` (its own copy) or `derived` (a read model that is read by key) | Every query that the design did not anticipate. Secondary indexes are declared and paid for. It has no query language for the interior of a document. |
+| **Search engine** | A **single implementation per lineage**. Engines that share an origin and have since diverged are two engines, and not one profile. | `query_shape`: relevance ranking, full-text analysis, faceting, aggregation and geospatial ranking over structures that users designed. The relational engine's JSON indexing cannot serve these. | `derived` only, by construction | Durability as a system of record. An index is a projection that is rebuilt from rows (DS8), and the profile admits no other role. |
 
-An engine is admitted by adding its
+An engine is admitted by one change that adds two things. They are its entry in
 [`storage-profiles.json`](../contracts/json-document-storage/storage-profiles.json)
-entry and its
-[`admission.schema.json`](../contracts/json-document-storage/admission.schema.json)
-enumeration value in one change; absence from the file is refusal.
+and its enumeration value in
+[`admission.schema.json`](../contracts/json-document-storage/admission.schema.json).
+An engine that is absent from the file is refused.
 
-### The engine follows the data; examples
+### The Engine Follows the Data; Examples
 
 | Data | Store | Role | Why |
 |---|---|---|---|
-| A user-authored form definition, rendered whole, beside its owner row | relational, JSON column | — | SD10's rule exactly: a document by nature, held inside the owner's transaction and isolation. |
-| The same, in a product that searches inside thousands of definitions by field type and label | general-purpose document engine | `primary` | The column fails `query_shape` on secondary indexing over per-document shapes; the definitions are the only copy. |
-| Full-text search over invoices, contacts and notes | search engine | `derived` | A search index is a projection; the rows exist. |
-| A dashboard read model joining six tables, read a thousand times per write | general-purpose document engine, or a key-value store where the reads are by key alone | `derived` | `derivedness`: the projection is the cost the column cannot amortise. |
-| A verbatim archive of every provider payload, kept for dispute | JSON column; a general-purpose document engine on stated `scale` | `primary` if moved | Relates to nothing but its owner and is never reproduced; the column first, the store when the number is stated. |
-| A device's last-known state, one record per device, written every few seconds across a large estate | key-value document store on stated `scale` | `primary` | Known key, one access pattern, a write rate that is the test; nothing queries across devices except a job that walks keys. |
+| A form definition that a user wrote, rendered as a whole, beside its owner row | relational, JSON column | — | This is exactly the rule of SD10. The definition is a document by nature, and it is inside the owner's transaction and isolation. |
+| The same definition, in a product that searches inside thousands of definitions by field type and label | general-purpose document engine | `primary` | The column fails `query_shape` on secondary indexing over structures that differ per document. The definitions are the only copy. |
+| Full-text search over invoices, contacts and notes | search engine | `derived` | A search index is a projection, and the rows exist. |
+| A read model for a dashboard that joins six tables and is read a thousand times per write | general-purpose document engine, or a key-value store where the reads are by key alone | `derived` | `derivedness`: the column cannot recover the cost of the projection. |
+| A verbatim archive of every provider payload, kept for disputes | JSON column; a general-purpose document engine on stated `scale` | `primary` if moved | The archive relates to nothing except its owner, and it is never reproduced. The column is used first, and the document store is used when the number is stated. |
+| The last known state of a device, with one record per device, written every few seconds for a large number of devices | key-value document store on stated `scale` | `primary` | The key is known, the access pattern is single, and the write rate meets the test. Nothing queries across devices except a job that reads the keys in sequence. |
 
-## The artifacts
+## The Artifacts
 
-Per PC3, under [`contracts/json-document-storage/`](../contracts/json-document-storage/):
+Per PC3, these files are under
+[`contracts/json-document-storage/`](../contracts/json-document-storage/):
 
-- **`admission.schema.json`** is DS1's declaration: engine, role, the test the
-  column failed, and the fields each role requires. It holds the collections
-  with their scoping, id source, schema versions by URI, indexes and ceiling.
-- **`document-envelope.schema.json`** is DS5's five fields, open to the
-  collection's body.
-- **`storage-profiles.json`** is DS9's table as data, in the form of 025's.
-- **`corpus.json`** has four parts: `admissions`, `envelopes`, `evolution` and
-  `rollouts`.
+- **`admission.schema.json`** is the schema of the declaration in DS1. It
+  contains the engine, the role, the test that the column failed, and the
+  fields that each role requires. It also contains the collections, with their
+  scoping, id source, schema versions by URI, indexes and ceiling.
+- **`document-envelope.schema.json`** contains the five fields of DS5, and it
+  is open to the body of the collection.
+- **`storage-profiles.json`** is the table of DS9 as data, in the form that
+  standard 025 uses.
+- **`corpus.json`** contains the conformance test cases in four parts:
+  `admissions`, `envelopes`, `evolution` and `rollouts`.

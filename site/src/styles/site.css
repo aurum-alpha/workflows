@@ -123,3 +123,7 @@ tr:target, section:target, details:target { background: var(--signal-risk-tint);
 .consent[hidden] { display: none; }
 .consent p { margin: 0; max-width: 60ch; font-size: var(--text-body-sm); }
 .consent-actions { display: flex; gap: var(--space-3); }
+
+/* The site header is sticky, so a link to an anchor on a page scrolls its
+   target to just below the header, not under it. */
+html { scroll-padding-top: calc(var(--space-16) + var(--space-4)); }

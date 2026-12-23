@@ -331,7 +331,7 @@ standard that prefix is `CI`. A row id is never reused and never moves.
 | # | Prefix | Document | Covers |
 |---|---|---|---|
 | `000` | PC | [`000-platform.md`](standards/000-platform.md) | The platform contract: application-layer opinions as protocols and interface specs, never tools |
-| `010` | 1–21 | [`010-ci.md`](standards/010-ci.md) | Pipeline doctrine, the shared job catalog, build/release/publish |
+| `010` | CI | [`010-ci.md`](standards/010-ci.md) | Pipeline doctrine, the shared job catalog, build/release/publish |
 | `015` | DC | [`015-commands.md`](standards/015-commands.md) | Developer commands: one name per capability, each script's body the invocation its gate runs |
 | `016` | LD | [`016-local-development.md`](standards/016-local-development.md) | Local development: the listen port from the environment, host bindings in one aligned block, the development image |
 | `020` | IP | [`020-identifiers.md`](standards/020-identifiers.md) | Identifiers and primitive representations: public vs internal ids, the format table, idempotency keys, timestamps, money |

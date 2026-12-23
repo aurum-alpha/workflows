@@ -46,6 +46,17 @@ export function rootOf(base) {
 // standard, footnotes and all; the ledger page is the rows filtered. A
 // contract's page shows its schemas and corpora, so a link to one of them, or
 // to the contract's directory, lands there. A catalog job lands on its row.
+// The charter shares the Standards page with the table above it. A link to it
+// that names no section of it lands on its text, at this anchor.
+export const CHARTER_ANCHOR = "charter";
+
+// The address a link to a whole document lands on: its page, and for the
+// charter, the charter's text on that page.
+export function landingFor(model, path, base) {
+  const page = pageFor(model, path, base);
+  return page && path === "README.md" ? `${page}#${CHARTER_ANCHOR}` : page;
+}
+
 export function pageFor(model, path, base) {
   const root = rootOf(base);
   if (path === "README.md") return `${root}standards/`;

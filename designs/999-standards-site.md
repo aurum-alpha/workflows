@@ -130,7 +130,7 @@ distribution as a bar and a table. It does not reduce a standard to one word.
 | Page | Shows |
 |---|---|
 | Introduction | The site root. Why the site exists, in plain words, for a reader who is not an engineer, what each tab holds, and a key to the four tiers. |
-| Standards | The definition and enforcement state of every standard in one table, then the charter. A link to the charter lands here. |
+| Standards | The definition and enforcement state of every standard in one table, then the charter. A link to the charter lands on its text, below the table. |
 | A standard | The document, rendered. Each rule heading carries its kind, its tier and its mechanism from the ledger. |
 | A rule | A stable address for a citation. `060 AU5` resolves to a URL, and the URL lands on the rule. |
 | The ledger | Every row, filtered by standard, kind and tier. The filter lists a standard by its number, then its title. Each row has its own address. One preset lists each requirement that is review only. |
@@ -149,8 +149,9 @@ an engineer lands on prose, and the table waits one tab along. It is the site's 
 `site/src/introduction.md`, and no standard carries it. It states no rule and
 no count. `tools/check-doc-style` reads it with the documents.
 
-The ledger filter is a small script over the embedded model. The site ships
-no client framework. Search is a static index built after the pages.
+The ledger filter is a small script over the embedded model. Another sets
+the anchor offset to the sticky header's height, which changes as the header
+wraps on a narrow screen. The site ships no client framework. Search is a static index built after the pages.
 
 ### Analytics
 

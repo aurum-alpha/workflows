@@ -4,7 +4,7 @@
 import { getEntry, render } from "astro:content";
 import Page from "../../layouts/Page.astro";
 import TierBar from "../../components/TierBar.astro";
-import { loadModel, pageFor, rootOf } from "../../lib/model.mjs";
+import { CHARTER_ANCHOR, landingFor, loadModel, pageFor, rootOf } from "../../lib/model.mjs";
 import { TIERS, definition, rowsOf, tierCounts } from "../../lib/state.mjs";
 import { Badge } from "@aurum-alpha/design/website";
 import { definitionMark, tierMark } from "../../lib/marks.mjs";
@@ -16,7 +16,7 @@ const charter = await getEntry("documents", "README.md");
 const { Content } = await render(charter);
 
 const documents = [
-  { label: "The charter", prefix: "D", number: null, document: "README.md", href: pageFor(model, "README.md", base), state: "written" },
+  { label: "The charter", prefix: "D", number: null, document: "README.md", href: landingFor(model, "README.md", base), state: "written" },
   ...model.standards.map((s) => ({
     label: s.title,
     prefix: s.prefix,
@@ -81,7 +81,7 @@ const ledger = (document, extra = "") =>
       </tbody>
     </table>
   </section>
-  <article class="document aa-prose">
+  <article id={CHARTER_ANCHOR} class="document aa-prose">
     <Content />
   </article>
 </Page>

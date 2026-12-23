@@ -1,168 +1,203 @@
-# Reading and writing the Idempotency-Key field
+# Reading and Writing the Idempotency-Key Field
 
-A service reads the `Idempotency-Key` field of a request with a reader it
-takes from its platform module. The reader parses the field as the draft
-specifies and checks the key against the forms 020 IP7 admits. A field it
-cannot accept answers HA6's `400`. A client writes the field with a
-minting function and a serializer from the same module. A caller that keeps
-nothing between attempts derives its key from the call with a helper beside
-them. What the service stores against the key, and for how long, stays the
-service's.
+An *idempotency key* lets a server recognise a repeat of a request, so that the
+work is not done twice. The client sends the key in the `Idempotency-Key` field
+of the request. If each service wrote its own code to read that field, two
+services could treat the same field differently. This design describes one way
+to read the field and to write it.
+
+A service and its clients take the code from their *platform module*. That is
+the package that implements the shared contracts for one programming language.
+The module contains these parts:
+
+- **A reader, for the service.** It parses the field as the draft specifies,
+  and it checks the key against the forms that 020 IP7 permits. When it cannot
+  accept a field, the answer is the `400` of HA6.
+- **A minting function and a serializer, for the client.** To *mint* a key is
+  to generate a new one. The serializer writes the key in the form that the
+  field requires.
+- **A helper that derives a key from a call.** It is for a caller that stores
+  nothing between attempts.
+
+The service itself decides what it stores with the key, and for how long.
 
 ## Status
 
 `built`.
 
-The sections below describe the code each implementation built.
+The sections below describe the code that each implementation built.
 
-## What it answers
+## What It Answers
 
 | Rule | What this design takes from it |
 |---|---|
-| [050 HA6](../standards/050-http.md) | The field is an RFC 9651 Item whose value is a String, quoted on the wire. A field that does not parse, a value that is not a String, or a String in a form IP7 does not admit answers `400 malformed-idempotency-key`. The store is keyed on the authenticated caller, inside its tenant, and the key. |
-| [020 IP7](../standards/020-identifiers.md) | The admitted forms: UUIDv4 by default, UUIDv7 accepted, UUIDv5 derived from the call by a caller that keeps nothing between attempts. What the derived key's name covers: the caller's identity, the method, the route, the body and an attempt word. The forms are the whole limit, compared byte for byte. |
-| [020 IP3](../standards/020-identifiers.md) | The server never branches on which form a key takes. |
-| [020, the artifacts](../standards/020-identifiers.md) | `idempotencyKey` in [`contracts/identifiers/primitives.schema.json`](../contracts/identifiers/primitives.schema.json) is the check, and its corpus cases are the validity half of the tests. |
-| [050 HA3](../standards/050-http.md) | The refusal is the RFC 9457 envelope with `request_id`, under the slug [`contracts/http/problem-types.json`](../contracts/http/problem-types.json) pins. |
-| [050 HA7](../standards/050-http.md) | A request carrying a key is one a client may retry, so the client keeps the key across its attempts. |
-| [090 WC3](../standards/090-web-client.md) | A browser mints the key with `crypto.randomUUID()`, sends it as HA6's quoted String, and reuses it on retry. |
-| [020 IP2](../standards/020-identifiers.md) | The caller in the store's key is the user's row public id, never a provider subject. |
-| [060 AU9](../standards/060-auth.md) | The anonymous principal and the link principal, which name no caller of their own. |
+| [050 HA6](../standards/050-http.md) | The field is an RFC 9651 Item whose value is a String, which is sent in quotes. The answer is `400 malformed-idempotency-key` in three cases: the field does not parse, the value is not a String, or the String has a form that IP7 does not permit. The store identifies an entry by the authenticated caller, inside its tenant, and by the key. |
+| [020 IP7](../standards/020-identifiers.md) | The permitted forms. UUIDv4 is the default, and UUIDv7 is accepted. UUIDv5 is derived from the call, by a caller that stores nothing between attempts. IP7 also states what the name of a derived key covers: the caller's identity, the method, the route, the body and an attempt word. The forms are the only limit, and keys are compared byte for byte. |
+| [020 IP3](../standards/020-identifiers.md) | The behaviour of the server never depends on which form a key has. |
+| [020, the artifacts](../standards/020-identifiers.md) | `idempotencyKey` in [`contracts/identifiers/primitives.schema.json`](../contracts/identifiers/primitives.schema.json) is the check. Its conformance test cases are the part of the tests that decides whether a key is valid. |
+| [050 HA3](../standards/050-http.md) | The refusal uses the RFC 9457 error format with `request_id`. Its slug is the one that [`contracts/http/problem-types.json`](../contracts/http/problem-types.json) pins. |
+| [050 HA7](../standards/050-http.md) | A client is permitted to retry a request that carries a key, so the client keeps the key for all its attempts. |
+| [090 WC3](../standards/090-web-client.md) | A browser mints the key with `crypto.randomUUID()`, sends it as the quoted String of HA6, and uses it again on a retry. |
+| [020 IP2](../standards/020-identifiers.md) | The caller in the store's key is the public id of the user's row. It is never the subject that an identity provider assigns. |
+| [060 AU9](../standards/060-auth.md) | The anonymous principal and the link principal. Neither one identifies a caller. |
 
 | Specification | What this design takes from it |
 |---|---|
-| draft-ietf-httpapi-idempotency-key-header-09, section 2.1 | The field is an Item Structured Header Field, and its value MUST be a String. It defines no parameter. |
-| draft-ietf-httpapi-idempotency-key-header-09, section 5 | A resource publishes a fixed key format and validates every key against it before it processes the request. IP7 is the format; the reader is the validation. |
-| RFC 9651 section 3.3.3 | A String is zero or more printable ASCII characters, 0x20 to 0x7E, between double quotes. `\"` and `\\` are its only escapes. |
-| RFC 9651 section 4.2 | Every field line of the field is joined with a comma before parsing, leading and trailing SP is discarded, and anything left after the Item fails the parse. A failed parse lets a recipient treat the message as malformed, which is what HA6's `400` does. |
-| RFC 9651 sections 4.2.3, 4.2.3.2 and 4.2.4 to 4.2.10 | Parameters, their keys, and each bare item type a parameter's value can take, each parsed to its end. |
-| RFC 9651 section 2.3 | A field specification is discouraged from making an unrecognised parameter an error. |
-| RFC 9562 sections 5.4 and 5.5 | The UUIDv4 and UUIDv5 layouts: random bits, or the SHA-1 of a namespace and a name, with the version and variant bits set. |
-| RFC 9562 appendix A.4 | The UUIDv5 test vector every implementation passes. |
-| RFC 9110 section 5.5 | A field value carries no leading or trailing whitespace, so SP and HTAB around it are not part of it. |
+| draft-ietf-httpapi-idempotency-key-header-09, section 2.1 | The field is an Item Structured Header Field, and its value MUST be a String. The draft defines no parameter. |
+| draft-ietf-httpapi-idempotency-key-header-09, section 5 | A resource publishes a fixed key format. It validates every key against that format before it processes the request. IP7 is the format, and the reader performs the validation. |
+| RFC 9651 section 3.3.3 | A String is zero or more printable ASCII characters, 0x20 to 0x7E, between double quotes. Its only escapes are `\"` and `\\`. |
+| RFC 9651 section 4.2 | Every field line of the field is joined with a comma before parsing. SP (space) at the start and at the end is discarded. Anything that remains after the Item makes the parse fail. After a failed parse, a recipient can treat the message as malformed, and the `400` of HA6 does that. |
+| RFC 9651 sections 4.2.3, 4.2.3.2 and 4.2.4 to 4.2.10 | Parameters, their keys, and each bare item type that the value of a parameter can have. Each one is parsed to its end. |
+| RFC 9651 section 2.3 | The RFC discourages a field specification from treating an unrecognised parameter as an error. |
+| RFC 9562 sections 5.4 and 5.5 | The layouts of UUIDv4 and UUIDv5. A UUIDv4 contains random bits. A UUIDv5 contains the SHA-1 hash of a namespace and a name. Both have the version and variant bits set. |
+| RFC 9562 appendix A.4 | The UUIDv5 test vector, which is a known input and its correct result. Every implementation passes it. |
+| RFC 9110 section 5.5 | A field value has no whitespace at its start or end. SP and HTAB (tab) around the value are therefore not part of it. |
 
-## How it works
+## How It Works
 
-### The shared cases
+### The Shared Test Cases
 
-The shared cases are a contract, [`contracts/idempotency/`](../contracts/idempotency/).
-Every implementation passes its corpus by case id. The corpus fixes four
-things: reading the field, writing it, the UUIDv5 test vector, and deriving a
-key from a call. The vocabulary carries the package's names.
+The shared test cases are a contract,
+[`contracts/idempotency/`](../contracts/idempotency/). Every implementation
+passes them and identifies each case by its id. The test cases cover four
+subjects:
 
-### Reading the field
+- reading the field;
+- writing the field;
+- the UUIDv5 test vector;
+- deriving a key from a call.
 
-The reader takes the request's field lines for `Idempotency-Key`, in order,
-and answers one of three outcomes:
+The platform vocabulary, which is the shared list of names, contains the names
+that the package uses.
+
+### Reading the Field
+
+The reader takes the field lines of the request for `Idempotency-Key`, in
+order. It gives one of three outcomes:
 
 | Outcome | When |
 |---|---|
-| **absent** | The request has no field line for it. |
-| **a key** | The field parses, and the String's content is in an admitted form. The key is that content, without the quotes. |
-| **refused** | `malformed`: the field is no RFC 9651 Item whose bare item is a String. `unadmitted_form`: it is, and the String holds no form IP7 admits. |
+| **absent** | The request has no field line for the field. |
+| **a key** | The field parses, and the content of the String is in a permitted form. The key is that content, without the quotes. |
+| **refused** | The reason is `malformed` when the field is not an RFC 9651 Item whose bare item is a String. The reason is `unadmitted_form` when it is such an Item, but the String has no form that IP7 permits. |
 
-The parse is RFC 9651's, for an Item, held to a String:
+The reader uses the parse that RFC 9651 defines for an Item, and it accepts
+only a String. A *bare item* is the value of the Item without its parameters.
+The parse has these steps:
 
-1. **Join every field line** with a comma and a space, as section 4.2 does.
-   A second field line therefore leaves a comma after the Item, and the parse
-   fails. A repeated field is refused through the grammar, with no rule of its
-   own.
-2. **Strip SP and HTAB** from both ends. Most servers strip them before the
-   parser sees the value. The reader strips them again, so one server's habit
-   cannot change the answer.
-3. **The bare item must be a String.** The first character is a double quote.
-   Anything else, a bare UUID, a Token or a Byte Sequence, is `malformed`. The
-   reader never parses the bare item as another type to say which: HA6
-   answers each the same.
-4. **The String is parsed strictly.** Each character is 0x20 to 0x7E. A
-   backslash is followed by `"` or `\`, and by nothing else. The String ends
-   at the first unescaped double quote, and one must come.
-5. **Parameters are parsed to their end, then ignored.** Each is a `;`, any
-   SP, a key, and an optional `=` and bare item. A key is a lowercase letter
-   or `*`, then any of lowercase letters, digits, `_`, `-`, `.` and `*`. The bare
-   item is any of RFC 9651's types: Integer, Decimal, String, Token, Byte
-   Sequence, Boolean, Date or Display String. Each is parsed to its end by its
-   own section's rules, so a malformed parameter fails the whole field.
-6. **Nothing follows** but SP. A space before a `;` is something.
-7. **The content is checked** against primitives' `idempotencyKey`. That is
-   a lowercase, hyphenated UUID. Its version digit is 4, 7 or 5, and its
-   variant digit is 8, 9, a or b. One expression covers the three forms, and
-   the reader does not say which form matched (IP3).
+1. **Join every field line** with a comma and a space, as section 4.2 does. A
+   second field line therefore leaves a comma after the Item, and the parse
+   fails. The grammar itself refuses a repeated field, so no separate rule is
+   necessary.
+2. **Remove SP and HTAB** from both ends. Most servers remove them before the
+   parser receives the value. The reader removes them again, so that the
+   behaviour of one server cannot change the answer.
+3. **Check that the bare item is a String.** The first character must be a
+   double quote. Anything else is `malformed`, such as a bare UUID, a Token or
+   a Byte Sequence. The reader never parses the bare item as another type to
+   report which type it is. HA6 gives the same answer for each of them.
+4. **Parse the String strictly.** Each character is in the range 0x20 to 0x7E.
+   A backslash is followed by `"` or `\`, and by nothing else. The String ends
+   at the first double quote that is not escaped, and that quote must be
+   present.
+5. **Parse the parameters to their end, then ignore them.** A parameter is a
+   `;`, any SP and a key. An optional `=` with a bare item can follow the key.
+   The rules for the key and the bare item are below this list.
+6. **Check that nothing follows** except SP. A space before a `;` counts as
+   something that follows.
+7. **Check the content** against `idempotencyKey` in the primitives schema. The
+   content must be a lowercase UUID with hyphens. Its version digit is 4, 7 or
+   5, and its variant digit is 8, 9, a or b. One expression covers the three
+   forms. The reader does not report which form matched (IP3).
 
-The reader bounds nothing itself. A field longer than the server's header
-limit never reaches it, and its parse is one pass over the value.
+In step 5, the key of a parameter starts with a lowercase letter or `*`. The
+characters after it are any of lowercase letters, digits, `_`, `-`, `.` and
+`*`. The bare item can have any type of RFC 9651: Integer, Decimal, String,
+Token, Byte Sequence, Boolean, Date or Display String. The reader parses each
+one to its end by the rules of the RFC section for that type. A malformed
+parameter therefore makes the whole field fail.
 
-### The refusal
+The reader sets no size limit itself. A field that is longer than the server's
+header limit never reaches it. The parse reads the value once, from start to
+end.
 
-A refused field is answered before the handler runs:
+### The Refusal
 
-- **Status** `400`, `Content-Type: application/problem+json`.
-- **Body** the product's base and `malformed-idempotency-key` as the type,
-  `title: Malformed Idempotency-Key`, `status`, `instance` without its query
-  string, `request_id`, and a `detail`.
-- **The detail names the case.** For `malformed`: the field is not an RFC
-  9651 String, and the key is sent quoted, as `Idempotency-Key: "<uuid>"`.
-  For `unadmitted_form`: the key is not a lowercase UUIDv4, UUIDv7 or UUIDv5.
-  The detail never echoes the field's value, which the client already holds.
+The service answers a refused field before the handler runs:
 
-A refusal is not logged by the reader. It is a client's defect that the
-client learns from the response, and the request's own access log line
+- **The status** is `400`, with `Content-Type: application/problem+json`.
+- **The body** has the product's base and `malformed-idempotency-key` as the
+  type. It also has `title: Malformed Idempotency-Key`, `status`, `instance`
+  without its query string, `request_id`, and a `detail`.
+- **The `detail` names the case.** For `malformed`, it states that the field is
+  not an RFC 9651 String. It adds that the key is sent in quotes, as
+  `Idempotency-Key: "<uuid>"`. For `unadmitted_form`, it states that the key is
+  not a lowercase UUIDv4, UUIDv7 or UUIDv5. The `detail` never repeats the
+  value of the field, because the client already has it.
+
+The reader does not log a refusal. The refusal is a defect in the client, and
+the client learns of it from the response. The access log line of the request
 already records the `400`.
 
-An absent field is not refused. Whether an endpoint requires a key is HA6's
-requirement on that endpoint, so the binding passes an absent field on and the
-endpoint decides.
+An absent field is not refused. HA6 decides for each endpoint whether a key is
+required. The *binding*, which connects the reader to a web framework,
+therefore passes an absent field on, and the endpoint decides.
 
-### The store's key
+### The Store's Key
 
-HA6 keys the store on the caller, inside its tenant, and the key. The reader
-hands over those three, never one string that joins them:
+HA6 identifies a stored entry by the caller, inside its tenant, and by the key.
+The reader returns those three values separately. It never returns one string
+that joins them:
 
 | Member | Value |
 |---|---|
-| `tenant` | The tenant of the active grant, as audit's `tenant_id` names it. Empty for a session acting in no tenant. |
-| `caller` | The signed-in user's row public id, read from the verified principal. |
+| `tenant` | The tenant of the active grant, which is the value that the audit standard names `tenant_id`. It is empty for a session that acts in no tenant. |
+| `caller` | The public id of the signed-in user's row, read from the verified principal. |
 | `key` | The key, exactly as it arrived inside the quotes. |
 
 A product stores them as three columns under one unique index. A store that
-joins them into one string invents a separator, and a separator is a second
-place for two callers' keys to meet.
+joins them into one string has to invent a separator. With a separator, the
+entries of two callers can become the same string in one more way.
 
-**An anonymous principal and a link principal name no caller.** The anonymous
-principal is every caller without a session. A link principal's subject is
-the same for every holder of the link. The reader still reads and checks
-the field for them, so a malformed field is refused for everyone. It hands
-over no scoped key, and says that the caller is missing. An endpoint that
-takes a key from such a caller decides its own scope.
+**An anonymous principal and a link principal identify no caller.** A
+*principal* is the identity under which a request runs. The anonymous principal
+represents every caller without a session. A link principal represents the
+holders of one link, and its subject is the same for all of them.
 
-### Writing the field
+The reader still reads and checks the field for these principals, so a
+malformed field is refused for everyone. It returns no scoped key, and it
+reports that the caller is missing. An endpoint that accepts a key from such a
+caller decides its own scope.
 
-A client that sends a request to an Aurum Alpha service writes the field in
+### Writing the Field
+
+A client that sends a request to a service that follows HA6 writes the field in
 three steps.
 
-1. **Mint once per act.** The key is minted when a person or a job decides to
-   act, before the first attempt. The default is a UUIDv4 from the language's
-   cryptographic generator. A browser and Node call `crypto.randomUUID()`.
-   Where a language has no UUID function, it takes 16 bytes from the
-   operating system's generator and sets RFC 9562's version and variant bits.
-2. **Serialize as a String.** The field value is the key between double
-   quotes. An admitted form holds no `"` and no `\`, so nothing is escaped.
-   **The serializer refuses a key in no admitted form**, the same check the
-   reader makes. A client can hand over a key it already quoted, or one
-   minted in another shape. It learns so at its own call, not from the
-   server's `400`.
-3. **Reuse on every retry.** A client's retry loop sends the same field on
-   each attempt. A client that means to repeat an act on purpose mints a new
-   key for it.
+1. **Mint one key for each action.** The client mints the key when a person or
+   a job decides to act, before the first attempt. The default is a UUIDv4 from
+   the language's cryptographic generator. A browser and Node call
+   `crypto.randomUUID()`. Some languages have no UUID function. The client then
+   takes 16 bytes from the operating system's generator and sets the version
+   and variant bits of RFC 9562.
+2. **Serialize the key as a String.** The field value is the key between double
+   quotes. A permitted form contains no `"` and no `\`, so nothing is escaped.
+   **The serializer refuses a key that is not in a permitted form.** It makes
+   the same check as the reader. A client can pass a key that it already
+   quoted, or a key that it minted in another form. It then learns of the error
+   at its own call, and not from the `400` of the server.
+3. **Use the same key on every retry.** The retry loop of a client sends the
+   same field on each attempt. A client that repeats an action on purpose
+   mints a new key for it.
 
-A key a service sends to a third party in that provider's own format is
-outside this design, as it is outside IP7.
+A service can also send a key to a third party, in the format of that provider.
+Such a key is outside this design, as it is outside IP7.
 
-### Deriving a key from the call
+### Deriving a Key From the Call
 
-A caller that keeps nothing between attempts derives its key, so its retry
-rebuilds the same one. An agent's tool server retrying a call it lost the
-answer to is the case IP7 names.
+Some callers store nothing between attempts. Such a caller derives its key from
+the call, so its retry produces the same key again. IP7 names one example: the
+tool server of an agent retries a call because it lost the answer.
 
 ```text
 key  = UUIDv5(namespace, name)
@@ -173,65 +208,71 @@ part(x) = the length of x's bytes as a 4-byte big-endian unsigned
 
 | Part | What it holds |
 |---|---|
-| `caller` | The identity the call is made for, such as the user's public id or the bearer's subject. |
+| `caller` | The identity for which the call is made, such as the public id of the user or the subject of the bearer token. |
 | `method` | The HTTP method, as sent. |
-| `path` | The request path the call is sent to. |
-| `body` | The request body's bytes, exactly as sent. |
-| `attempt` | A word the caller names to act again on purpose, and empty otherwise. |
+| `path` | The request path to which the call is sent. |
+| `body` | The bytes of the request body, exactly as sent. |
+| `attempt` | A word that the caller chooses when it repeats the action on purpose. It is empty otherwise. |
 
-**The namespace is the deriving component's own UUID**, fixed in its code and
-passed to the helper, which holds no default. Changing it changes every
-derived key, so a retry across the change runs its call twice. Two components
-with different namespaces never derive the same key from the same call.
+**The namespace is a UUID that belongs to the component that derives the key.**
+The component's code fixes the value. The code passes it to the helper, which
+has no default. A change to the namespace changes every derived key. A retry
+that spans the change then runs its call twice. Two components with different
+namespaces never derive the same key from the same call.
 
-The UUIDv5 function underneath is exported too, and passes RFC 9562's test
-vector: the DNS namespace and `www.example.com` give
-`2ed6657d-e927-568b-95e1-2665a8aea6a2`. SHA-1 is the hash RFC 9562 fixes for
-a UUIDv5. It names; it protects nothing, as IP7 says of a derived key.
+The package also exports the UUIDv5 function that the helper uses. The function
+passes the test vector of RFC 9562: the DNS namespace and `www.example.com`
+give `2ed6657d-e927-568b-95e1-2665a8aea6a2`. SHA-1 is the hash that RFC 9562
+fixes for a UUIDv5. Here the hash only names a call and protects nothing, as
+IP7 states for a derived key.
 
-**A code scanner that reports SHA-1 here as a weak algorithm is answered by
-dismissing the finding as a false positive**, with this reason. RFC 9562
-section 5.5 fixes the hash, and any other hash makes a key IP7 does not
-admit. The hash names a retried call and keeps no secret. Guessing a key
-gains nothing, because the caller is a part of the name and the store's key
-is scoped to the caller (IP7, HA6). The code keeps SHA-1, and nothing is
-written to quiet the scanner.
+**A code scanner can report SHA-1 here as a weak algorithm.** Dismiss that
+finding as a false positive, and give this reason:
+
+- RFC 9562 section 5.5 fixes the hash. Any other hash produces a key that IP7
+  does not permit.
+- The hash names a call that is retried, and it keeps no secret.
+- An attacker gains nothing by guessing a key. The caller is a part of the
+  name, and the store's key is limited to the caller (IP7, HA6).
+
+The code keeps SHA-1, and nothing is written to silence the scanner.
 
 ## Decisions
 
 | Not taken | Why |
 |---|---|
-| Refusing a field that carries a parameter | RFC 9651 section 2.3 discourages making an unrecognised parameter an error, so that a field can gain one later. The draft defines none, and a parameter changes nothing about the key. |
-| Ignoring whatever follows a `;` without parsing it | A field with an unparseable tail is not an RFC 9651 Item. Accepting it would admit a value no conforming parser accepts, and two implementations would disagree on where the tail ends. |
-| Taking the first field line, as most header APIs do | RFC 9651 parses the joined value. Two field lines are two keys, and choosing one would answer a request the client did not send in one piece. |
+| Refusing a field that carries a parameter | RFC 9651 section 2.3 discourages treating an unrecognised parameter as an error, so that a field can gain a parameter later. The draft defines none, and a parameter changes nothing about the key. |
+| Ignoring whatever follows a `;` without parsing it | A field whose end cannot be parsed is not an RFC 9651 Item. If the reader accepted it, the reader would accept a value that no conforming parser accepts. Two implementations would also disagree about where the ignored part ends. |
+| Taking the first field line, as most header APIs do | RFC 9651 parses the joined value. Two field lines are two keys. If the reader chose one, the service would answer a request that the client did not send in one piece. |
 | A rule that refuses a repeated field by name | The join already refuses it. A second rule would be a second answer to one question. |
-| Ignoring a field that fails to parse, as RFC 9651 also allows | A request whose key is ignored is processed as one without a key, which is the double charge HA6 exists to prevent. HA6 chooses the malformed-message branch. |
-| Telling `malformed` apart by the type the bare item parsed as | HA6 answers each with the same type and status, and a full parse of the bare item buys a sentence of detail. |
-| Accepting the bare, unquoted UUID during a transition | The draft makes the String a MUST, and HA6 refuses the bare form so a client learns on its first request. |
-| One string as the store's key, such as the caller, a space and the key | It invents a separator, and three columns under one unique index say the same thing without one. |
-| A scoped key for the anonymous principal, by its address | Many callers share one address, and one caller moves between addresses. A key scoped that way replays one caller's response to another. |
-| Rejecting a key's form in the client only | The server is the boundary, and the client's check is a courtesy that a client outside the platform modules does not make. |
-| A NUL after each part of the derived name | A body can hold a NUL, so two different calls could build one name. A length prefix keeps each part's bytes inside it. |
-| A default namespace in the helper | Every component would share one, and a namespace is how two components that send the same call keep their keys apart. |
-| UUIDv3 for the derived key | IP7 admits one name-based form, and it is UUIDv5. |
-| A pinned Structured Fields library in each language | The field needs one Item held to a String, with parameters skipped: one parser of a few hundred lines over a grammar RFC 9651 fixes, which the shared cases test. A general library brings Lists, Dictionaries and serialisation nobody here calls, into every product that links a platform module. The Go module carries no dependency at all, and the other modules keep to the same reasoning. |
-| A UUID library | Every language here has a cryptographic generator and SHA-1 in its standard library, and a UUIDv4 or UUIDv5 is a few lines over them. |
-| Another hash for the derived key, or code shaped to quiet a scanner's SHA-1 finding | RFC 9562 fixes SHA-1 for a UUIDv5, and another hash makes a key IP7 does not admit. The finding is dismissed with the reason under "Deriving a key from the call". |
-| A regular expression to trim the field's whitespace | The field is the caller's. An anchored alternation backtracks over a long run of spaces and tabs, so each reader trims with an index from each end, which reads each character once. |
-| A body hash in the store's key | HA6 compares the body to answer a changed body with `422`. That is the store's comparison, made after the lookup, and the lookup's key is the caller and the key. |
+| Ignoring a field that fails to parse, as RFC 9651 also allows | A request whose key is ignored is processed as a request without a key. The result is the double charge that HA6 exists to prevent. HA6 therefore chooses to treat the message as malformed. |
+| Dividing `malformed` by the type that the bare item has | HA6 answers every such field with the same type and status. A full parse of the bare item would add only one sentence of detail. |
+| Accepting the bare, unquoted UUID during a transition | In the draft, the String is a MUST. HA6 refuses the bare form so that a client learns of the error on its first request. |
+| One string as the store's key, such as the caller, a space and the key | It needs a separator. Three columns under one unique index express the same thing without one. |
+| A scoped key for the anonymous principal, by its network address | Many callers share one address, and one caller moves between addresses. A key with that scope would return one caller's response to another caller. |
+| Checking the form of a key in the client only | The server is the boundary. The client's check is a convenience, and a client that does not use the platform modules does not make it. |
+| A NUL byte after each part of the derived name | A body can contain a NUL byte, so two different calls could produce one name. A length prefix keeps the bytes of each part separate. |
+| A default namespace in the helper | Every component would share one namespace. The namespace is what keeps the keys of two components separate when they send the same call. |
+| UUIDv3 for the derived key | IP7 permits one name-based form, and it is UUIDv5. |
+| A pinned Structured Fields library in each language | The field needs one Item that is a String, with its parameters skipped. That is one parser of a few hundred lines, for a grammar that RFC 9651 fixes, and the shared test cases test it. A general library would add Lists, Dictionaries and serialization that nothing in this design calls. Every product that uses a platform module would then contain them. The Go module has no dependency at all, and the other modules follow the same reasoning. |
+| A UUID library | The standard library of every language in this design has a cryptographic generator and SHA-1. A UUIDv4 or a UUIDv5 needs only a few more lines of code. |
+| Another hash for the derived key, or code that is written to avoid the SHA-1 finding of a scanner | RFC 9562 fixes SHA-1 for a UUIDv5, and another hash produces a key that IP7 does not permit. The finding is dismissed with the reason under "Deriving a Key From the Call". |
+| A regular expression to remove the whitespace around the field | The caller controls the field. An anchored expression with alternatives backtracks over a long run of spaces and tabs, which means that it reads the same characters many times. Each reader instead moves an index inward from each end, which reads each character once. |
+| A hash of the body in the store's key | HA6 compares the body so that a changed body is answered with `422`. The store makes that comparison after the lookup. The key of the lookup is the caller and the key. |
 
-## Per language
+## Per Language
 
 | Language | Where it sits | Departure the language forces |
 |---|---|---|
-| Go | An `idempotency` package holds `Parse` over the field lines, `Admitted`, `New`, `Format`, `NewV5`, `Call` with `Derive`, and `Middleware`. The middleware takes `MiddlewareOptions` with the problem type base and a `CallerOf` function, as the rate limiter's does: the product says who the caller is, and the package reads no identity type. `From` reads the scoped key back inside the handler. | A key is a `string` and a namespace a `[16]byte`. The outcomes are a key and an error, with `ErrAbsent`, `ErrMalformed`, `ErrUnadmittedForm` and `ErrNoCaller` for `errors.Is`, and `Reason` spells the first two as the vocabulary does. |
-| TypeScript, Node | An `idempotency` entry point holds `readIdempotencyKey` over the field lines, `isAdmittedKey`, `newIdempotencyKey`, `formatIdempotencyKey`, `uuidv5`, `callName` and `deriveIdempotencyKey`. `idempotency/express` holds `idempotencyKey`, a middleware taking the problem type base and a `callerOf` function, and `idempotencyScope`, which answers the scope, `'absent'` or `'no_caller'`. The middleware reads `headersDistinct`, so it sees every field line. Express stays an optional peer. | The reader answers a tagged union, `key`, `absent` or `refused` with its reason, where Go answers an error. `crypto.randomUUID()` mints the key, and `node:crypto` hashes the UUIDv5. |
-| TypeScript, browser | The web client's `http` entry point holds `newIdempotencyKey`, `formatIdempotencyKey` and `isAdmittedKey`. Its request function takes the key unquoted and sends it through the serializer on every attempt. It carries no reader and no derivation: a browser holds its key until its retries end. | The serializer throws a `TypeError` on a key in no admitted form, an already quoted one included, before the request is sent. |
-| PHP | `Platform\Idempotency` holds `Field::parse`, `Key::new`, `Key::format`, `Key::v5`, `Key::derive`, `Call`, `Scope` and `NoScope`. `Platform\Idempotency\Http\IdempotencyGuard` is framework-free: it takes `Problems` and a `callerOf` closure, answers the refusal, and reads the scope. `Platform\Idempotency\CodeIgniter\IdempotencyKeyFilter` wraps the guard. | `random_bytes(16)` mints the key, and `sha1()` hashes the UUIDv5. PHP's server interface joins a header's field lines with a comma and a space before the application sees them, which is step 1 of the parse already done. The filter keeps no state between itself and the handler: the handler asks `IdempotencyKeyFilter::scope()`, which parses the field again. |
+| Go | An `idempotency` package contains `Parse` over the field lines, `Admitted`, `New`, `Format`, `NewV5`, `Call` with `Derive`, and `Middleware`. The middleware takes `MiddlewareOptions` with the problem type base and a `CallerOf` function, as the middleware of the rate limiter does. The product states who the caller is, and the package reads no identity type. Inside the handler, `From` returns the scoped key. | A key is a `string`, and a namespace is a `[16]byte`. The outcomes are a key and an error. The errors for `errors.Is` are `ErrAbsent`, `ErrMalformed`, `ErrUnadmittedForm` and `ErrNoCaller`. `Reason` spells the first two as the vocabulary does. |
+| TypeScript, Node | An `idempotency` entry point contains `readIdempotencyKey` over the field lines, `isAdmittedKey`, `newIdempotencyKey`, `formatIdempotencyKey`, `uuidv5`, `callName` and `deriveIdempotencyKey`. `idempotency/express` contains two functions. `idempotencyKey` is a middleware that takes the problem type base and a `callerOf` function. `idempotencyScope` returns the scope, `'absent'` or `'no_caller'`. The middleware reads `headersDistinct`, so it receives every field line. Express remains an optional peer dependency. | The reader returns a tagged union: `key`, `absent`, or `refused` with its reason. Go returns an error in the same place. `crypto.randomUUID()` mints the key, and `node:crypto` calculates the hash of the UUIDv5. |
+| TypeScript, browser | The `http` entry point of the web client contains `newIdempotencyKey`, `formatIdempotencyKey` and `isAdmittedKey`. Its request function takes the key without quotes and sends it through the serializer on every attempt. It has no reader and no derivation, because a browser holds its key until its retries end. | The serializer throws a `TypeError` before the request is sent when a key is not in a permitted form. A key that is already quoted is one example. |
+| PHP | `Platform\Idempotency` contains `Field::parse`, `Key::new`, `Key::format`, `Key::v5`, `Key::derive`, `Call`, `Scope` and `NoScope`. `Platform\Idempotency\Http\IdempotencyGuard` depends on no framework. It takes `Problems` and a `callerOf` closure, answers the refusal, and reads the scope. `Platform\Idempotency\CodeIgniter\IdempotencyKeyFilter` wraps the guard. | `random_bytes(16)` mints the key, and `sha1()` calculates the hash of the UUIDv5. The server interface of PHP joins the field lines of a header with a comma and a space before the application receives them. Step 1 of the parse is then already done. The filter keeps no state between itself and the handler. The handler calls `IdempotencyKeyFilter::scope()`, which parses the field again. |
 
-## Open questions
+## Open Questions
 
-1. **Where a key from an anonymous caller is scoped.** No route a platform
-   module serves takes one, and a product that needs it decides.
-2. **A NestJS binding.** The TypeScript rate limiter has one. This design
-   adds one when a product on NestJS takes the field.
+1. **What scope a key from an anonymous caller has.** No route that a platform
+   module serves accepts such a key. A product that needs one decides the
+   scope.
+2. **A binding for NestJS.** The TypeScript rate limiter has one. This design
+   adds one when a product on NestJS uses the field.

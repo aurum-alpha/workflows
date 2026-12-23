@@ -1,0 +1,42 @@
+---
+// The shared job catalog: every job under .github/workflows/ that declares
+// its capability, with its language, its role and its inputs.
+import Page from "../layouts/Page.astro";
+import { githubBase, loadModel, pageFor, rootOf } from "../lib/model.mjs";
+
+const model = loadModel();
+const base = import.meta.env.BASE_URL;
+const github = `${githubBase()}/blob/${model.commit}`;
+const ci = pageFor(model, "standards/010-ci.md", base);
+const jobs = [...model.jobs].sort((a, b) => a.name.localeCompare(b.name));
+---
+<Page title="CI jobs" wide>
+  <h1>CI jobs</h1>
+  <p>
+    Every shared job, read from the <code>aurum-job</code> line each one
+    carries. The <a href={ci}>CI standard</a> says what each role costs the
+    job that carries it. A required input is in bold.
+  </p>
+  <table class="catalog">
+    <thead>
+      <tr>
+        <th scope="col">Job</th>
+        <th scope="col">Capability</th>
+        <th scope="col">Language</th>
+        <th scope="col">Role</th>
+        <th scope="col">Inputs</th>
+      </tr>
+    </thead>
+    <tbody>
+      {jobs.map((job) => (
+        <tr id={job.name}>
+          <td><a href={`${github}/${job.file}`}><code>{job.name}</code></a></td>
+          <td>{job.capability}</td>
+          <td>{job.language === "-" ? <span class="muted">none</span> : job.language}</td>
+          <td>{job.role}</td>
+          <td>{job.inputs.map((input, i) => <span>{i ? ", " : ""}{input.required ? <strong><code>{input.name}</code></strong> : <code>{input.name}</code>}</span>)}</td>
+        </tr>
+      ))}
+    </tbody>
+  </table>
+</Page>

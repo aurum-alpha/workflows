@@ -1,0 +1,26 @@
+---
+// A page at an address the site no longer uses. It sends the reader to the
+// page's current address and keeps the query string and the anchor, so a
+// filtered view or a link to one row still lands. GitHub Pages serves files
+// and no redirects, so the page itself does it. Without a script, the refresh
+// still reaches the page.
+const { to, name } = Astro.props;
+const canonical = new URL(to, Astro.site).href;
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{`${name} · Aurum Alpha standards`}</title>
+    <meta name="robots" content="noindex" />
+    <link rel="canonical" href={canonical} />
+    <script is:inline define:vars={{ to }}>
+      location.replace(to + location.search + location.hash);
+    </script>
+    <noscript><meta http-equiv="refresh" content={`0; url=${to}`} /></noscript>
+  </head>
+  <body>
+    <p>This page is now <a href={to}>{name}</a>.</p>
+  </body>
+</html>

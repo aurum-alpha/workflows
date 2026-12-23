@@ -31,14 +31,14 @@ const documents = [
 ];
 
 const ledger = (document, extra = "") =>
-  `${root}ledger/?document=${encodeURIComponent(document)}${extra}`;
+  `${root}enforcement/?document=${encodeURIComponent(document)}${extra}`;
 ---
 <Page title="Standards" wide>
   <section class="state">
     <h1>The standards and the state of every rule</h1>
     <p>
       Each standard's rules by enforcement tier, measured from the{" "}
-      <a href={`${root}ledger/`}>ledger</a> at this commit. A rule that is
+      <a href={`${root}enforcement/`}>Enforcement page</a> at this commit. A rule that is
       review only has no gate yet. The table does not reduce a standard to one
       word, because the unenforced rule is the fact it exists to show.
     </p>

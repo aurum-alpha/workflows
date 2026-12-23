@@ -30,7 +30,7 @@ const source = `${githubBase()}/blob/${model.commit}/${standard.document}`;
       {standard.prefix ? <span>prefix <code>{standard.prefix}</code> · </span> : null}
       <Badge {...definitionMark(definition(model, standard))}>{definition(model, standard)}</Badge>
       · <a href={source}>source</a>
-      {rows.length ? <span> · <a href={`${root}ledger/?document=${encodeURIComponent(standard.document)}`}>{rows.length} ledger rows</a></span> : null}
+      {rows.length ? <span> · <a href={`${root}enforcement/?document=${encodeURIComponent(standard.document)}`}>{rows.length} rows on the Enforcement page</a></span> : null}
     </p>
     <TierBar rows={rows} />
   </aside>

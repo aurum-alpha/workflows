@@ -43,7 +43,7 @@ export function rootOf(base) {
 
 // The page that renders a file, or undefined for a file the site does not
 // render. The charter is the home page. The ledger document renders like any
-// standard, footnotes and all; the ledger page is the rows filtered. A
+// standard, footnotes and all; the Enforcement page is its rows, filtered. A
 // contract's page shows its schemas and corpora, so a link to one of them, or
 // to the contract's directory, lands there. A catalog job lands on its row.
 // The charter shares the Standards page with the table above it. A link to it
@@ -74,7 +74,7 @@ export function pageFor(model, path, base) {
   const holder = model.contracts.find((c) => c.schemas.includes(path) || c.corpora.some((k) => k.path === path));
   if (holder) return `${root}contracts/${contractName(holder)}/#${fileAnchor(path)}`;
   const job = model.jobs.find((j) => j.file === path);
-  if (job) return `${root}catalog/#${job.name}`;
+  if (job) return `${root}ci-jobs/#${job.name}`;
   return undefined;
 }
 

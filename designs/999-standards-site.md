@@ -133,11 +133,11 @@ distribution as a bar and a table. It does not reduce a standard to one word.
 | Standards | The definition and enforcement state of every standard in one table, then the charter. A link to the charter lands on its text, below the table. |
 | A standard | The document, rendered. Each rule heading carries its kind, its tier and its mechanism from the ledger. |
 | A rule | A stable address for a citation. `060 AU5` resolves to a URL, and the URL lands on the rule. |
-| The ledger | Every row, filtered by standard, kind and tier. The filter lists a standard by its number, then its title. Each row has its own address. One preset lists each requirement that is review only. |
+| Enforcement | Every row of the ledger, filtered by standard, kind and tier. The filter lists a standard by its number, then its title. Each row has its own address. One preset lists each requirement that is review only. |
 | What is next | Every rule with a proposed gate, grouped by the gate it names. |
 | A contract | The schemas, the corpus parts and each case, with the RFC sections it asserts. |
 | RFC index | Every RFC a case labels, by section, with the cases that assert it. |
-| The job catalog | Every shared job, its capability, its language and its inputs. |
+| CI jobs | Every job in the shared catalog, its capability, its language and its inputs. |
 | Solutions | Each register, linked from the rules it cites. |
 | Designs | Each design and its status. |
 | Implementations | One page per reference implementation, from its own report. |
@@ -149,9 +149,15 @@ an engineer lands on prose, and the table waits one tab along. It is the site's 
 `site/src/introduction.md`, and no standard carries it. It states no rule and
 no count. `tools/check-doc-style` reads it with the documents.
 
-The ledger filter is a small script over the embedded model. Another sets
-the anchor offset to the sticky header's height, which changes as the header
-wraps on a narrow screen. The site ships no client framework. Search is a static index built after the pages.
+A tab is named for its subject, in a word a reader knows without the
+repository's vocabulary. The ledger's rows are the Enforcement page, and the
+job catalog is the CI jobs page. `/ledger/` and `/catalog/` forward to them,
+with the query string and the anchor kept.
+
+The Enforcement filter is a small script over the embedded model. Another
+sets the anchor offset to the sticky header's height, which changes as the
+header wraps on a narrow screen. The site ships no client framework. Search is
+a static index built after the pages.
 
 ### Analytics
 

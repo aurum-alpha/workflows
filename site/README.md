@@ -1,6 +1,6 @@
 # The standards site
 
-The standards, the ledger and the contracts of this repository, rendered as a
+The standards, the enforcement ledger and the contracts of this repository, rendered as a
 static site at one commit. [`designs/999-standards-site.md`](../designs/999-standards-site.md)
 is the design. The site states no rule: the Markdown and JSON it renders are
 the source, and every check on them runs without it.

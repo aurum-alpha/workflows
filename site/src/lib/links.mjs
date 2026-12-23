@@ -5,7 +5,7 @@
 // the build: charter D2 says a relative link resolves.
 import { existsSync, statSync } from "node:fs";
 import { dirname, join, relative, sep } from "node:path";
-import { githubBase, pageFor, repoRoot } from "./model.mjs";
+import { githubBase, landingFor, pageFor, repoRoot } from "./model.mjs";
 
 const SCHEME = /^[a-z][a-z0-9+.-]*:/i;
 
@@ -30,7 +30,7 @@ export function rewriteLinks({ model, base }) {
         broken.push(`${source}: the link to ${url} resolves to nothing`);
         return;
       }
-      const page = pageFor(model, target, base);
+      const page = fragment ? pageFor(model, target, base) : landingFor(model, target, base);
       const anchor = fragment ? `#${fragment}` : "";
       if (page && node.type !== "image") {
         // A page that already names an anchor, a schema on its contract's

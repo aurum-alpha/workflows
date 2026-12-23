@@ -100,5 +100,18 @@ const smallPrint = h("span", { className: "small-print" }, [
       smallPrint={smallPrint}
     />
     <Consent measurementId={measurementId} host={new URL(Astro.site).hostname} />
+    <script is:inline>
+      // The sticky header wraps to a different height on a narrow screen, so
+      // the scroll offset for an anchor follows its measured height.
+      (() => {
+        const header = document.querySelector("header");
+        if (!header) return;
+        const fit = () => {
+          document.documentElement.style.scrollPaddingTop = `${header.offsetHeight + 12}px`;
+        };
+        fit();
+        addEventListener("resize", fit);
+      })();
+    </script>
   </body>
 </html>

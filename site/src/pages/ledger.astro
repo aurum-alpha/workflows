@@ -3,7 +3,7 @@
 // standard, kind and tier. The filter is a small script over the rows in the
 // page; the site ships no client framework.
 import Page from "../layouts/Page.astro";
-import { loadModel, pageFor, rootOf } from "../lib/model.mjs";
+import { landingFor, loadModel, pageFor, rootOf } from "../lib/model.mjs";
 import { TIERS } from "../lib/state.mjs";
 import { Badge } from "@aurum-alpha/design/website";
 import { kindMark, tierMark } from "../lib/marks.mjs";
@@ -29,7 +29,7 @@ const ledgerDocument = pageFor(model, "standards/999-enforcement.md", base);
 const ruleHref = (row) => {
   const rule = model.rules.find((r) => r.id === row.rule && r.document === row.document);
   const page = pageFor(model, row.document, base);
-  return rule && page ? `${page}#${rule.anchor}` : page;
+  return rule && page ? `${page}#${rule.anchor}` : landingFor(model, row.document, base);
 };
 ---
 <Page title="Ledger" wide>

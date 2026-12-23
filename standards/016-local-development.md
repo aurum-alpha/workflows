@@ -1,6 +1,6 @@
-# Local development: what a stack binds, and where the numbers live
+# Local Development: The Ports of a Development Stack, and Where Each Number Is Stated
 
-## Why this exists
+## Why This Exists
 
 A listen port is the number at which a server accepts connections. Four files
 often state it separately: the client's build configuration, the server's
@@ -17,16 +17,16 @@ that holds the values that vary by deployment. It also specifies how ports are
 assigned, how the development image is built, and how a new clone reaches a
 working stack.
 
-## The rules
+## The Rules
 
-### LD1. A process reads its listen port from the environment, with a default in code
+### LD1. A Process Reads Its Listen Port From the Environment, With a Default in Code
 
 Kind: **convention**
 
 The environment variable is `PORT`. When it is absent or empty, the process
-binds a default written as a constant in the code. There is no third source. A
-configuration file carrying a listen address is permitted only as a layer the
-environment overrides, and the environment always wins.
+listens on a default port, which is a constant in the code. No third source is
+permitted. A configuration file can state a listen address only when the
+environment overrides it. The value in the environment always takes precedence.
 
 ```ts
 const port = parseInt(process.env.PORT || '5000', 10)
@@ -39,32 +39,40 @@ if port == "" {
 }
 ```
 
-**A default is required.** A process that refuses to start without `PORT` is
-wrong. SC3 says a *required* variable has no default, and that rule governs
-variables with no safe value. A database address is one. A signing key is
-another.
+**A default is required.** A process that refuses to start without `PORT` does
+not follow this rule. The [service standard](030-service.md) SC3 says that a
+*required* variable has no default. That rule governs variables that have no
+safe value, such as a database address or a signing key.
 
-A listen port has a safe value, so demanding one buys nothing. An operator who
-wants a specific port sets the variable. An operator who does not wants the
-process to start.
+A listen port has a safe value, so there is no benefit in requiring an operator
+to set it. An operator who wants a specific port sets the variable. An operator
+who has no preference wants the process to start.
 
-**The default is a constant, not a value read from a file.** A file introduces a
-second answer. It is also the answer nobody looks at when the number is wrong.
+**The default is a constant, and it is not read from a file.** A file would be
+a second place that states the number. It is also the place that nobody checks
+when the number is wrong.
 
-**This standard fixes the mechanism and not the number.** Each ecosystem has a
-default its tooling already assumes. A service keeps whatever number it started
-with. Changing one breaks the addresses people have typed, and buys nothing the
-mechanism has not already bought.
+**This standard specifies the mechanism, and it does not specify the number.**
+The tools of each programming language already assume a default port. A service
+keeps the number that it started with. A change of number breaks the addresses
+that people already use. It adds no benefit, because the mechanism already lets
+an operator choose the port.
 
-### LD2. A container binds defaults, so a development compose file sets no port
+### LD2. A Container Binds Defaults, So a Development Compose File Sets No Port
 
 Kind: **convention**
 
-`PORT` is absent from the `environment:` block of every service in a development
-compose file. Each process therefore binds its own default. LD1 made that
-default knowable by reading one constant.
+A process *binds* a port when it starts to listen on it. A *compose file* is
+the Docker Compose file that lists the services of a stack.
 
-The mapping is the block on the left and the default on the right:
+In a development compose file, `PORT` is absent from the `environment:` block
+of every service. Each process therefore binds its own default port. Under LD1,
+a reader finds that default by reading one constant.
+
+The compose file maps each port of the host to a port of a container. The
+*host* is the computer that runs the containers. In each mapping, the number on
+the left is the host port, which comes from the block that LD3 defines. The
+number on the right is the default port in the container:
 
 ```yaml
 ports:
@@ -73,122 +81,157 @@ ports:
   - "2902:5432"   # the database
 ```
 
-**The exception is a deployment, and it is why LD1 exists.** A deploy on host
-networking has no port mapping to hide behind. It sets `PORT`, and the process
-obeys. That is one mechanism working in both directions, rather than a carve-out.
+**A deployment is the exception, and it is the reason for LD1.** With host
+networking, a deployment has no port mapping. The process then listens directly
+on a port of the host. The deployment sets `PORT`, and the process uses that
+value. The same mechanism serves both cases, so a deployment needs no special
+rule.
 
-**The block does not appear in application code.** A client build config naming
-a port from the block is the defect. A container-side port outside the block is
-not: LD3 already says those are whatever the image binds. A reverse proxy in
-front of a development server names one in its own configuration, and getting
-that pair wrong fails on the first request.
+**A port from the block does not appear in application code.** A client's build
+configuration that names such a port is a defect. A configuration that names a
+container port outside the block is not a defect. LD3 states that a container
+port is whatever the image binds. For example, a reverse proxy in front of a
+development server names a container port in its own configuration. If that
+port is wrong, the first request fails.
 
-**Nothing in the stack detects where it is running**
+**No part of the stack detects where it is running**
 ([`030-service.md`](030-service.md) SC3). No variable announces that a process
-is inside a container, and no code branches on one. Differences between a
-laptop and a deploy are values.
+is inside a container, and no code changes its behaviour because of such a
+variable. The differences between a developer's computer and a deployment are
+values.
 
-### LD3. Host bindings come from one aligned block of twenty
-
-Kind: **convention**
-
-Every host port a development stack publishes falls inside a single block of
-twenty consecutive ports. The base is a multiple of twenty. The block runs from
-the base to the base plus nineteen, inclusive.
-
-**No host binding is privileged.** Nothing below 1024, for any service, ever. A
-container serving TLS on 443 publishes on the block's offset eight.
-
-**The block is an allocation**, recorded in [`../ports.json`](../ports.json). A
-project absent from it is unallocated, never exempt.
-
-**Container-side ports are not in the block and never were.** They are whatever
-the image already binds. Service-to-service addressing on the compose network
-uses those, not the block.
-
-### LD4. Offset zero is what a person opens in a browser
+### LD3. Host Bindings Come From One Aligned Block of Twenty
 
 Kind: **convention**
 
-The offsets are fixed, so a reader moving between stacks reads one convention
-rather than one per project.
+Two development stacks cannot run on one computer at the same time when they
+publish the same host port. Each stack therefore has its own block of ports.
+
+Every host port that a development stack publishes is inside one block of
+twenty consecutive ports. The first port of the block is called the *base*, and
+it is a multiple of twenty. The block contains the ports from the base to the
+base plus nineteen, inclusive.
+
+**No host binding is privileged.** A privileged port is a port below 1024. No
+service ever publishes one on the host. A container that serves TLS on 443
+publishes it on the host at offset eight of the block.
+
+**Each block is allocated to one project.** The allocations are recorded in
+[`../ports.json`](../ports.json). A project that is not in that file has no
+allocated block. It is never exempt from this rule.
+
+**The ports inside a container are never part of the block.** A container port
+is whatever port the image already binds. On the compose network, one service
+reaches another at the container port, and it does not use the block.
+
+### LD4. Offset Zero Is What a Person Opens in a Browser
+
+Kind: **convention**
+
+An *offset* is the position of a port in the block, counted from the base. The
+offsets are fixed, so a person who moves between stacks learns one convention,
+and does not learn a new one for each project.
 
 | Offset | Role | Offset | Role |
 |---|---|---|---|
-| +0 | the edge, over HTTP | +8 | the edge, over TLS |
-| +1 | the API, reached directly with a token | +9 | debugger |
-| +2 | primary database | +10 / +11 | mail, SMTP and its UI |
-| +3 | database admin UI | +12 | observability UI |
-| +4 | object storage API | +13 / +14 | telemetry, gRPC and HTTP |
-| +5 | object storage console | +15 | health check |
-| +6 | identity provider | +16 to +19 | spare, project-specific |
-| +7 | identity management and health | | |
+| +0 | The edge, over HTTP | +8 | The edge, over TLS |
+| +1 | The API, reached directly with a token | +9 | The debugger |
+| +2 | The primary database | +10 / +11 | Mail: SMTP and its user interface |
+| +3 | The user interface for database administration | +12 | The user interface for observability |
+| +4 | The object storage API | +13 / +14 | Telemetry: gRPC and HTTP |
+| +5 | The object storage console | +15 | The health check |
+| +6 | The identity provider | +16 to +19 | Not assigned; each project can use them for its own purposes |
+| +7 | The management and health port of the identity provider | | |
 
-**Offset zero is defined by what a person types into a browser**. Nothing else
-defines it. Where a client development server hosts the pages and proxies the
-API, that server takes offset zero. Where one process serves both, it takes
-offset zero and offset one stays vacant. Giving offset zero to the backend, as
-the deployed thing, leaves a documented main ingress that answers nothing in
-local development.
+**Offset zero is the address that a person types into a browser**. Nothing else
+defines it. In some stacks, a client development server hosts the pages and
+forwards API requests to the backend. That server then has offset zero. In
+other stacks, one process serves both the pages and the API. That process has
+offset zero, and offset one is not used.
 
-**Offset zero is the edge**: the one process a browser is pointed at, and the
-one that routes to everything else. A stack fronted by a proxy gives that proxy
-offset zero, for the same reason a client development server takes it. The rule
-is one rule, and the edge is whatever answers the address a person types.
+The backend does not have offset zero in the first kind of stack, although it
+is the process that is deployed. If it had offset zero, the documented main
+address would answer nothing in local development.
 
-**Offset one is the API**, published so that a developer reaches it directly
-with a token. That is the only reason it is published. A browser goes to the
-edge, and a request that arrives at offset one has skipped whatever the edge
-does.
+**Offset zero is the edge.** The *edge* is the one process that a browser
+connects to, and it routes requests to all the others. When a stack has a
+reverse proxy in front of it, that proxy has offset zero. The reason is the
+same as for a client development server. In every stack, the edge is the
+process that answers at the address that a person types.
 
-**There is no separate native allocation.** Native and containerised runs bind
-the same defaults. A person running two projects natively sets `PORT` for one
-of them. A client development server needs no `strictPort`. Ecosystem defaults
-are not adjacent and the proxy target is read from `PORT`, so the failure it
-guarded against cannot happen. The silent increment instead lets two client
-servers run natively at once.
+**Offset one is the API.** It is published so that a developer can reach the
+API directly with a token, and for no other reason. A browser connects to the
+edge. A request that arrives at offset one has not passed through the edge, so
+it has skipped everything that the edge does.
 
-### LD5. The development image says so in its name, and it never ships
+**A stack that runs without containers has no separate allocation.** A process
+that runs *natively* runs directly on the host. Native processes and processes
+in containers bind the same default ports. A person who runs two projects
+natively sets `PORT` for one of them.
+
+A client development server does not need the setting `strictPort`. That
+setting stops the server when its port is in use. Without it, the server takes
+the next free port and does not report an error. This could cause a failure if
+that number was the default port of another server in the stack.
+
+That failure cannot happen here, for two reasons. The default ports of the
+different languages are not adjacent, and the proxy reads the port of its
+target from `PORT`. Taking the next port is useful instead, because two client
+servers can then run natively at the same time.
+
+### LD5. The Development Image Says So in Its Name, and It Never Ships
 
 Kind: **convention**; it never ships: **requirement**
 
-One name, so a reader knows which file builds the thing they are running. The
-shipped image stays in `Dockerfile`. It is thin, and
-[`010-ci.md`](010-ci.md) Principle 8 governs it.
+A repository builds two kinds of image, and a reader must know which file
+builds the image that is running. The file that builds the development image is
+therefore always named `Dockerfile.dev`. The file that builds the shipped image
+keeps the name `Dockerfile`. The shipped image is thin, which means that it
+contains only what the service needs to run. [`010-ci.md`](010-ci.md) Principle
+8 governs it.
 
-The two images have opposite jobs and share nothing:
+The two images have opposite purposes, and they share nothing:
 
 | | `Dockerfile` | `Dockerfile.dev` |
 |---|---|---|
-| Contents | a built artifact, copied in | a toolchain, and no source |
-| Source | never present | bind-mounted at run time |
-| Dependencies | runtime only | the full tree, build tools included |
-| A code change | rebuilds through CI | is visible without a restart |
+| Contents | A built artifact, copied into the image | The build tools, and no source code |
+| Source code | Never present | Mounted from the host at run time |
+| Dependencies | Only those that the service needs at run time | The full dependency tree, including the build tools |
+| After a code change | CI builds the image again | The change is visible without a restart |
 
-**What `docker compose up` leaves running builds a development image.** The file
-name says which of the two you have. A compose file whose long-running service
-builds the shipped image is running a deployment, whatever it is called. Its
-contents make that claim, rather than its file name.
+**Each service that `docker compose up` leaves running builds a development
+image.** The name of the Dockerfile shows which of the two images a service
+uses. A compose file can contain a long-running service that builds the shipped
+image. That file then runs a deployment, whatever the file is called. The
+contents of the compose file decide this, and its name does not.
 
-**Two shapes are not that, and both are correct.** A one-shot declares
-`restart: "no"`, runs a command and exits. A migration or a seed has nothing for
-a watcher to watch, and building it the runtime way keeps `up` exercising the
-shipped artifact. A profiled service is opt-in, so a plain `up` never starts it.
-That is how a repository offers its shipped image locally without making it the
-thing you get by default.
+**Two kinds of service are exceptions, and both are correct:**
 
-**A repository holding several services carries one `Dockerfile.dev` per
-service, under `services/<name>/`** ([`010-ci.md`](010-ci.md), the layout
-section), and the name rule holds for each of them. Two services in two
-languages cannot share a toolchain image. A checker that reads one file at
-the repository root reads none of them, so it walks the tree.
+- **A one-shot service.** It declares `restart: "no"`, runs one command and
+  exits. Examples are a migration and a seed, which is a job that writes
+  initial data. A one-shot has no source files to watch for changes. When it is
+  built in the same way as the shipped image, `up` also tests the shipped
+  artifact.
+- **A service with a Compose profile.** A profile makes a service optional, so
+  a plain `up` never starts it. A repository can offer its shipped image
+  locally in this way, without making that image the default.
 
-### LD6. The development image installs from the lockfile, with the pinned package manager
+**A repository that contains several services has one `Dockerfile.dev` for each
+service, under `services/<name>/`**. The layout section of
+[`010-ci.md`](010-ci.md) defines that directory. The rule about the name
+applies to each of these files. Two services in two languages cannot share one
+image of build tools. A conformance checker that read only one file at the root
+of the repository would find none of them. The checker therefore searches the
+whole directory tree.
+
+### LD6. The Development Image Installs From the Lockfile, With the Pinned Package Manager
 
 Kind: **convention**
 
-The version comes from the pin the repository already declares, read at build
-time. It is never a second literal in the image.
+A *lockfile* records the exact version of every dependency. The repository also
+declares, or *pins*, one version of its package manager. The development image
+reads that pinned version when it is built. The version is never typed a second
+time in the image.
 
 ```dockerfile
 RUN npm i -g "pnpm@$(node -p "require('./package.json').packageManager.split('@')[1]")" \
@@ -196,25 +239,31 @@ RUN npm i -g "pnpm@$(node -p "require('./package.json').packageManager.split('@'
 ```
 
 **A development image that resolves dependencies differently from CI proves
-nothing.** Installing with a different package manager produces a tree nobody
-else has. So does installing against a lockfile that is not in the repository.
-The failure that hides is the one a developer most wants caught before a push.
+nothing.** A program that works in that image can still fail in CI. An
+installation with a different package manager produces a dependency tree that
+nobody else has. An installation from a lockfile that is not in the repository
+has the same effect. Both hide exactly the kind of failure that a developer
+most wants to find before a push.
 
-**The pin is read, not restated.** A hand-written version in the image is a
-second source of truth. The copies then drift, in the direction nobody watches.
-This is [`010-ci.md`](010-ci.md) Principle 1, inside a Dockerfile.
+**The image reads the pinned version and does not restate it.** A version that
+is typed into the image is a second source of truth. The two versions then
+become different, and nobody notices. This is [`010-ci.md`](010-ci.md)
+Principle 1, applied inside a Dockerfile.
 
-**Corepack is not used to get the package manager.** Node 25 and later do not
-ship it, so `corepack enable` fails there. The npm install above works on every
-Node version, on a host and in an image alike.
+**The image does not use Corepack to install the package manager.** Corepack is
+a tool that was distributed with Node.js to select a package manager. Node 25
+and later do not include it, so `corepack enable` fails there. The npm command
+above works on every Node version, on a host and in an image.
 
-### LD7. The dependency tree is a named volume the container populates
+### LD7. The Dependency Tree Is a Named Volume the Container Populates
 
 Kind: **convention**
 
-The repository is bind-mounted into the container. A named volume is mounted
-over the dependency directory, so the host's copy never reaches the container.
-The container installs into that volume on first start.
+The repository is mounted into the container from the host, which is called a
+*bind mount*. A *named volume* is storage that Docker manages under a name. A
+named volume is mounted over the dependency directory, so the container never
+sees the host's copy of that directory. The container installs the dependencies
+into the volume when it starts for the first time.
 
 ```yaml
 volumes:
@@ -222,104 +271,167 @@ volumes:
   - app_node_modules:/app/node_modules
 ```
 
-**The reason is architecture, not speed.** A container often runs a different
-operating system or processor architecture from its host. A dependency tree
-holding compiled binaries is valid only where it was built.
+**The reason is architecture, and it is not speed.** A container often runs a
+different operating system or processor architecture from its host. A
+dependency tree that contains compiled binaries is valid only where it was
+built.
 
-Letting the host's tree show through gives the container binaries it cannot
-execute. The error then names a module, rather than the mismatch.
+If the container could see the host's dependency tree, it would find binaries
+that it cannot execute. The error message would then name a module. It would
+not name the mismatch between the host and the container, which is the cause.
 
-**Named rather than anonymous.** An anonymous volume works, and cannot be
-addressed afterwards. Copies accumulate. Clearing one takes
-`docker compose down -v`, which never says what it cleared.
+**The volume is named, and it is not anonymous.** An anonymous volume also
+works, but nobody can refer to it afterwards. Copies then accumulate. The
+command that removes them is `docker compose down -v`, which never states what
+it removed.
 
-### LD8. A clean clone reaches a working stack in one command
-
-Kind: **convention**
-
-`docker compose up` on a fresh clone yields a stack that serves. No manual step,
-no file a person has to create first, and no command run in a particular order.
-Every provisioning step is idempotent. Each belongs to whichever service owns the
-thing provisioned.
-
-**`--wait` needs a long-running service to depend on each one-shot.**
-
-A one-shot that exits 0 fails `--wait` with no such edge.
-`server` depends on `seed` the way it depends on `migrate`.
-
-`./dx up` is the command a person runs. The clone contains `./dx`. When `tools/.dx/` is missing, `up` copies the catalog scripts from the sibling `../workflows` checkout into that directory, then continues. It runs host setup, then `docker compose up --wait -d`, then prints the banner.
-
-`devtools.json` is the repository's own file. It names the host modes (`go`, `npm`, `composer`), the compose flags (`build`, `bake`, `profiles`), the banner, and the commands that belong to this repository. A `token` of true refuses to start when `NODE_AUTH_TOKEN` is unset, which is the dev image's BuildKit secret. The scripts under `tools/.dx/` are byte-identical in every repository. Product differences stay in the json.
-
-`./dx sync` copies those scripts and records the workflows commit in `tools/.dx/.sha`. `./dx update` replaces `./dx` from that same checkout. The cache is gitignored. `./dx` is committed.
-
-A command prints one line when the sibling checkout is at a different commit, and the command still runs. A cached file whose bytes differ from the recorded hash prints the same way. `sync` restores the scripts. `update` restores `./dx`.
-
-Private Go, npm, and Composer credentials are applied by `workflows/tools/private-module-host`, which `./dx host` calls. The sibling checkout is where that program is read from.
-
-**A handed-over repository vendors the cache.** A client checkout can no longer reach `aurum-alpha/workflows`, so `sync` and `update` stop. Handover copies `tools/.dx/` into the tree and removes that path from `.gitignore`, the same moment the agent standard is vendored. `./dx` is already in the tree. The cache that was copied keeps running.
-
-**An environment file the repository does not contain fails the whole stack.**
-A compose file naming one fails before anything starts. Where local values are
-needed, they are committed as an example file.
-[`032-secrets.md`](032-secrets.md) SE9 already makes that the contract, and the
-compose file tolerates the absence.
-
-**A source edit is visible without a container restart.** Where file events do
-not cross a virtual machine boundary, polling is turned on. The switch is a
-value in the compose file, never code that guesses.
-
-**The whole repository is mounted, not a chosen list of directories.** A list
-goes stale the first time somebody adds a directory. The symptom is a file the
-container cannot see, which reads as a caching problem.
-
-### LD9. The local session cookie drops `__Host-` and `Secure`
+### LD8. A Clean Clone Reaches a Working Stack in One Command
 
 Kind: **convention**
 
-The [authentication standard](060-auth.md) AU7 names two cookie profiles.
-Production is the default a deploy uses.
-Local is the exception, because this stack is plain HTTP.
+When somebody runs `docker compose up` in a new clone, the result is a stack
+that serves requests. The person performs no manual step and creates no file
+first. The person also does not have to run commands in a particular order.
+Every setup step is idempotent, so running it again gives the same result. Each
+step belongs to the service that owns the thing that the step creates.
 
-The production cookie is `__Host-<repository>_session`.
-It is `Secure`, `HttpOnly`, and `SameSite=Lax`.
-Its path is `/`.
-It carries no `Domain=`.
-`cookie_expire` is 604800 seconds.
+**With `--wait`, a long-running service must depend on each one-shot service.**
+The option `--wait` makes `up` wait until the services are ready. If no service
+depends on a one-shot, `--wait` fails even when that one-shot exits with 0. For
+this reason, the long-running service `server` depends on the one-shot `seed`,
+in the same way that it depends on the one-shot `migrate`.
+
+**`./dx up` is the command that a person runs.** `./dx` is a script in this
+repository, and it runs the developer commands of a project. Each project
+commits its own copy, so every clone contains it. The other scripts that it
+needs are in `devtools/` in this repository. The project keeps a copy of them,
+called the *cache*, in `tools/.dx/`.
+
+`./dx up` performs these steps:
+
+1. When `tools/.dx/` is missing, it copies the scripts into that directory from
+   `../workflows`. That is a checkout of this repository, beside the project's
+   own checkout.
+2. It prepares the host.
+3. It runs `docker compose up --wait -d`.
+4. It prints the *banner*, which is a text that the project chooses.
+
+**`devtools.json` contains the settings that belong to one repository.** These
+are its contents:
+
+- The modes in which the host is prepared: `go`, `npm` and `composer`.
+- The options for Compose: `build`, `bake` and `profiles`.
+- The banner.
+- The commands that belong only to that repository.
+- `token`. When it is true, `./dx up` refuses to start if `NODE_AUTH_TOKEN` is
+  not set. The build of the development image uses that value as a BuildKit
+  secret, which is a secret that is available only during the build.
+
+The scripts under `tools/.dx/` are byte-identical in every repository. The
+differences between products are stated only in `devtools.json`.
+
+**Two commands update the copies.** `./dx sync` copies the scripts again. It
+also records the commit of this repository that they came from, in
+`tools/.dx/.sha`. `./dx update` replaces `./dx` itself, from the same checkout.
+Git ignores the cache, but `./dx` is committed.
+
+**An out-of-date copy does not stop a command.** The command prints one line
+and still runs. It prints the line when the checkout in `../workflows` is at a
+different commit. It does the same when the bytes of a cached file differ from
+the recorded hash. `sync` restores the scripts, and `update` restores `./dx`.
+
+**Some projects depend on private Go, npm or Composer packages.** The program
+`workflows/tools/private-module-host` configures the credentials for them on
+the host. `./dx host` runs that program from the checkout in `../workflows`.
+
+**When a repository changes owner, it takes a copy of the cache with it.** The
+new owner can decide to stop using this repository. Without the checkout in
+`../workflows`, `sync` and `update` do not work. At handover, `tools/.dx/` is
+therefore copied into the tree, and that path is removed from `.gitignore`. The
+agent standard is copied into the repository at the same time. `./dx` is
+already in the tree.
+
+The commands that need only the copied scripts then continue to work. Examples
+are `./dx down`, `./dx logs` and `./dx ps`. `./dx up`, `./dx host` and `./dx
+reset` also need `private-module-host`, which is not in the cache. They stop
+with an error when the checkout in `../workflows` is missing.
+
+**A missing environment file stops the whole stack.** A compose file can name
+an environment file that the repository does not contain. Compose then fails
+before any service starts. When a stack needs local values, the repository
+contains them as an example file. [`032-secrets.md`](032-secrets.md) SE9
+already makes that file the contract. The compose file also tolerates the
+absence of the real environment file.
+
+**A source change is visible without a restart of the container.** When
+containers run in a virtual machine, file events sometimes do not reach them.
+Polling is then turned on, which means that the tool checks the files for
+changes at intervals. A value in the compose file turns it on. The code never
+tries to detect the need for it.
+
+**The whole repository is mounted, and not a selected list of directories.** A
+list becomes incomplete the first time that somebody adds a directory. The
+container then cannot see a file, and the developer mistakes this for a caching
+problem.
+
+### LD9. The Local Session Cookie Drops `__Host-` and `Secure`
+
+Kind: **convention**
+
+The [authentication standard](060-auth.md) AU7 defines two cookie profiles. A
+deployment uses the production profile, which is the default. The local profile
+is the exception, because the development stack uses HTTP without TLS.
+
+**The production cookie is `__Host-<repository>_session`.** Its attributes are
+`Secure`, `HttpOnly` and `SameSite=Lax`. Its path is `/`, and it has no
+`Domain=`. Two settings of oauth2-proxy, the program that holds the session,
+control its lifetime and its refresh. `cookie_expire` is 604800 seconds, and
 `cookie_refresh` is 240 seconds.
 
-The local cookie is `<repository>-session`.
-It drops `__Host-` and `Secure`.
-Safari refuses a `__Host-` cookie on HTTP localhost.
-oauth2-proxy rewrites every derived callback to `https` while the cookie is `Secure`.
-Nothing here serves HTTPS.
+**The local cookie is `<repository>-session`.** It does not have the prefix
+`__Host-` or the attribute `Secure`, for two reasons:
 
-`tools/render-devkit --target` writes the local profile into `dev/`.
-`dev/` is never deployed.
-`--profile prod` emits the production cookie.
-It writes to stdout, or to a path that is not `dev/`.
+- Safari refuses a `__Host-` cookie on HTTP localhost.
+- While the cookie is `Secure`, oauth2-proxy changes every callback address
+  that it derives to `https`. No process in the development stack serves HTTPS.
 
-### LD10. A debugger or profiler is opt-in in the development image and absent from every CI image
+**The renderer writes one profile or the other.** The *devkit* is the set of
+configuration templates under `devkit/` in this repository. They configure the
+login proxy and the identity provider of a development stack. It is also
+published as a package. `tools/render-devkit` is the program that fills in the
+templates for one repository.
+
+- `tools/render-devkit --target` writes the local profile into `dev/`. The
+  directory `dev/` is never deployed.
+- `--profile prod` produces the production cookie. It writes to stdout, or to a
+  path that is not `dev/`.
+
+### LD10. A Debugger or Profiler Is Opt-In in the Development Image and Absent From Every CI Image
 
 Kind: **convention**
 
-A step debugger and a profiler hook every function call. Installed by
-default, they slow every request in the development stack. Every test run in
-CI pays the same cost, for a tool nobody there attaches to. CI measures
-coverage with a coverage driver, never with a debugger. So a CI image installs
-neither tool, and a development image installs them only for a developer who
-asks.
+A step debugger lets a developer stop a program and examine it. A profiler
+measures where a program spends its time. Both tools intercept every function
+call. When they are installed by default, they make every request in the
+development stack slower. Every test run in CI also becomes slower, although
+nobody connects to the tool there.
 
-**The developer asks through `./dx`.** `./dx debug on` and `./dx profile on`
-record the choice in `.dx.env` at the repository root, then rebuild the stack
-with `docker compose up --build --wait -d`. `off` reverses it. With no
-argument, the command prints whether the toggle is on and changes nothing.
-`.dx.env` is gitignored, because it records one developer's choice and nothing
-the repository promises.
+CI measures test coverage with a coverage driver, never with a debugger. A CI
+image therefore installs neither tool. A development image installs them only
+for a developer who asks for them.
 
-**Every compose call through `./dx` carries `DX_DEBUG` and `DX_PROFILE`.**
-Each is 0 or 1, read from `.dx.env`. The development compose file passes them to the
-image as build arguments, defaulting to off:
+**The developer asks through `./dx`.** Each tool has a *toggle*, which is a
+setting that is either on or off. `./dx debug on` and `./dx profile on` record
+the choice in `.dx.env` at the root of the repository. They then rebuild the
+stack with `docker compose up --build --wait -d`. `off` reverses the choice.
+Without an argument, the command prints whether the toggle is on, and it
+changes nothing. Git ignores `.dx.env`, because the file records the choice of
+one developer and nothing that the repository guarantees.
+
+**Every Compose command that `./dx` runs carries `DX_DEBUG` and `DX_PROFILE`.**
+The value of each is 0 or 1, and it is read from `.dx.env`. The development
+compose file passes both to the image as build arguments, and the default is
+off:
 
 ```yaml
 build:
@@ -328,13 +440,16 @@ build:
     INSTALL_SPX: ${DX_PROFILE:-0}
 ```
 
-A plain `docker compose up` outside `./dx` therefore builds without either
-tool. The default is the fast image. `./dx` reads the two names from the file
-and ignores every other line. It never runs the file as shell.
+A plain `docker compose up` outside `./dx` therefore builds an image without
+either tool. The default is the fast image. `./dx` reads only these two names
+from the file and ignores every other line. It never executes the file as a
+shell script.
 
-**A repository names each toggle it offers in `devtools.json`.** The value is
-the line a developer sees when the toggle turns on. For a debugger it is the
-port. For a profiler it is the URL of its interface.
+**A repository names each toggle that it offers in `devtools.json`.** The value
+is the line that a developer sees when the toggle is turned on. For a debugger,
+the line states the port. For a profiler, it states the URL of the profiler's
+interface. In this example, Xdebug is a debugger for PHP and SPX is a profiler
+for PHP:
 
 ```json
 "toggles": {
@@ -343,18 +458,19 @@ port. For a profiler it is the URL of its interface.
 }
 ```
 
-A toggle the file does not name is refused in one line, and nothing is
-written. A rebuild that fails puts `.dx.env` back as it was, so the file never
-claims a tool the running image lacks.
+When the file does not name a toggle, `./dx` refuses it with one line and
+writes nothing. When a rebuild fails, `./dx` restores `.dx.env` to its earlier
+content. The file therefore never states that the running image has a tool that
+it does not have.
 
-**The image owns the tool, and the toggle stays generic.** The development
-Dockerfile chooses the debugger and the profiler for its language. It also
-knows whether the runtime has a stable release of each. Where it has none, the
-build stops with a message saying so. The rebuild fails, and the toggle stays
-off. The catalog scripts
-carry no language knowledge, which keeps them byte-identical across
-repositories (LD8).
+**The development image chooses the tool, and the toggle stays generic.** The
+development Dockerfile chooses the debugger and the profiler for its language.
+It also knows whether a stable release of each tool exists for the runtime.
+When no stable release exists, the build stops with a message that says so. The
+rebuild then fails, and the toggle stays off. The scripts under `tools/.dx/`
+contain no knowledge of any language. This keeps them byte-identical in every
+repository (LD8).
 
-**A profiler is a diagnosis tool, run by a person on a local stack.** It does
-not track performance over time. A CI image does not carry one for that
-purpose either.
+**A profiler is a diagnosis tool, which a person runs on a local stack.** It
+does not track performance over time. A CI image does not contain a profiler
+for that purpose either.

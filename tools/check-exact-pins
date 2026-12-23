@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Every dependency in a package.json is an exact version. No ranges.
 
-CI_STANDARD "Version pinning — exact versions, no ranges". This is the
+CI_STANDARD "Version Pinning: Exact Versions, No Ranges". This is the
 package-manager half of SHA-pinning actions, and it exists for the same
 reason: a mutable pointer is not a pin.
 
@@ -152,7 +152,7 @@ def main() -> int:
             "states what is permitted; the lockfile decides what installs, and "
             "the two drift apart silently. Pin each to the version the lockfile "
             "already resolved — that changes nothing about what installs. See "
-            "CI_STANDARD 'Version pinning — exact versions, no ranges'."
+            "CI_STANDARD 'Version Pinning: Exact Versions, No Ranges'."
         )
         return 1
 

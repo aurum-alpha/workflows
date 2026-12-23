@@ -1,151 +1,166 @@
-# Acceptable solutions: the web estate
+# Acceptable Solutions: The Web Estate
 
-Register for [`standards/091-web-estate.md`](../standards/091-web-estate.md).
+This is the acceptable solutions list for
+[`standards/091-web-estate.md`](../standards/091-web-estate.md).
 
-This register covers the front door, which is the surface 091 specifies in
-full. The product and internal surfaces are served by processes under the
-standards that already govern them, and their registers are those standards'.
+This list covers the *front door*, which is the public site. It is the only
+class of web surface that 091 specifies in full. The other two classes are the
+product and the internal surfaces. Their processes are governed by other
+standards, and the solutions for them belong to the lists of those standards.
 
-## What adopting anything does and does not do for you
+## What Adopting a Solution Does and Does Not Do for You
 
-An origin, a generator, a content source and a form processor get chosen;
-five of the eight rules are the repository's whatever is adopted.
+A repository chooses an origin, a generator, a content source and a form
+processor. The *origin* is the server or the host that serves the files. The
+*generator* is the tool that builds the files. Five of the eight rules are the
+repository's own work, whatever it adopts.
 
-| Rule | What an adopted thing supplies | What is yours regardless |
+| Rule | What an adopted solution supplies | What the repository must still do |
 |---|---|---|
-| WE1 | Nothing. Which class a surface is in is a decision about the surface; a static origin makes *no process* the default shape, not the rule. | No session, credential or authenticated call on the front door; the other two classes kept off it. |
-| WE2 | Nothing. A host's zone is DNS and edge configuration the repository writes. | The host map; the internal zone where no product cookie reaches. |
-| WE3 | **An origin that renders the bootstrap document per environment** supplies the load-bearing half; the static-host rows below differ on exactly this. | The document's contents, its `surface_settings` declaration, a build artifact identical across environments. |
-| WE4 | **A generator with a content layer** makes *content is data* the default shape: content files in one place, components elsewhere, a build that reads the first through the second. A content system supplies an editing surface. | Declaring every source, the pull into the repository, the review of a content diff, the catalog read for the pricing page. |
-| WE5 | Nothing, and an adopted thing is the commonest way to fail it: a build that needs a hosted account, a content source that needs a credential nobody in the repository can name. | The test, against a clean checkout. |
-| WE6 | A form processor supplies the far end of one seam, lead capture. The other three seams are between processes and have no tool here. | Declaring the processor or intake endpoint; a handoff link carrying nothing personal. |
-| WE7 | Every static host in the table below accepts OIDC federation from the common CI systems for its deployment credential, when checked. Verify it for yours before assuming a long-lived deploy token is the only route. | Configuring federation rather than a token. |
-| WE8 | Nothing. | The campaign page under the apex. |
+| WE1 | Nothing. A team decides which class a surface belongs to. A static origin makes *no process* the default arrangement, but it does not enforce the rule. | Keep every session, credential and authenticated call off the front door. Keep the other two classes off it. |
+| WE2 | Nothing. The zone of a host is DNS and edge configuration that the repository writes. | Write the host map. Set up the internal zone, which no product cookie reaches. |
+| WE3 | **An origin that renders the bootstrap document for each environment** supplies the most important part. The *bootstrap document* is the file that gives the page its configuration when it loads. The static hosts in the table below differ in exactly this point. | Write the contents of the document and its `surface_settings` declaration. Produce a build artifact that is identical in every environment. |
+| WE4 | **A generator with a content layer** makes *content is data* the default arrangement. The content files are in one place, the components are in another, and the build reads the content through the components. A content system supplies an interface for editing. | Declare every source. Pull the content into the repository. Review the differences in the content. Read the product catalog for the pricing page. |
+| WE5 | Nothing. An adopted solution is the most common reason for breaking this rule. Examples are a build that needs a hosted account, and a content source whose credential nobody in the repository can name. | Run the test, on a clean checkout. |
+| WE6 | A form processor supplies the receiving side of one connection, which is lead capture. The other three connections are between processes, and this list has no tool for them. | Declare the processor or the intake endpoint. Send nothing personal in a link that passes a visitor to the product. |
+| WE7 | When checked, every static host in the table below accepted OIDC federation from the common CI systems as its deployment credential. Verify this for your host before you assume that a long-lived deploy token is the only way. | Configure federation, and not a token. |
+| WE8 | Nothing. | Put the campaign page under the apex, which is the root domain of the public site. |
 
-## The property that decides an origin
+## The Property That Decides an Origin
 
-Every host in the first table is entered against WE3's property, and three
-shapes satisfy it:
+WE3 requires the origin to serve a bootstrap document for each environment,
+while the build stays the same. Every host in the first table of the list below
+is assessed against that property. Three arrangements satisfy it:
 
-- **A process at the origin renders the document at start** from its
-  environment. A static server in a container does this with a template and
-  the environment. The image is built once with the directory inside it.
-- **The deployment step writes the document into the served directory** from
-  the deployment's environment, after the build and before the files are
-  live. The build never touches the document, so the artifact is identical.
-  The deployment is what differs per environment, which is
-  [factor V](https://12factor.net/build-release-run)'s separation exactly.
-- **An edge function at the origin serves the document's path** from the
-  host's per-environment variables, in front of a directory it otherwise
-  serves as files.
+- **A process at the origin renders the document when it starts**, from its
+  environment. A static server in a container does this with a template and the
+  environment. The image is built once, and it contains the directory.
+- **The deployment step writes the document into the served directory.** It
+  does so after the build and before the files are live. It takes the values
+  from the environment of the deployment. The build never touches the document,
+  so the artifact is identical. Only the deployment differs for each
+  environment. This is exactly the separation that [factor
+  V](https://12factor.net/build-release-run) requires.
+- **An edge function at the origin serves the document's path.** This is a
+  small program that the host runs when a request arrives. It reads the
+  variables that the host holds for each environment. The host serves
+  everything else in the directory as files.
 
-A host that can do none of these is refused by WE3, and the refusal is in the
-last table with the rule.
+WE3 refuses a host that can do none of these. The last table on this page
+contains that refusal and names the rule.
 
-## The default route
+## The Default Solution
 
-**Content in the repository, no content system, and whichever generator the
-repository's maintainers already know.** That is the whole default. It is
-argued from WE4 and WE5 rather than from any tool's merits.
+**Keep the content in the repository, use no content system, and use the
+generator that the repository's maintainers already know.** This is the
+complete default. The argument for it comes from WE4 and WE5, and not from the
+qualities of any tool.
 
-At a few dozen pages with one or two editors, the repository is the editing
-surface and WE5's test passes with nothing outside it. Each content system
-below adds a source, a pull, a credential name and a second place for content,
-in exchange for an editing surface.
+Suppose that a site has a few dozen pages and one or two editors. The
+repository is then where they edit, and WE5's test passes with nothing outside
+the repository. Each content system below adds an interface for editing. In
+return, it also adds a source, a pull, the name of a credential, and a second
+place for content.
 
-What would change the default is one of three things. The first is a volume
-of editors who do not write markup and whose changes are routine. For them a
-pull request per change is friction rather than review. The second is a
-requirement for structured content shared with another surface, where a
-content system's schema earns its keep. The third is a localisation workflow
-with translators who need a tool. Any of those moves a repository to a
-declared source, and the register says which are known to satisfy WE4 in that
-role.
+One of three things would change the default:
 
-The origin and the generator have no default here. WE3's property is met by
-every host in the table that is not refused. The generators differ on things
-091 has no opinion about: templating, build speed, the framework a team
-already uses.
+1. **Many editors who do not write markup and make routine changes.** A pull
+   request for each change then delays them, without a useful review.
+2. **A requirement to share structured content with another surface.** The
+   schema of a content system is then worth its cost.
+3. **A localisation process with translators who need a tool.**
 
-## The register
+In any of these cases, the repository uses a declared source. The list below
+states which sources are known to satisfy WE4 in that role.
 
-The per-environment mechanism of each static host is the fastest-moving fact
-on this page. Confirm it against the host's documentation before letting a
-row decide.
+This page names no origin and no generator as the default. Every host in the
+table that is not refused has WE3's property. The generators differ in matters
+about which 091 states nothing. Examples are templates, the speed of a build,
+and the framework that a team already uses.
 
-### Static origins and edges, against WE3
+## The List of Solutions
+
+The way that each static host supplies values for an environment is the fact on
+this page that changes fastest. Confirm it in the host's documentation before
+you let a row decide your choice.
+
+### Static Origins and Edges, Against WE3
 
 | Option | How it renders the per-environment document | Prebuilt deployment | Notes against 091 |
 |---|---|---|---|
-| **A static server in a container** (nginx and its equivalents) | A process at the origin: a template rendered from the environment at container start, served at the document's path with `Cache-Control: no-store`. | The image *is* the artifact: directory plus server, built once. | Satisfies WE3 in the shape that needs no host-specific feature. The container is an origin and the front door remains a directory; it is not a service under 030, and a repository choosing it states in its Conventions that the service contract's live checks do not apply. TLS terminates at the platform's edge (085 SB4). |
-| **Cloudflare Pages** | An edge function bound to the document's path, reading the project's per-environment variables; or the deployment step writing the file into the directory before upload. | Yes: upload a built directory from the pipeline rather than letting the host build. | Production and preview environments carry separate variables when checked. **Use the prebuilt upload**: the host's own build-per-environment would produce one artifact per environment, which WE3 refuses. |
-| **Netlify** | An edge or serverless function at the document's path reading deploy-context variables; or the deployment step writing the file. | Yes: deploy a built directory from the pipeline. | Deploy contexts carry separate variables when checked. Same caution as above: the host's context-specific build is the build-per-environment shape; deploy prebuilt. |
-| **Vercel, static output** | An edge function or route at the document's path reading the deployment environment's variables; or the deployment step writing the file. | Yes: prebuilt deployments from the pipeline. | Production, preview and development environments carry separate variables when checked. Deploy prebuilt for the reason above. |
-| **AWS S3 behind CloudFront, with a deployment step that writes the document** | The deployment step renders the document from the pipeline's environment and writes it to the bucket after the build output, per environment. `Cache-Control: no-store` is set on that one object, or by a response headers policy on its path. | Yes by construction: the pipeline uploads the build output. | Satisfies WE3 through the deployment step and not through the store. CloudFront supplies TLS on the front door's hostname and the response headers 085 SB3 requires; the bucket alone supplies neither. |
+| **A static server in a container** (nginx and its equivalents) | A process at the origin. It renders a template from the environment when the container starts. It serves the result at the document's path with `Cache-Control: no-store`. | The image *is* the artifact. It contains the directory and the server, and it is built once. | It satisfies WE3 without any feature that is specific to a host. The container is an origin, and the front door remains a directory. It is not a service under 030. A repository that chooses it states in its Conventions that the live checks of the service contract do not apply. TLS ends at the platform's edge (085 SB4). |
+| **Cloudflare Pages** | An edge function at the document's path, which reads the project's variables for the environment. Alternatively, the deployment step writes the file into the directory before the upload. | Yes. Upload a built directory from the pipeline, and do not let the host build it. | When checked, the production and preview environments had separate variables. **Use the prebuilt upload.** The host's own build for each environment would produce one artifact for each environment, which WE3 refuses. |
+| **Netlify** | An edge function or a serverless function at the document's path, which reads the variables of the deploy context. Alternatively, the deployment step writes the file. | Yes. Deploy a built directory from the pipeline. | When checked, the deploy contexts had separate variables. The same caution applies as in the row above. The host's build for each context produces a separate artifact for each environment, so deploy a prebuilt directory. |
+| **Vercel, static output** | An edge function or a route at the document's path, which reads the variables of the deployment environment. Alternatively, the deployment step writes the file. | Yes. Use prebuilt deployments from the pipeline. | When checked, the production, preview and development environments had separate variables. Deploy a prebuilt directory, for the reason above. |
+| **AWS S3 behind CloudFront, with a deployment step that writes the document** | For each environment, the deployment step renders the document from the pipeline's environment. It writes the document to the bucket after the build output. `Cache-Control: no-store` is set on that one object, or by a response headers policy on its path. | Yes, in every case, because the pipeline uploads the build output. | The deployment step is what satisfies WE3, and the object store does not. CloudFront supplies TLS on the front door's hostname, and the response headers that 085 SB3 requires. The bucket alone supplies neither. |
 
-### Static-site generators, against WE4
+### Static-Site Generators, Against WE4
 
-Every row builds a directory from files in the repository, which is the
-shape WE3 serves. They differ on whether *content is data* is the default
-arrangement or one the repository has to impose.
+Every generator in this table builds a directory from files in the repository.
+This is the form in which WE3 requires a front door to be served. The
+generators differ in one point. In some, *content is data* is the default
+arrangement. In others, the repository has to impose it.
 
 | Option | Content layer | Output | Notes against 091 |
 |---|---|---|---|
-| **Astro** | Content collections with a schema per collection; Markdown and MDX. | Static directory by default; a server output mode exists and is not the front door's shape. | The typed content layer makes WE4's *components render content* the default: a collection is data, a component is a template, and a content file that fails its schema fails the build. |
-| **Eleventy** | The data cascade: front matter, directory data files, global data; any of several template languages. | Static directory. | Content-as-data is the model; MDX is available through a plugin when checked. Small dependency surface, which is a WE5 property. |
-| **Hugo** | A content directory of Markdown with front matter; taxonomies; data files. | Static directory. | A single binary with no package tree, which is the smallest WE5 surface in the table. No MDX: components in content are shortcodes, which is a different authoring model and not a defect. |
-| **Vite, multi-page** | None built in. | Static directory of one HTML entry per page. | Satisfies WE3 and WE4 only with discipline the tool does not supply: content ends up in components unless the repository builds its own content layer. Entered because a repository already using Vite for a product may reach for it; it is the row with the most left to the repository. |
-| **Next.js, static export** | None specific; Markdown and MDX through the ecosystem. | Static directory when configured for export; the build fails on use of a feature that needs a server, which is a WE3 property working in the repository's favour. | A large dependency surface for a front door, and a framework whose default output is a server — the export mode is the only shape entered here. |
+| **Astro** | Content collections, with a schema for each collection. It reads Markdown and MDX. | A static directory by default. It also has a server output mode, which is not suitable for a front door. | The typed content layer makes WE4's *components render content* the default. A collection is data, and a component is a template. When a content file does not match its schema, the build fails. |
+| **Eleventy** | The data cascade: front matter, data files for a directory, and global data. It supports several template languages. | A static directory. | Content as data is the model of this tool. When checked, MDX was available through a plugin. The tool has few dependencies, which helps with WE5. |
+| **Hugo** | A content directory of Markdown files with front matter, taxonomies, and data files. | A static directory. | It is a single binary with no package tree, so it has the fewest dependencies in this table for WE5. It does not support MDX. Components in content are shortcodes, which is a different way to write content and not a defect. |
+| **Vite, multi-page** | None is built in. | A static directory with one HTML entry for each page. | It satisfies WE3 and WE4 only with discipline that the tool does not supply. Content is written into components unless the repository builds its own content layer. It is in this list because a repository that already uses Vite for a product can want to use it here too. It leaves more work to the repository than any other row. |
+| **Next.js, static export** | None of its own. Markdown and MDX are available through other packages. | A static directory, when it is configured for export. The build fails when the site uses a feature that needs a server. This helps the repository to comply with WE3. | It has many dependencies for a front door, and its default output is a server. Only the export mode is included in this list. |
 
-### Content sources, against WE4
+### Content Sources, Against WE4
 
 | Option | Role under WE4 | How it lands in the repository | Notes against 091 |
 |---|---|---|---|
-| **Markdown or MDX in the repository** | The content itself. | It is already there. | The default route above. WE5 passes with nothing to declare. |
-| **Contentful** | A declared source. | A pull through its delivery API, committed as content files; a webhook on publish can open the pull. | A hosted editing surface with a content model defined in the system, so the schema the build validates against is the repository's own restatement of it. |
-| **Sanity** | A declared source. | A pull through its query API, committed as content files; a webhook on publish can open the pull. | The content schema is code the repository holds, which narrows the gap between the system's model and the repository's declaration. |
-| **Payload** | A declared source. | A pull through its API, committed as content files. | Self-hostable, with the content schema defined in code in a repository. Entered in the build-source role only: run as a server rendering pages at request time it would be a process serving content live without a build, which WE4 refuses. |
-| **Notion, as a build source** | A declared source. | A pull through its API, committed as content files. | The schema of a database lives in the tool's interface and nowhere in code, so the pull validates what it fetched against a declaration the repository holds, and a property renamed in the tool is a build failure rather than a silent blank. Suited to copy that people already write there; not suited as the schema of record for anything. |
+| **Markdown or MDX in the repository** | The content itself. | It is already there. | This is the default solution above. WE5 passes, and nothing has to be declared. |
+| **Contentful** | A declared source. | A pull through its delivery API, committed as content files. A webhook on publication can start the pull. | It has a hosted interface for editing, and the content model is defined in that system. The schema against which the build validates is therefore the repository's own restatement of the model. |
+| **Sanity** | A declared source. | A pull through its query API, committed as content files. A webhook on publication can start the pull. | The content schema is code in the repository. This makes the difference between the system's model and the repository's declaration smaller. |
+| **Payload** | A declared source. | A pull through its API, committed as content files. | It can be self-hosted, and the content schema is code in a repository. This list includes it only as a source for the build. As a server that renders pages when a request arrives, it would publish content without a build, which WE4 refuses. |
+| **Notion, as a build source** | A declared source. | A pull through its API, committed as content files. | The schema of a database exists only in the tool's interface, and not in code. The pull therefore validates the content against a declaration in the repository. If somebody renames a property in the tool, the build fails, and the page does not silently show a blank. It suits text that people already write there. It is not suitable as the authoritative schema for any content. |
 
-### Form and lead processors, against WE6
+### Form and Lead Processors, Against WE6
 
-| Option | The seam it serves | Where its address lives | Notes against 091 |
+*Lead capture* is the collection of a message or a meeting request from a
+possible customer.
+
+| Option | The connection it serves | Where its address is stated | Notes against 091 |
 |---|---|---|---|
-| **A booking tool** (a hosted scheduling page, linked or embedded) | Lead capture, where the lead is a meeting. | `surface_settings` in the bootstrap document, per environment, so development never books a real slot. | The front door links to it or embeds its widget; the submission is the tool's and the front door stores nothing. An embedded widget is a third-party script on the page, which the repository accepts knowingly and states in its Conventions. |
-| **A form service** (a hosted endpoint the form posts to) | Lead capture, where the lead is a message. | `surface_settings`, per environment. | The declared external processor of WE6. Spam control and delivery are the service's; the front door keeps no copy. Whose personal-data inventory under 082 the submissions belong to is the receiving surface's question, and the declaration names the receiver so that it can be answered. |
-| **The internal surface's public intake endpoint** | Lead capture, delivered into the internal surface's own systems. | `surface_settings`, per environment. | The declared public intake endpoint of WE6: unauthenticated, rate limited under 085 SB5, schema-validated under SB6, and not the product's API. The endpoint is a route on an internal-surface process and is governed as one; the front door only posts to it. |
+| **A booking tool** (a hosted scheduling page, linked or embedded) | Lead capture, where the lead is a meeting. | `surface_settings` in the bootstrap document, for each environment, so that development never books a real meeting. | The front door links to the tool or embeds its widget. The tool holds what the visitor submits, and the front door stores nothing. An embedded widget is a third-party script on the page. The repository accepts this knowingly and states it in its Conventions. |
+| **A form service** (a hosted endpoint to which the form posts) | Lead capture, where the lead is a message. | `surface_settings`, for each environment. | It is the declared external processor of WE6. The service is responsible for spam control and delivery, and the front door keeps no copy. The submissions belong to somebody's inventory of personal data under 082. The receiving surface answers whose inventory it is. The declaration names the receiver, so that the question can be answered. |
+| **The internal surface's public intake endpoint** | Lead capture that is delivered into the internal surface's own systems. | `surface_settings`, for each environment. | It is the declared public intake endpoint of WE6. It is unauthenticated, it is rate limited under 085 SB5, and its input is validated against a schema under SB6. It is not the product's API. The endpoint is a route on a process of the internal surface, and the rules for such a process govern it. The front door only posts to it. |
 
-## Routes 091 refuses, and the rule that refuses them
+## Solutions That 091 Refuses, and the Rule That Refuses Each
 
-| Route | Refused by |
+| Solution | Refused by |
 |---|---|
-| A bare object store as the whole serving origin — the build output copied in and nothing written at deployment | **WE3**: no per-environment document, so the environment enters the build. Also **090 WC2** and 085 SB4. |
-| A static host's own per-environment build, producing a different artifact for preview and production | **WE3**, for the same reason: the environment entered at the build. Every host in the table accepts a prebuilt directory, and that is the route entered. |
+| An object store alone as the whole origin. The build output is copied into it, and the deployment writes nothing. | **WE3**. It has no document for each environment, so the environment enters the build. **090 WC2** and 085 SB4 also refuse it. |
+| A static host's own build for each environment, which produces a different artifact for preview and for production | **WE3**, for the same reason: the environment entered at the build. Every host in the table accepts a prebuilt directory, and this list includes only that way of using it. |
 | An API origin, a login path or a session on the front door | **WE3**. A front door that has any of them is a product surface without the product's controls (WE1). |
-| Content fetched by the page at load, or by the build at build time, from a content system | **WE4**: the pull lands in the repository; a fetch at load or at build does not. |
-| A content system's own hosted preview or live rendering serving the public | **WE4**. Content live with no build and no record. |
-| Prices typed into content files | **WE4**, the catalog clause: the page renders the offer and does not define it. |
-| A sign-up form, or any form collecting personal data for the product, on the front door | **WE3** and **WE6**. Lead capture is the one admitted form, and it posts to a declared processor or intake endpoint, never to the product. |
-| A long-lived deploy token in the pipeline where the host accepts federation | **WE7**, with **032 SE9**. |
+| Content that the page fetches from a content system when it loads, or that the build fetches from it | **WE4**. A pull puts the content into the repository. A fetch when the page loads or during the build does not. |
+| A content system's own hosted preview or live rendering, when it serves the public | **WE4**. The content is live with no build and no record. |
+| Prices that are typed into content files | **WE4**, in its clause on the product catalog. The page renders the offer and does not define it. |
+| A sign-up form on the front door, or any form there that collects personal data for the product | **WE3** and **WE6**. Lead capture is the only form that is admitted. It posts to a declared processor or intake endpoint, never to the product. |
+| A long-lived deploy token in the pipeline, where the host accepts federation | **WE7**, with **032 SE9**. |
 | A campaign page under the product's zone | **WE8**. |
 
-## Choosing, in order
+## Choosing, in Order
 
-1. **Can the origin render the document per environment, without the build
-   knowing the environment?** If not, stop; WE3 refuses it. If yes, note
-   which of the three shapes it uses. The pipeline has to implement that
-   shape and not another.
-2. **Does the host build, or accept a prebuilt directory?** Only the second
-   keeps the artifact identical. Every host in the table can; check that the
-   pipeline uses it.
-3. **Does the generator keep content out of components by default?** A
-   content layer decides that. With one, WE4 is the shape of the repository.
-   Without one, WE4 is a discipline the review has to hold.
-4. **Is there anyone to run a content system for?** If not, the default
-   route. If so, which row's pull the repository can declare and land as a
-   change.
-5. **Where does the one form post, and is the address in
-   `surface_settings`**? A form endpoint compiled into the page is the WE3
-   failure in a small place.
-6. **Does a clean checkout build and pass its gates with nothing else?**
-   WE5's test, run once before the first deployment and cheaply thereafter.
+1. **Can the origin render the document for each environment, when the build
+   does not know the environment?** If it cannot, stop, because WE3 refuses it.
+   If it can, record which of the three arrangements it uses. The pipeline must
+   implement that arrangement and not another.
+2. **Does the host build the site, or accept a prebuilt directory?** Only a
+   prebuilt directory keeps the artifact identical. Every host in the table can
+   accept one. Check that the pipeline uses this feature.
+3. **Does the generator keep content out of components by default?** A content
+   layer decides this. With one, the repository follows WE4 by its structure.
+   Without one, the reviewers have to enforce WE4 as a discipline.
+4. **Is somebody available to operate a content system?** If nobody is, use the
+   default solution. If somebody is, choose the row whose pull the repository
+   can declare and commit as a change.
+5. **Where does the one form post, and is the address in `surface_settings`**?
+   An address that is compiled into the page breaks WE3 on a small scale.
+6. **Does a clean checkout build and pass its gates with nothing else?** This
+   is WE5's test. Run it once before the first deployment. After that, it costs
+   little to repeat.

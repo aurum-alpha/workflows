@@ -1,6 +1,6 @@
-# Service interfaces: protocol selection and HTTP conventions
+# Service Interfaces: Protocol Selection and HTTP Conventions
 
-## Why this exists
+## Why This Exists
 
 Most products expose an interface to other programs. Without a standard, each
 product chooses its own protocol, error format, pagination method and
@@ -12,522 +12,643 @@ This standard makes those choices once. It adopts RFC 9457 for the format of an
 error and OpenAPI for the description of an interface. It also pins the choices
 that both of them leave open.
 
-## The rules
+## The Rules
 
-### HA1. The protocol is chosen for the interaction, and HTTP is the default
+### HA1. The Protocol Is Chosen for the Interaction, and HTTP Is the Default
 
 Kind: **trade-off**
 
-**HTTP with JSON is the default, and every other choice needs a reason a
-reviewer can hear**. Not because it is fastest; it is not. HTTP is the only
-option every consumer, proxy, load balancer, debugger and support engineer
-already understands. And the rest of the shared contracts are written
-against it: the error envelope, the id vocabulary, trace propagation,
-readiness, the audit trail. Leaving HTTP means leaving those and rebuilding
-them.
+Two programs can communicate through several protocols, and each protocol suits
+a different kind of interaction. **HTTP with JSON is the default. Every other
+choice needs a reason that a reviewer can evaluate.**
+
+HTTP is not the default because of its speed, because other protocols are
+faster. It is the default because every consumer, proxy, load balancer,
+debugger and support engineer already understands it. No other option has that
+property.
+
+The other shared contracts also depend on HTTP. They are the error format, the
+shared id fields, trace propagation, readiness and the audit trail. A service
+that does not use HTTP loses those contracts and has to build them again.
 
 | Interaction | Protocol | Why, and what it costs |
 |---|---|---|
-| Request/response: any public, partner or browser-facing surface | **HTTP/REST + JSON** | The default. Universally consumable, `curl`-debuggable, no codegen for the consumer, and every shared contract already applies. |
-| Request/response between internal services, high volume or strongly typed | **gRPC** | Binary protobuf, generated clients, real streaming. **Requires HTTP/2 end to end.** Costs: not browser-native (needs a proxy and grpc-web), opaque on the wire to anyone debugging, and a schema pipeline to own. Admitted **service-to-service only**. |
-| Server pushes to client, one direction | **SSE** | Plain HTTP: it inherits authentication, proxies, the error envelope, observability and automatic reconnection for free. **Requires HTTP/2 to survive contact with a real browser** (see below) **and OpenAPI 3.2 to be describable** (HA2). |
-| Both ends push, low latency, genuinely conversational | **WebSocket** | Full duplex. Costs are large and listed below. |
-| Fire-and-forget, durable, retried | **Not a synchronous protocol at all**: the [messaging standard](055-messaging.md)'s envelope. |
+| Request and response, on any surface that the public, a partner or a browser uses | **HTTP/REST + JSON** | This is the default. Any program can use it, and an engineer can debug it with `curl`. The consumer does not have to generate code. Every shared contract already applies. |
+| Request and response between internal services, when the volume is high or the interface is strongly typed | **gRPC** | gRPC is a protocol for remote calls. It uses protobuf, a binary message format, with generated clients and real streaming. **It requires HTTP/2 on the whole path between client and server.** It has three costs. A browser cannot call it directly and needs a proxy and grpc-web. An engineer who debugs it cannot read the messages on the network. The team must maintain a pipeline for the schemas. It is permitted **only between services**. |
+| The server sends data to the client, in one direction | **SSE** | Server-sent events (SSE) are a stream of events in one HTTP response. SSE is ordinary HTTP, so authentication, proxies, the error format and observability work without extra effort. Reconnection is automatic. **It requires HTTP/2 to work reliably in a real browser** (see below) **and OpenAPI 3.2 to be described** (HA2). |
+| Both sides send data, with low latency, in a real two-way conversation | **WebSocket** | A WebSocket is *full duplex*: both sides can send at the same time. Its costs are large, and the text below lists them. |
+| The sender does not wait for an answer, and the work must be stored and retried | **No synchronous protocol is suitable.** Use the envelope that the [messaging standard](055-messaging.md) defines. |
 
-**HTTP/2 is a prerequisite for gRPC and SSE, not an interface**.
+**HTTP/2 is a prerequisite for gRPC and SSE.** It is not an interface that a
+service chooses.
 
-- **gRPC requires HTTP/2.** Not as an optimisation: its streaming modes and
-  its status trailers have nowhere to live in HTTP/1.1's exchange model.
-  Choosing gRPC is choosing HTTP/2 whether anyone writes that down.
-- **SSE requires HTTP/2 to be usable at all in a browser**. Over HTTP/1.1
-  each open event stream holds one of the browser's **six** connections
-  *per domain, counted across every tab*. So a user with a few tabs open
-  has starved the origin, and the next ordinary `fetch` blocks behind an
-  event stream. Over HTTP/2 the streams multiplex and the negotiated
-  ceiling defaults to **100**;
-  [MDN documents both numbers](https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events/Using_server-sent_events).
-- **Full duplex over plain HTTP**, a client streaming a request body while
-  reading the response body, is not expressible in HTTP/1.1 at all. An
-  interaction that genuinely needs it needs HTTP/2 or a WebSocket, and that
-  requirement belongs in the reason a repository writes down.
+- **gRPC requires HTTP/2.** The requirement is not an optimisation. The
+  streaming modes and the status trailers of gRPC cannot be expressed in the
+  request and response model of HTTP/1.1. A team that chooses gRPC therefore
+  also chooses HTTP/2, whether or not anyone documents it.
+- **SSE requires HTTP/2 to be usable at all in a browser.** Over HTTP/1.1, each
+  open event stream occupies one of the browser's **six** connections. That
+  limit applies *to each domain and is counted across every tab*. A user with a
+  few open tabs has then used every connection to the origin. The next ordinary
+  `fetch` waits behind an event stream. Over HTTP/2, the streams share one
+  connection, and the negotiated limit is **100** by default. [MDN documents
+  both
+  numbers](https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events/Using_server-sent_events).
+- **Full duplex over plain HTTP needs more than HTTP/1.1.** Here, a client
+  streams a request body while it reads the response body. HTTP/1.1 cannot
+  express that at all. An interaction that really needs it requires HTTP/2 or a
+  WebSocket. The repository includes that requirement in the reason that it
+  documents.
 
-**HTTP/2 has to reach the service, not just the edge**. A load balancer that
-terminates HTTP/2 and forwards HTTP/1.1 on the internal hop breaks gRPC
-outright. It also silently reimposes the six-connection cap on SSE, while
-every local test passes, because the developer's browser spoke to the
-process directly. A repository serving gRPC or SSE states in its
-**Conventions** where HTTP/2 is terminated. It also confirms the backend hop
-carries it; inside a cluster the usual answer is h2c.
+**HTTP/2 has to reach the service itself, and not only the edge.** The *edge*
+is the load balancer or proxy that receives requests from outside. Some load
+balancers accept HTTP/2 and forward HTTP/1.1 on the internal connection to the
+service. gRPC then does not work at all. SSE is limited to six connections
+again, and nothing reports it. Every local test still passes, because the
+developer's browser connects directly to the process.
 
-**SSE before WebSocket, unless the client genuinely needs to push**.
+A repository that serves gRPC or SSE states in its **Conventions** where HTTP/2
+is terminated. It also confirms that the connection to the backend uses HTTP/2.
+Inside a cluster, the usual solution is h2c, which is HTTP/2 without TLS.
 
-A WebSocket has no status codes, so the error envelope (HA3) does not apply
-and each application invents its own. It cannot carry an `Authorization`
-header from a browser. So authentication becomes a bespoke first-message
-handshake or a token in a query string, which means in the URL and in the
-access logs. It is stateful, so horizontal scaling needs sticky sessions or
-a pub/sub backplane. It defeats ordinary HTTP caching and observability.
-Reconnection, which SSE gives you in the browser for free, becomes yours to
-write and yours to get wrong.
+**Use SSE before WebSocket, unless the client really needs to send data.** A
+WebSocket has these costs:
 
-None of that means never. It means a WebSocket is justified by the client
-needing to *send* at low latency: a collaborative editor, a terminal, a
-live cursor. It is not justified by the server needing to send, which SSE
-already does. A repository choosing one states the reason in its
-**Conventions**.
+- **It has no status codes.** The error format (HA3) does not apply, so each
+  application invents its own.
+- **It cannot carry an `Authorization` header from a browser.** Authentication
+  then needs a custom exchange in the first message. The alternative is a token
+  in a query string. That token is part of the URL, and it appears in the
+  access logs.
+- **It is stateful.** To scale horizontally, it needs *sticky sessions* or a
+  *publish/subscribe backplane*. The first sends each client to the same server
+  every time. The second is a shared channel that connects the servers.
+- **It prevents ordinary HTTP caching and observability.**
+- **It does not reconnect on its own.** SSE reconnects in the browser without
+  extra code. With a WebSocket, the team has to write the reconnection, and can
+  make mistakes in it.
 
-**Leaving HTTP never leaves the standards.** Whatever the protocol, the
-shared contracts still bind. Trace context propagates
-([`040-observability.md`](040-observability.md) OC1): in gRPC metadata, in
-the WebSocket message envelope, in the SSE request that opened the stream.
-Identifiers keep their formats ([`020-identifiers.md`](020-identifiers.md)).
-Failures still state a reason rather than the fact of failure
-([`030-service.md`](030-service.md) SC2). And a protocol without a native
-error envelope defines one in its message schema rather than doing without.
+These costs do not exclude a WebSocket. It is justified when the client needs
+to *send* data with low latency, as in a collaborative editor, a terminal or a
+live cursor. It is not justified when only the server needs to send data,
+because SSE already does that. A repository that chooses a WebSocket states the
+reason in its **Conventions**.
 
-### HA2. The API is described by a committed OpenAPI document
+**A service that does not use HTTP must still follow the standards.** The
+shared contracts apply to every protocol:
+
+- **Trace context propagates** ([`040-observability.md`](040-observability.md)
+  OC1). It travels in the gRPC metadata, in the envelope of a WebSocket
+  message, or in the request that opened the SSE stream.
+- **Identifiers keep their formats**
+  ([`020-identifiers.md`](020-identifiers.md)).
+- **A failure still states its reason.** Reporting only that something failed
+  is not sufficient ([`030-service.md`](030-service.md) SC2).
+- **A protocol without an error format of its own defines one in its message
+  schema.** It does not omit the error format.
+
+### HA2. The API Is Described by a Committed OpenAPI Document
 
 Kind: **convention**
 
-Every HTTP API carries an OpenAPI document, committed in the repository at a
-stable path, describing every endpoint it serves. **3.1 is the floor, and a
-service that serves SSE uses 3.2.**
+A developer or a tool that calls an API needs an exact description of it.
+OpenAPI is the published format for that description. Every HTTP API has an
+OpenAPI document, which is committed in the repository at a stable path. The
+document describes every endpoint that the API serves. **The minimum version is
+3.1, and a service that serves SSE uses 3.2.**
 
-3.1 rather than 3.0 for one concrete reason: 3.1's schema dialect *is*
-JSON Schema 2020-12, the dialect every contract under
-[`contracts/`](../contracts/) already speaks. That makes the shared
-`$defs` (a timestamp, a public id, a money value) referenceable from
-an API description instead of transcribed into it. A transcribed schema is
-a copy that drifts.
+The minimum is 3.1 and not 3.0 for one concrete reason. The schema dialect of
+3.1 *is* JSON Schema 2020-12, which every contract under
+[`contracts/`](../contracts/) already uses. An API description can therefore
+refer to the shared `$defs`, such as a timestamp, a public id or a money value.
+Otherwise somebody has to transcribe them. A transcribed schema is a copy, and
+over time the copy differs from its source.
 
-**3.2 where there is a stream, for the same reason HA1 requires HTTP/2
-there.** [OpenAPI 3.2](https://spec.openapis.org/oas/v3.2.0.html)
-added sequential media types and `itemSchema`. That is
-what lets a description say *what each event on a `text/event-stream`
-looks like*. In 3.1 the best available description of an SSE endpoint is
-that it returns a string. So the events, the actual payload, the part a
-client must parse, go undescribed and ungenerated.
+**A service with an event stream uses 3.2.** The reason is the same one for
+which HA1 requires HTTP/2 there. The stream needs a capability that the older
+version does not have.
 
-3.2 is not the blanket default because tooling has not uniformly caught up.
-Generator support across the ecosystem is still maturing, and a
-non-streaming API gains nothing from it that is worth that risk. Tying the
-version to the capability that needs it keeps the conservative default
-without leaving a hole. 3.1 is a floor, not a ceiling.
+[OpenAPI 3.2](https://spec.openapis.org/oas/v3.2.0.html) added sequential media
+types and `itemSchema`. With them, a description can state *what each event on
+a `text/event-stream` looks like*. In 3.1, the best available description of an
+SSE endpoint is that it returns a string. The events are the actual payload
+that a client must parse. In 3.1 they are not described, and no code can be
+generated for them.
 
-Whether the document is handwritten or generated from code is a per-stack
-choice and belongs in a repository's **Conventions**. What is not a choice:
-it exists, it is committed, and **it matches the running service**. A
-description that has drifted from its implementation is worse than none,
-because clients are generated from it.
+3.2 is not the default for every service, because some tools do not support it
+yet. Support in code generators is still maturing. An API without a stream
+gains nothing from 3.2 that is worth that risk. The version therefore depends
+on the capability that needs it. The default stays conservative, and streams
+are still described. 3.1 is a minimum and not a maximum.
 
-#### A library describes the endpoints it defines
+Each stack chooses whether the document is written by hand or generated from
+the code. The repository states that choice in its **Conventions**. Three
+things are not a choice. The document exists, it is committed, and **it matches
+the running service**. A description that does not match its implementation is
+worse than no description, because clients are generated from it.
 
-A library that defines endpoints and serves none on its own still carries
-an OpenAPI fragment for them. The fragment is the base definition of those
-endpoints. It is committed in that library, beside the implementation.
+#### A Library Describes the Endpoints That It Defines
 
-A service that mounts the endpoints copies the fragment into its own
-document. It rewrites the path prefix to the prefix it mounts. It rewrites
-the server URL to the address it serves. It omits an operation it does not
-mount. The service document is what matches the running service. The
-fragment is what every copy starts from.
+A library can define endpoints and serve none of them itself. It still contains
+an OpenAPI *fragment*, which describes only those endpoints. The fragment is
+the base definition of the endpoints. It is committed in that library, beside
+the implementation.
 
-The identity routes are
+A service *mounts* the endpoints when it serves them under a path prefix of its
+own. It then copies the fragment into its own document and makes three changes:
+
+- It changes the path prefix to the prefix at which it mounts the endpoints.
+- It changes the server URL to the address that it serves.
+- It omits each operation that it does not mount.
+
+The document of the service is the one that matches the running service. The
+fragment is the starting point of every copy.
+
+The fragment for the identity routes is
 [`contracts/auth/identity.openapi.yaml`](../contracts/auth/identity.openapi.yaml).
-The paths there are `/api/v1/me`, `/api/v1/me/grants` and
-`/api/v1/me/active`. Bodies `$ref` the auth and http schemas rather than
-restating them.
+Its paths are `/api/v1/me`, `/api/v1/me/grants` and `/api/v1/me/active`. The
+request and response bodies refer to the auth and http schemas with `$ref` and
+do not repeat them.
 
-### HA3. Errors are RFC 9457 problem+json, profiled
+### HA3. Errors Are RFC 9457 problem+json, Profiled
 
 Kind: **convention**
 
-Every error response, every one, from every endpoint, is
-`application/problem+json` per [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457),
-in the shape
-[`contracts/http/problem.schema.json`](../contracts/http/problem.schema.json)
-defines. The profile:
+When each service invents its own error format, a client needs different code
+for each service. [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) defines
+one format, named *problem details*. Every error response from every endpoint,
+without exception, is `application/problem+json` as that RFC defines it. Its
+shape is the one in
+[`contracts/http/problem.schema.json`](../contracts/http/problem.schema.json).
+
+RFC 9457 leaves some choices open, and this profile makes them. The table lists
+each member of the JSON object. The *slug* is the last part of a `type`, which
+is the short name of the error:
 
 | Member | Required | What this standard pins |
 |---|---|---|
-| `type` | yes | A **stable URI identifying the error class**: the product's base, a slash and the slug, as in `https://example.com/problems/out-of-credit`. RFC 9457 does not require it to resolve. `about:blank` is admitted only where the status code alone is the whole story. |
-| `title` | yes | Stable, human-readable, the same string for every instance of that `type`. It names the class, so it groups. |
-| `status` | yes | The HTTP status code, repeated in the body so a logged or forwarded envelope stays complete. |
-| `detail` | yes | **This instance's specific reason**, following the reason-giving rule of [`030-service.md`](030-service.md) SC2: which value, which rule, which limit. Never the bare class again, never a stack trace. |
-| `instance` | where one exists | A URI for the specific occurrence: typically the request path. |
-| `request_id` | yes | Extension member, the `request_id` from [`040-observability.md`](040-observability.md) OC2. It is what turns a screenshot of an error into a log query. |
-| `errors` | for validation failures | Extension array, one entry per rejected field: `field`, `rule`, `message`. A client that must highlight three bad inputs cannot do it from prose. |
+| `type` | yes | A **stable URI that identifies the error class**. It is the product's base, a slash and the slug, as in `https://example.com/problems/out-of-credit`. RFC 9457 does not require that the URI resolves. `about:blank` is permitted only where the status code alone says everything about the error. |
+| `title` | yes | A stable text that a person can read. It is the same string for every instance of that `type`. It names the class, so errors can be grouped by it. |
+| `status` | yes | The HTTP status code. The body repeats it, so an error that is logged or forwarded is still complete. |
+| `detail` | yes | **The specific reason for this instance.** It follows the rule for stating a reason in [`030-service.md`](030-service.md) SC2: which value, which rule, which limit. It never repeats only the class, and it never contains a stack trace. |
+| `instance` | where one exists | A URI for the specific occurrence, which is typically the request path. |
+| `request_id` | yes | An extension member, which is a member that this profile adds to the RFC's own. It is the `request_id` from [`040-observability.md`](040-observability.md) OC2. With it, a support engineer who has only a screenshot of an error can search the logs. |
+| `errors` | for validation failures | An extension member that contains an array. It has one entry for each rejected field: `field`, `rule`, `message`. A client that must highlight three incorrect inputs cannot find them in prose. |
 
-**`type` is a contract, `detail` is a courtesy.** Clients branch on `type`
-and status; humans read `detail`. A service that changes `detail` wording
-is free to. One that changes what `type` means has broken its clients, and
-per PC6 that is a new `type`, not an edited one. HA9 says what a program
-reads from a failure, and how a `type` stays fixed.
+**The `type` is a contract, and the `detail` is an aid for the reader.** A
+client chooses its action from `type` and the status. A person reads `detail`.
+A service is free to change the wording of `detail`. A service that changes
+what a `type` means breaks its clients. Under
+[`000-platform.md`](000-platform.md) PC6, a different meaning needs a new
+`type`, and the old one is not edited. HA9 states what a program reads from a
+failure, and how a `type` stays fixed.
 
-**The base belongs to the product that answers.** It is an absolute `https`
-URI, its path included. It has no query, no fragment and no trailing slash.
-The product gives it once, where it sets up its platform library. No library
-names a domain. A library has no default: a product that gives no base fails
-at start-up, and the failure says why.
+**The base belongs to the product that answers.** The *base* is the part of the
+`type` before the slug. It is an absolute `https` URI, including its path. It
+has no query, no fragment and no trailing slash. The product states the base
+once, where it configures its *platform library*, which is the package that
+implements these contracts. No library names a domain.
 
-**An Aurum Alpha product has a default base.** It is
-`https://errors.aurumalpha.com/<product>`. A product that only Aurum Alpha's
-own people use can take `https://errors.aurumalpha.dev/<product>` instead. A
-product built for a client takes a base on the client's domain. The choice is
-each product's, so the library takes the base as a setting.
+A library has no default base. A product that states no base fails when it
+starts, and the failure states the reason.
 
-**The base is part of every code.** Every environment uses the same one, so a
+**Each organisation chooses a default base for its products, on a domain that
+it controls.** An example is `https://errors.example.com/<product>`. A product
+that only the organisation's own people use can take a separate base. A product
+that is built for another organisation takes a base on that organisation's
+domain. The choice belongs to each product, so the library takes the base as a
+setting.
+
+**The base is part of every code.** Every environment uses the same base, so a
 failure has one identifier in staging and in production.
 
-**A base can move, for a reason.** A product that goes from internal to
-public is one, and a product that changes owner is another. The pull request
-that moves it states the reason. The move takes every type the product
-answers at once, and its own clients move in the same change. Each slug stays
-as it was, and HA9 holds it.
+**A base can change when a reason exists.** One example is a product that was
+internal and becomes public. Another is a product that changes owner. The pull
+request that changes the base states the reason. One change moves every type
+that the product answers. The product's own clients move to the new base in the
+same change. Each slug stays the same, and HA9 applies to it.
 
-**Services that share a base share one set of slugs.** A slug then names one
-failure across all of them. A service that needs a set of its own puts a
-segment in its base, as in `https://example.com/problems/billing`.
+**Services that share a base share one set of slugs.** One slug then names one
+failure in all of those services. A service that needs a separate set adds a
+segment to its base, as in `https://example.com/problems/billing`.
 
-**A slug can be pinned by a standard** where clients of several products
-branch on one class, so that each does not invent a spelling. The first is
-`entitlement-required`, a `403` whose `errors` name the capability or metric
-the tenant's plan lacks, under the [billing standard](075-billing.md) BL4.
-The route guard of [`070-rbac.md`](070-rbac.md) RB11 writes two more. A
-refusal is `forbidden`, a `403`. A refusal the guard could not record is
-`audit-failed`, a `500` ([`080-audit.md`](080-audit.md) AE8). Every binding
-writes both with the register's title and status.
+**A standard can pin a slug.** It fixes the slug when clients of several
+products act on the same class of error. Without a fixed slug, each product
+would invent its own spelling. Three examples are:
 
-A product's refusal hook can answer a refusal with a type of its own (RB11).
+- `entitlement-required` is a `403`, and it was the first pinned slug. Its
+  `errors` name the capability or metric that the tenant's plan does not
+  include, under the [billing standard](075-billing.md) BL4.
+- `forbidden` is a `403`. The route guard of [`070-rbac.md`](070-rbac.md) RB11
+  uses it when it refuses a request.
+- `audit-failed` is a `500`. The same guard uses it when it refuses a request
+  and cannot record the refusal ([`080-audit.md`](080-audit.md) AE8).
 
-**The pinned types are a register.**
-[`contracts/http/problem-types.json`](../contracts/http/problem-types.json)
-lists every slug a standard pins, with its status, its title and the rule that
-pins it. RFC 9457 section 4 asks a problem type to state those three, and the
-register is where this standard states them. A type that ends in a pinned slug
-carries the register's title and status, under every base. A slug
-absent from the register is the service's own, and that service declares it
-(HA9).
+A *binding* is the part of a platform library that connects it to one web
+framework. Every binding writes `forbidden` and `audit-failed` with the title
+and status that the problem type register states. RB11 also defines a refusal
+hook, which is a function that the product supplies. With that hook, the
+product can answer a refusal with a type of its own.
 
-**A client compares the whole `type`.** RFC 9457 section 3.1.1 makes the whole
-URI the identifier. A client knows the base of the product it calls, so it
-compares that base and the slug together. The same slug under another base is
-another product's type.
+**The pinned types are listed in the *problem type register*.** The register is
+the file
+[`contracts/http/problem-types.json`](../contracts/http/problem-types.json). It
+lists every slug that a standard pins, with its status, its title and the rule
+that pins it. RFC 9457 section 4 asks a problem type to state its type URI, its
+title and its status. This standard states them in the register.
 
-**The statuses answered `about:blank` are in the register too.** Its
-`about_blank` list names each status where the code is the whole story. They
-are an unrouted path, an unserved method, a body or a query over the bound,
-and an undeclared media type. They are also a rate limit, and a server
-temporarily unable to handle the request. Each keeps the meaning its RFC
-gives the status.
+A type that ends in a pinned slug has the title and status from the register,
+under every base. A slug that is not in the register belongs to the service,
+and that service declares it (HA9).
 
-A binding or an edge answers one of them as `about:blank`, with the status
-phrase as the title, per RFC 9457 section 4.2.1. No service invents a slug for
-one. A class of a service's own with one of those statuses, such as a resource
-that does not exist, keeps its own type.
+**A client compares the whole `type`.** RFC 9457 section 3.1.1 states that the
+whole URI is the identifier. A client knows the base of the product that it
+calls, so it compares the base and the slug together. The same slug under
+another base is a type of another product.
 
-SC2's redaction rule applies.
+**The register also lists the statuses that are answered with `about:blank`.**
+They are in its `about_blank` list. For each of them, the code says everything
+about the error. The cases are:
 
-### HA4. A collection is paged in the form its reader needs
+- a path that has no route;
+- a method that the path does not serve;
+- a body or a query that is larger than its limit;
+- a media type that the endpoint does not declare;
+- a caller that is over a rate limit;
+- a server that is temporarily unable to handle the request.
+
+Each status keeps the meaning that its RFC gives it.
+
+A binding or the edge answers each of these cases with `about:blank`. The title
+is the standard phrase for the status, under RFC 9457 section 4.2.1. No service
+invents a slug for one of these cases. A service can have an error class of its
+own with the same status, such as a resource that does not exist. That class
+keeps its own type.
+
+The redaction rule of SC2 applies to every error response.
+
+### HA4. A Collection Is Paged in the Form That Its Reader Needs
 
 Kind: **trade-off**
 
-A collection endpoint serves one of three forms. Who reads the list decides
-which one.
+A *collection endpoint* returns a list of records. A list can be too long for
+one response, so the endpoint divides it into pages. No single method of paging
+suits every reader. A collection endpoint therefore serves one of three forms,
+and the reader of the list decides which one.
+
+A *cursor* is a value that marks a position in the list. The server returns it
+with one page, and the client sends it back to request the next page.
 
 | Form | Use it when | Do not use it when | What it costs |
 |---|---|---|---|
-| **Cursor**, the default | A program reads the whole set: a sync, an export, another service. The list is a feed or an endless scroll. The set is large, or is written to all the time. | A person needs the total, or a jump to a page. | No total and no jump. The reader moves forward one page at a time. |
-| **Page number** | A person works through a table. They see the total, jump to a page, and come back to it by its address. Filters keep the set to a size a person can work through. | A program must see every row once. The list is a feed. The set has no practical limit. | A row can repeat or be missed when the set changes between two pages. Each request pays for a count, and a deep page is slow. |
-| **Whole list** | The set is small by design, such as roles or plans. Or a required filter bounds it, such as one calendar month. | The set grows with use, such as users or invoices. | The whole set on every read. |
+| **Cursor**, the default | A program reads the whole set, as in a sync, an export or another service. The list is a feed or scrolls without an end. The set is large, or records are written to it all the time. | A person needs the total, or needs to go directly to a page. | The reader gets no total and cannot go directly to a page. The reader moves forward one page at a time. |
+| **Page number** | A person works through a table. The person sees the total, goes directly to a page, and returns to that page by its address. Filters keep the set small enough for a person to work through. | A program must see every row once. The list is a feed. The set has no practical limit. | A row can be repeated or missed when the set changes between two pages. Each request has the cost of a count, and a page far into the list is slow. |
+| **Whole list** | The set is small by design, such as roles or plans. The form also fits when a required filter limits the set, such as one calendar month. | The set grows with use, such as users or invoices. | Every read returns the whole set. |
 
-**Where none of these settles it, use the cursor.** Its costs are visible on
-the first day. The cost of a page number is a missed row, and nothing reports
-one.
+**Where none of these conditions decides the form, use the cursor.** The costs
+of a cursor are visible on the first day. The cost of a page number is a missed
+row, and nothing reports a missed row.
 
-**Some lists are read by a person and by a program.** One cursor endpoint
-serves both where the person needs no total and no jump. Otherwise the table
-takes page numbers, and the program gets an endpoint of its own.
+**A person and a program can both read the same list.** This does not always
+need two endpoints. If the person needs no total and no direct access to a
+page, one cursor endpoint serves both. Otherwise, the person's table uses page
+numbers, and the program gets an endpoint of its own.
 
-Four things hold for every form:
+Four requirements apply to every form:
 
-- **The order is total.** The sort ends in a unique key. Two rows with the
-  same date otherwise change places between requests.
-- **The endpoint states its form in its OpenAPI document** (HA2). Moving a
-  released endpoint to another form is a breaking change (HA5), with the one
-  exception below.
-- **A paged endpoint states its default and maximum `limit`.** It clamps an
-  over-large one rather than refusing it.
+- **The order is total.** This means that the order of any two rows is fixed,
+  because the sort ends in a unique key. Without it, two rows with the same
+  date can change places between requests.
+- **The endpoint states its form in its OpenAPI document** (HA2). A change of
+  form in a released endpoint is a breaking change (HA5). The one exception is
+  described below, under Whole List.
+- **A paged endpoint states its default and maximum `limit`.** It *clamps* a
+  larger value, which means that it uses the maximum instead. It does not
+  refuse the request.
 - **A repository that serves page numbers names those collections in its
   Conventions**, with the reason.
 
 #### Cursor
 
 The endpoint accepts `?limit=&cursor=` and returns
-`{ "data": [...], "next_cursor": string|null }`. The cursor is **opaque**: the
-server generates it, the client echoes it, and nobody parses it, as an
-identifier is opaque under [`020-identifiers.md`](020-identifiers.md) IP3. A
-client that decodes a cursor has coupled itself to a query plan.
+`{ "data": [...], "next_cursor": string|null }`. The cursor is **opaque**, as
+an identifier is opaque under [`020-identifiers.md`](020-identifiers.md) IP3.
+The server generates it, the client returns it unchanged, and nobody parses it.
+A client that decodes a cursor depends on the server's query plan, which is the
+way that the database runs the query.
 
-`next_cursor: null` means the end, unambiguously. An empty `data` array
-with a non-null cursor is legal and does not mean the end. Filtering can
-empty a page.
+`next_cursor: null` always means the end of the list, and nothing else. An
+empty `data` array with a cursor that is not null is permitted, and it does not
+mean the end. This happens because filtering can remove every row of a page.
 
-#### Page number
+#### Page Number
 
 The endpoint accepts `?limit=&page=` and returns
 `{ "data": [...], "page": 3, "limit": 50, "total": 1204 }`. The first page is
-page 1. `limit` is the one the server applied, after the clamp. `total` is
-every row the filter matches, so a client can work out the last page.
+page 1. The `limit` in the response is the one that the server applied, after
+the clamp. The `total` counts every row that matches the filter, so a client
+can calculate the last page.
 
-A page past the end is a `200` with an empty `data` and the true `total`. Rows
-were deleted while the person was reading, and that is not an error.
+A request for a page after the last one returns `200`, with an empty `data` and
+the true `total`. This happens when rows are deleted while the person is
+reading, and it is not an error.
 
-**The endpoint states the deepest row it serves, 10,000 by default.** A
-request past that depth is a validation error (HA3). A person that deep in a
-table needs a filter, and a program that deep needs a cursor.
+**The endpoint states the deepest row that it serves.** The default is 10,000.
+A request for a row past that depth is a validation error (HA3). A person who
+has gone that far into a table needs a filter. A program that has gone that far
+needs a cursor.
 
-#### Whole list
+#### Whole List
 
-The endpoint takes no paging parameter. It returns the cursor envelope with
-`next_cursor: null`, and states the largest size it returns.
+The endpoint accepts no paging parameter. It returns the same envelope as the
+cursor form, with `next_cursor: null`. It states the largest size that it
+returns.
 
-When the set outgrows that size, the endpoint starts to page by cursor. That
-change breaks no client, because a client already reads until `next_cursor` is
-null.
+When the set becomes larger than that size, the endpoint starts to page by
+cursor. That change breaks no client, because a client already reads until
+`next_cursor` is null.
 
-### HA5. One major version in the path, and change is additive until it cannot be
+### HA5. One Major Version in the Path, and Change Is Additive Until It Cannot Be
 
 Kind: **convention**; additive change: **requirement**
 
-The major version is a path prefix: `/v1/…`. It appears from the first
-endpoint. Retrofitting a version onto an unversioned API means breaking
-every client once to gain the ability to never break them again.
+An API changes after programs depend on it. A breaking change stops every
+client that nobody has updated. The major version is therefore a prefix of the
+path: `/v1/…`. The prefix is present from the first endpoint. An API without
+one can add it later only by breaking every client once. The purpose of the
+version is to avoid breaking them again.
 
-Change is **additive by default**, per PC6: new optional fields, new
-endpoints, new enum members a client can ignore. None of those bump the
-version. A removed field, a narrowed type, a changed meaning or a new
-required request field is breaking. Where the API has an outside caller,
-breaking means `/v2/` alongside `/v1/`. The API's documentation states the
-deprecation window before `/v1/` stops answering.
+Change is **additive by default**, under [`000-platform.md`](000-platform.md)
+PC6. New optional fields, new endpoints and new enum members that a client can
+ignore are additive. None of them changes the version. These changes are
+breaking:
 
-**The version protects a caller the product does not release.** That caller
-is an outside caller: a third party, a partner, or another product. It
+- a field that is removed;
+- a type that is narrowed, so that it accepts fewer values;
+- a meaning that changes;
+- a new required field in a request.
+
+When the API has an outside caller, a breaking change means that `/v2/` is
+served beside `/v1/`. The documentation of the API states the deprecation
+window, which is the time before `/v1/` stops answering.
+
+**The version protects a caller that the product does not release.** That
+caller is an *outside caller*: a third party, a partner, or another product. It
 releases on its own schedule, and the product cannot change its code. Two
 versions give it time to move.
 
-**An API with no outside caller can break under the version it has.** Only the
-product's own clients call it. The product releases both sides, so it changes
-them together. A second version there has no reader. The path keeps its
-`/v1/`, because the API can gain an outside caller later.
+**An API with no outside caller can break under the version that it has.** Only
+the product's own clients call it. The product releases both sides, so it
+changes them together. Nobody would use a second version there. The path keeps
+its `/v1/`, because the API can gain an outside caller later.
 
-**An old copy of the product's own client can still be running.** An open
-browser tab and an installed app are two. The server refuses a request it no
-longer accepts, with a code (HA9), and the client shows that refusal. The
-server never accepts such a request and does the wrong thing with it.
+**An old copy of the product's own client can still be running.** Two examples
+are an open browser tab and an installed app. When such a client sends a
+request that the server no longer accepts, the server refuses it with a code
+(HA9). The client shows that refusal. The server never accepts such a request
+and then does the wrong thing with it.
 
 **The repository states in its Conventions that its API has no outside
-caller.** The statement ends with the first outside caller. From then, every
-part of this rule applies to each endpoint that caller reaches.
+caller.** The statement stops being true when the first outside caller arrives.
+From then, every part of this rule applies to each endpoint that the caller
+reaches.
 
-Minor and patch versions do not appear in the path. The build's version is
-already reported by [`030-service.md`](030-service.md) SC5, which is where
-"exactly which code answered me" belongs.
+Minor and patch versions do not appear in the path. The running service already
+reports the version of its build under [`030-service.md`](030-service.md) SC5.
+That report is the correct place to learn exactly which code answered a
+request.
 
-### HA6. Mutating endpoints accept an idempotency key
-
-Kind: **requirement**
-
-Every non-idempotent endpoint accepts an **`Idempotency-Key`** request
-header: a `POST` that creates, anything that charges, sends, or dispatches.
-The header's value is a client-generated key in a form
-[`020-identifiers.md`](020-identifiers.md) IP7 admits: a UUIDv4 by default.
-It is a header rather than a body field. It is metadata about the request,
-and a header survives a body the server never parses.
-
-The field is the one `draft-ietf-httpapi-idempotency-key-header` specifies:
-an RFC 9651 Item whose value is a String, quoted on the wire. A client
-sends that form: `Idempotency-Key: "<uuid>"`, where `<uuid>` is the key.
-The key is the String's content, without the quotes.
-
-A key the server cannot accept answers **`400` `malformed-idempotency-key`**.
-Three cases reach it:
-
-- a field that does not parse as an RFC 9651 Item;
-- a value that is not a String, such as a bare, unquoted UUID;
-- a String in a form IP7 does not admit.
-
-The draft makes the String a MUST. A client that sends the bare form learns
-so on its first request, in any environment.
-
-**A stored key belongs to the caller that sent it.** The store's key is the
-authenticated caller, inside its tenant, and the key. Two callers that send
-one key have sent two keys, and neither is ever answered with the other's
-outcome. The draft's security section asks for
-this composite key. Without it, a key another caller guesses, rebuilds or
-reads in a log replays that caller's response.
-
-The server stores the key against the outcome for a **stated window**,
-named in the endpoint's documentation. A repeat within that window
-**returns the original response**, the same status and the same body,
-without performing the work again. A repeat with the same key but a
-*different* request body is a client defect and answers `422` with a `type`
-naming the conflict. Silently serving the first response to a second,
-different request is worse than refusing.
-
-This exists so that HA7's retries are safe by contract rather than by luck.
-A network timeout tells a client nothing about whether the work happened.
-Without a key its only options are to risk a double charge or to abandon a
-request that could well have succeeded.
-
-### HA7. Backpressure is stated, and retries are bounded
+### HA6. Mutating Endpoints Accept an Idempotency Key
 
 Kind: **requirement**
 
-A service under load answers **`429` with `Retry-After`**, always both. A
-`429` without `Retry-After` tells a client to back off by an amount it must
-guess, and every client guesses differently and wrongly. A service that is
-temporarily unable answers `503`, with `Retry-After` where the duration is
-knowable.
+A network timeout does not tell a client whether the server did the work. The
+client then has two choices, and both are bad. It can send the request again
+and risk a double charge. It can also abandon a request that possibly
+succeeded.
 
-RFC 6585 lets a `429` omit `Retry-After`. This standard does not, because a
-service refusing for a rate always knows when the caller's budget returns. A
-refusal whose end the server cannot know is not a rate limit. It is `503`
-when the service is overloaded, and `403` when the caller is refused
-outright.
+A request is *idempotent* when sending it twice has the same effect as sending
+it once. An *idempotency key* makes a repeat of any other request safe, because
+the server recognises the repeat. With the key, the contract guarantees that
+the retries of HA7 are safe. Without it, their safety depends on luck.
 
-Clients retry **only** requests that are idempotent by method (`GET`,
-`PUT`, `DELETE`) or carry an idempotency key (HA6). They retry with
-**exponential backoff plus jitter**, a stated maximum attempt count, and an
-overall deadline. Jitter is not decoration: without it a hundred clients
-that failed together retry together, and the retry storm is the second
-outage.
+Every endpoint that is not idempotent accepts an **`Idempotency-Key`** request
+header. Such an endpoint is a `POST` that creates something, or any endpoint
+that charges, sends or dispatches. The client generates the key, in a form that
+[`020-identifiers.md`](020-identifiers.md) IP7 permits. The default form is a
+UUIDv4.
 
-`Retry-After`, where present, wins over the client's own backoff
-calculation. A server that says four seconds knows something the client's
-exponent does not.
+The key is sent in a header and not in a field of the body, because it is
+metadata about the request. The server can also read a header when it never
+parses the body.
 
-### HA8. Wire field names are snake_case, and the rule stops at the wire
+The header field is the one that the Internet-Draft
+`draft-ietf-httpapi-idempotency-key-header` specifies. It is an RFC 9651 Item
+whose value is a String, which is sent in quotes. A client sends that form:
+`Idempotency-Key: "<uuid>"`, where `<uuid>` is the key. The key is the content
+of the String, without the quotes.
+
+When the server cannot accept a key, it answers **`400`
+`malformed-idempotency-key`**. This happens in three cases:
+
+- The field does not parse as an RFC 9651 Item.
+- The value is not a String. An example is a bare UUID, which has no quotes.
+- The value is a String, and its form is not one that IP7 permits.
+
+In the draft, the String is a MUST. A client that sends the bare form learns of
+the error on its first request, in any environment.
+
+**A stored key belongs to the caller that sent it.** The store identifies an
+entry by two values. They are the authenticated caller, inside its tenant, and
+the key. When two callers send the same key, the server treats it as two keys.
+Neither caller is ever answered with the outcome of the other.
+
+The security section of the draft asks for this composite key. Without it, one
+caller could guess another caller's key, rebuild it, or read it in a log. The
+server would then return the other caller's response.
+
+The server stores the key with the outcome for a **stated window**, which is a
+period that the documentation of the endpoint names. When the same request
+arrives again within that window, the server **returns the original response**.
+The status and the body are the same, and the server does not do the work
+again.
+
+A repeat with the same key and a *different* request body is a defect in the
+client. The server answers `422`, with a `type` that names the conflict. The
+server could instead return the first response to the second, different request
+without comment. That is worse than refusing it.
+
+### HA7. Backpressure Is Stated, and Retries Are Bounded
+
+Kind: **requirement**
+
+*Backpressure* is the signal with which a busy service tells its clients to
+slow down. A service under load answers **`429` with `Retry-After`**, and
+always sends both. The `Retry-After` header states how long the client must
+wait. Without it, a client has to guess how long to wait, and every client
+guesses differently and incorrectly. A service that is temporarily unable to
+handle a request answers `503`. It adds `Retry-After` when the duration can be
+known.
+
+RFC 6585 permits a `429` without `Retry-After`, and this standard does not. A
+service that refuses a request because of its rate always knows when the caller
+can send more. When the server cannot know the end of a refusal, the refusal is
+not a rate limit. The answer is then `503` when the service is overloaded, and
+`403` when the caller is refused completely.
+
+Clients retry **only** two kinds of request. The first kind is idempotent by
+its method (`GET`, `PUT`, `DELETE`). The second kind has an idempotency key
+(HA6). Every retry policy has these parts:
+
+- **Exponential backoff plus jitter.** With *exponential backoff*, the wait
+  becomes longer after each attempt. *Jitter* is a random variation in the
+  wait.
+- **A stated maximum number of attempts.**
+- **An overall deadline.**
+
+Jitter is necessary. Without it, a hundred clients that failed at the same time
+retry at the same time. That burst of retries causes the second outage.
+
+When `Retry-After` is present, the client uses it instead of its own backoff
+calculation. A server that answers with four seconds has information that the
+client's calculation does not have.
+
+### HA8. Wire Field Names Are snake_case, and the Rule Stops at the Wire
 
 Kind: **convention**
 
-Every field name in a JSON request or response body, and every query
-parameter name, is `snake_case`. Headers keep HTTP's own convention
-(`Idempotency-Key`, `Retry-After`), because the surrounding standard
-governs a header rather than this one.
+*The wire* means the data as it is sent between two programs. When one API uses
+several spellings for its field names, every client has to handle each
+spelling. Every field name in a JSON request or response body, and every query
+parameter name, is therefore `snake_case`. Headers keep the convention of HTTP
+itself (`Idempotency-Key`, `Retry-After`), because the HTTP standard governs a
+header and this standard does not.
 
-This is the house convention holding, not a new choice. The
-[observability standard](040-observability.md) already fixes snake_case for
-the context vocabulary. Log lines, audit events, job envelopes and SQL
-identifiers are all snake_case already. One spelling therefore covers a
-service's database, its log lines, its events and its API. Deviating on
-this one surface is what would need the argument.
+This choice follows a convention that the other standards already use. The
+[observability standard](040-observability.md) requires snake_case for the
+shared context fields. Log lines, audit events, job envelopes and SQL
+identifiers are also in snake_case. One spelling therefore covers the database,
+the log lines, the events and the API of a service. A different spelling for
+the API alone is the choice that would need an argument.
 
 **One key starts with an underscore, and it is `_meta`** (HA10). No field name
-starts with one, in a request or in a response.
+starts with an underscore, in a request or in a response.
 
-**The rule binds the bytes, never the identifier in source code**. A Go
-server writes `CreatedAt string` with `json:"created_at"`: the field
-follows
-[go.dev's initialisms rule](https://go.dev/wiki/CodeReviewComments#initialisms),
-and the tag follows this contract. A PHP or TypeScript server maps at its
-serialization boundary the same way. A TypeScript client generates its types
-from the OpenAPI document (HA2), so nobody hand-writes `created_at`. The
-cost of the convention lands on the frontend, and generation removes it. A
-repository wanting camelCase in its own code generates that mapping from the
-same source rather than transcribing a parallel type by hand.
+**The rule applies to the bytes that are sent, and never to the identifier in
+source code.** Each language maps between the two:
 
-### HA9. A failure carries a code, and the code never changes
+- **A Go server** writes `CreatedAt string` with `json:"created_at"`. The field
+  follows [the initialisms rule of
+  go.dev](https://go.dev/wiki/CodeReviewComments#initialisms), and the tag
+  follows this contract.
+- **A PHP or TypeScript server** converts the names in the same way, at the
+  point where it serializes the data.
+- **A TypeScript client** generates its types from the OpenAPI document (HA2),
+  so nobody writes `created_at` by hand.
+
+The cost of the convention falls on the frontend, and generating the types
+removes it. A repository that wants camelCase in its own code generates that
+mapping from the same source. It does not transcribe a second type by hand.
+
+### HA9. A Failure Carries a Code, and the Code Never Changes
 
 Kind: **requirement**
 
-A program that handles a failure needs one thing that stays the same. Prose
-is not that thing. A service rewords it, translates it and redacts it
-([`030-service.md`](030-service.md) SC2), and each change is correct. A
-caller that matched the old words then takes the wrong branch, and no test
-fails when it does.
+A program that handles a failure needs one part of the answer that stays the
+same. The prose does not stay the same. A service rewords it, translates it and
+redacts it ([`030-service.md`](030-service.md) SC2), and each of those changes
+is correct. A caller that compared the old words then takes the wrong branch,
+and no test fails when that happens.
 
-**The code is the problem `type`.** RFC 9457 section 3.1.1 makes it the
-problem's primary identifier. Its last segment, the slug, is the short form
-a person quotes. A program reads four things from a failure:
+**The code is the problem `type`.** RFC 9457 section 3.1.1 makes it the primary
+identifier of the problem. Its last segment, the slug, is the short form that a
+person quotes. A program reads four things from a failure:
 
 | A program reads | To learn |
 |---|---|
-| `status` | the class of the failure, which is all it has for a type it does not know |
-| `type` | which failure this is |
-| `errors[].field` and `errors[].rule` | which input was refused, and by which constraint |
-| a member the type carries | a value the handling needs: a limit, a time, an id |
+| `status` | The class of the failure. For a type that the program does not know, this is the only information that it has. |
+| `type` | Which failure this is. |
+| `errors[].field` and `errors[].rule` | Which input was refused, and which constraint refused it. |
+| a member that the type carries | A value that the program needs to handle the failure: a limit, a time or an id. |
 
-**`title`, `detail` and `errors[].message` are prose for a person.** No
-program compares them, searches them or takes a value out of them. RFC 9457
-section 3.1.4 says a consumer does not parse `detail`, and names extension
-members as the way to carry a value. Section 3.1.3 calls `title` advisory.
+**`title`, `detail` and `errors[].message` are prose for a person.** No program
+compares them, searches them or takes a value out of them. RFC 9457 section
+3.1.4 states that a consumer does not parse `detail`. It names extension
+members as the way to carry a value. Section 3.1.3 describes `title` as
+advisory.
 
-**Two failures a caller handles differently are two types.** A service that
-answers one type for both leaves the caller only the prose. That is a defect
-in the service, and the service repairs it. The caller does not read the
-text while it waits.
+**Two failures that a caller handles differently are two types.** When one type
+covers both, the caller has only the prose to distinguish them. That is a
+defect in the service, and the service corrects it. The caller does not read
+the text while it waits for the correction.
 
-**A value a caller needs is a member, never a phrase.** A limit, a retry
-time and a conflicting record's id are extension members. The type's
-declaration names each one under `carries`. A caller that would take a
-number out of `detail` is owed a member.
+**A value that a caller needs is a member, and never part of a sentence.**
+Extension members carry such values. Examples are a limit, a retry time and the
+id of a conflicting record. The declaration of the type names each one under
+`carries`. When a caller would otherwise take a number out of `detail`, the
+service owes that caller a member.
 
 **A code is immutable from the first release that answers it.**
 
-- **It is never renamed.** A new spelling is a new code. A base that moves
-  under HA3 takes every type with it, and renames no slug.
-- **Its meaning never changes.** It does not widen, narrow or move. A
-  different meaning is a different type.
+- **It is never renamed.** A new spelling is a new code. When a base changes
+  under HA3, every type moves with it, and no slug is renamed.
+- **Its meaning never changes.** The meaning does not become wider, narrower or
+  different. A different meaning is a different type.
 - **Its status never changes.** A type answers with one status.
-- **It is never removed, and never used again.** A type the service no
-  longer answers keeps its entry in the declaration, marked `retired`. A
-  retired slug never names another failure. A new major version (HA5) does
-  not free it.
+- **It is never removed or used again.** A type that the service no longer
+  answers keeps its entry in the declaration, marked `retired`. A retired slug
+  never names another failure. A new major version (HA5) does not make it
+  available again.
 
-`errors[].rule` is a code of the same kind, and is held the same way.
+`errors[].rule` is a code of the same kind, and the same rules apply to it.
 
-**A released class that proves too coarse gains a member.** A narrower type
-would change what the first one means. The service adds a member with a
-closed set of values instead. A caller written before the member still
+**A released class that is too general gains a member.** Clients sometimes need
+a distinction that the class does not make. A second, narrower type would
+change what the first type means. The service instead adds a member with a
+closed set of values. A caller that was written before the member existed still
 handles the class.
 
 **A new type is an additive change** under HA5. It is additive because every
-caller handles a type it does not know by its status.
+caller handles an unknown type by its status.
 
 **Each service declares its codes.** A service commits
-`problem-type-declaration.json` at the root of the directory that holds it
-([`000-platform.md`](000-platform.md) PC7). The shape is
+`problem-type-declaration.json` at the root of the directory that contains the
+service ([`000-platform.md`](000-platform.md) PC7). The schema of the file is
 [`contracts/http/problem-type-declaration.schema.json`](../contracts/http/problem-type-declaration.schema.json).
-The file lists every type of the service's own, with its status, its title
-and the members it carries. A slug the register pins is not repeated there.
-The declaration and the register together are every code the service
-answers.
+The file lists every type that belongs to the service, with its status, its
+title and the members that it carries. It does not repeat a slug that the
+register pins. The declaration and the register together contain every code
+that the service answers.
 
-The declaration does two jobs. A client takes its set of codes from it, so a
-misspelt code fails a type check. A gate compares it with the default
-branch, so a removed or changed code fails a build.
+The declaration has two purposes:
 
-**A failure outside HTTP carries a code too.** A stream event or a message
-can report one. It carries a code and its prose, in the envelope HA1 has
-that protocol define. That code is immutable, as a type is.
+- **A client takes its set of codes from it.** A code with a spelling mistake
+  then fails a type check.
+- **A gate compares it with the default branch.** A code that was removed or
+  changed then fails a build.
 
-**Text from an upstream is classified once, inside the service.** Some
-upstreams answer prose and no code. The adapter that calls such an upstream
-reads its text in one place, and maps it to a type of the service's own. The
-upstream's words reach a caller only as `detail`.
+**A failure outside HTTP also carries a code.** An event in a stream or a
+message can report a failure. It carries a code and its prose, in the format
+that HA1 requires that protocol to define. That code is immutable, as a type
+is.
 
-### HA10. A saved record says which required values it lacks
+**Text from an upstream is classified once, inside the service.** An *upstream*
+is another service that this service calls. Some upstreams answer with prose
+and no code. The *adapter* is the part of the service that calls such an
+upstream. It reads the text in one place and maps it to a type that belongs to
+the service. The words of the upstream reach a caller only as `detail`.
+
+### HA10. A Saved Record Says Which Required Values It Lacks
 
 Kind: **convention**
 
-A product can start to require a value after records without it are saved. A
-client that loads such a record sees an empty value. An optional field is
-empty in the same way, so the client cannot tell the two apart. Only the
-server knows, and it says so in the record.
+A product can start to require a value after records without that value are
+saved. A client that loads such a record finds an empty value. An optional
+field is empty in the same way, so the client cannot distinguish the two. Only
+the server knows the difference, and it states the difference in the record.
 
 **A response that carries one saved record for editing carries `_meta`.** The
-shape is
+schema is
 [`contracts/records/record.schema.json`](../contracts/records/record.schema.json):
 
 ```json
@@ -540,141 +661,172 @@ shape is
 }
 ```
 
-**`_meta` holds what the server says about the record.** Every other key is a
-field of the record. HA8 keeps the underscore for this one key, so a field
-called `missing` stays a field. A new statement about the record is a new
-member of `_meta`, never a second reserved key. A client ignores a member of
-`_meta` it does not know.
+**`_meta` contains what the server states about the record.** Every other key
+is a field of the record. HA8 reserves the underscore for this one key, so a
+field that is called `missing` is still a field. A new statement about the
+record is a new member of `_meta`, and never a second reserved key. A client
+ignores a member of `_meta` that it does not know.
 
-**`missing` lists each required value the saved record lacks.** It is always
-present, and it is empty when the record lacks none. An empty field that is
-not in the list is optional.
+**`missing` lists each required value that the saved record lacks.** The list
+is always present, and it is empty when the record lacks none. An empty field
+that is not in the list is optional.
 
-**Each entry is a code, and carries no prose.** `field` is the key as the
-record spells it. `rule` is the code that `errors[].rule` carries when the
-save is refused (HA9). The client writes the sentence.
+**Each entry is a code and carries no prose.** `field` is the key as the record
+spells it. `rule` is the code that `errors[].rule` carries when the server
+refuses the save (HA9). The client writes the sentence that the person reads.
 
-**A field with no value is sent as `null`, never left out.** Each listed
-field is then a key of the record. A value missing inside an object or a list
-is named by the record's own key for that object or list.
+**A field with no value is sent as `null`, and is never omitted.** Each listed
+field is then a key of the record. A value can also be missing inside an object
+or a list. The entry then names the record's own key for that object or list.
 
 **The list comes from the rule that refuses the save.** One function answers
-both questions. A second list, kept by hand, disagrees with the refusal the
-first time one of them changes. The person then fills in every field the form
-names, and the save is still refused.
+both questions. If somebody maintained a second list by hand, it would disagree
+with the refusal the first time that one of them changed. The person would then
+fill in every field that the form names, and the server would still refuse the
+save.
 
-**Some records are saved in parts and sent as a whole.** Each part saves
-without the rest, so no save refuses the record. The list is then what the
-sending is refused for.
+**Some records are saved in parts and sent as a whole.** Each part can be saved
+without the rest, so no save refuses the record. The list then contains the
+values without which the server refuses the request that sends the whole
+record.
 
-**The list is for the caller who reads the record.** A value that caller
-cannot set now is not in it. A caller who can only read the record gets an
-empty list.
+**The list is for the caller who reads the record.** It does not contain a
+value that this caller cannot set now. A caller who can only read the record
+gets an empty list.
 
 **The column stays nullable while saved records lack the value.** The absent
-case is real, as [`025-structured-data.md`](025-structured-data.md) SD10 asks.
-The server requires the value on each save. A default that nobody chose is
-not written to fill the gap. It hides the missing value from the person who
-knows it.
+case is real. [`025-structured-data.md`](025-structured-data.md) SD10 sets that
+condition for a nullable column. The server requires the value on each save. A
+default that nobody chose is not written to fill the gap. Such a default hides
+the missing value from the person who knows it.
 
 A list of records does not carry `_meta` on each item, unless the client edits
 an item in place.
 
-## The artifacts
+## The Artifacts
 
-Per PC3, under [`contracts/http/`](../contracts/http/):
+Under [`000-platform.md`](000-platform.md) PC3, the files of this contract are
+in [`contracts/http/`](../contracts/http/):
 
-- **`problem.schema.json`**: the profiled RFC 9457 envelope, `$ref`-ing the
-  observability contract for `request_id`.
-- **`problem-types.json`**: the register of the types a standard pins, and
-  of the statuses answered `about:blank`.
-- **`problem-type-declaration.schema.json`**: HA9's declaration of a
-  service's own types, found in a repository by its fixed name.
-- **`pagination.schema.json`**: the cursor envelope, which a whole list also
-  uses, and the page-number envelope.
-- **`corpus.json`**: validity cases for both, plus behavioural cases a live
-  service must satisfy. The same idempotency key replays rather than
-  repeats. A `429` carries `Retry-After`. An unknown route answers
-  problem+json rather than a framework's HTML error page. Every type a
-  service answers is pinned or declared, with the declared status and title.
+- **`problem.schema.json`** is the schema of the RFC 9457 error format with the
+  profile of HA3. It refers to the observability contract for `request_id` with
+  a `$ref`.
+- **`problem-types.json`** is the register. It lists the types that a standard
+  pins, and the statuses that are answered with `about:blank`.
+- **`problem-type-declaration.schema.json`** is the schema of the declaration
+  of HA9, in which a service lists its own types. A tool finds the declaration
+  in a repository by its fixed name.
+- **`pagination.schema.json`** contains the cursor envelope, which a whole list
+  also uses, and the page-number envelope.
+- **`corpus.json`** contains the conformance test cases. Its validity cases
+  test values against each of the three schemas above: the error format, the
+  declaration and the pagination envelopes. Its behavioural cases state what a
+  live service must do.
 
-HA10's artifacts are under [`contracts/records/`](../contracts/records/). A
-product that serves no record for editing then has no case to answer.
+The behavioural cases in `contracts/http/` include these:
 
-- **`record.schema.json`**: a saved record with its `_meta`.
-- **`corpus.json`**: validity cases for the shape, and behavioural cases for
-  the server. The save is refused for exactly what `missing` names. The
-  client's cases are there too, for
+- The same idempotency key returns the first response again, and the work is
+  not repeated.
+- A `429` carries `Retry-After`.
+- An unknown route answers with problem+json, and not with the HTML error page
+  of a framework.
+- Every type that a service answers is pinned or declared, with the declared
+  status and title.
+
+The files of HA10 are in [`contracts/records/`](../contracts/records/). They
+are separate, so a product that serves no record for editing has no case to
+answer.
+
+- **`record.schema.json`** is the schema of a saved record with its `_meta`.
+- **`corpus.json`** contains validity cases for the schema and behavioural
+  cases for the server. The server refuses the save for exactly what `missing`
+  names. The file also contains the cases for the client, which belong to
   [`090-web-client.md`](090-web-client.md) WC9.
 
 ## Decisions
 
-- **One endpoint that accepts both `cursor` and `page`.** Its response then
-  has two shapes, and every client handles both or guesses. A request that
-  carries both parameters has no right answer.
-- **Cursor paging alone, for every collection.** A person working a table then
-  loses the total and the jump to a page. A product that needs them builds its
-  own form, and no two products build the same one.
-- **Page numbers alone.** A sync that walks page numbers misses a row each time
-  an earlier one is deleted. It reports success.
+Each entry names an alternative that was considered and rejected, and states
+the reason.
+
+These alternatives concern how a collection is paged (HA4):
+
+- **One endpoint that accepts both `cursor` and `page`.** Its response then has
+  two shapes, and every client has to handle both or guess. A request that
+  carries both parameters has no correct answer.
+- **Cursor paging alone, for every collection.** A person who works through a
+  table then has no total and cannot go directly to a page. A product that
+  needs them builds its own form, and no two products build the same one.
+- **Page numbers alone.** A sync that reads page by page misses a row each time
+  that an earlier row is deleted. The sync still reports success.
+
+These alternatives concern the idempotency key (HA6):
 
 - **A server that also accepts the bare, unquoted key.** A client that sends
-  it would never learn it breaks the draft. Each
-  server would carry a second parser for one header. Refusing it costs a
-  client one fix, found on its first request.
-- **A `422` for a key in an unadmitted form.** A wrong key is a defect in the
-  client's generator, whatever its shape. The draft answers a missing key
-  with `400`. One type for every key the server cannot accept gives the
-  caller one thing to handle.
+  the bare key would never learn that it breaks the draft. Each server would
+  also need a second parser for one header. Refusing the key costs a client one
+  correction, which it finds on its first request.
+- **A `422` for a key in a form that is not permitted.** A wrong key is a
+  defect in the client's generator, whatever its shape. The draft answers a
+  missing key with `400`. With one type for every key that the server cannot
+  accept, the caller has one case to handle.
 
-- **A new version for every breaking change, whoever calls the API.** Where the
+These alternatives concern versions (HA5):
+
+- **A new version for every breaking change, whoever calls the API.** When the
   product releases every client, no caller needs the old version. The product
-  still builds it, tests it and removes it.
-- **No version prefix until an outside caller arrives.** Adding the prefix is
-  then a breaking change itself. A prefix that is there from the start costs
+  still has to build it, test it and remove it.
+- **No version prefix until an outside caller arrives.** To add the prefix is
+  then a breaking change itself. A prefix that is present from the start costs
   nothing.
 
-- **A numeric errno beside `type`.** RFC 9457 makes `type` the identifier of
-  a problem, and PC2 takes the standard protocol first. A number beside it
-  is a second identifier for one class, and two identifiers can disagree. A
-  number also needs one allocator across every service. A URI is already
-  namespaced by its base. A slug reads in a log line and a
-  screenshot without a lookup table.
-- **One base for every product, fixed here.** A product built for a client
-  then answers with a domain its owner does not hold. An internal product and
-  a public one could not differ. HA3 names a default and leaves the choice to
-  the product.
-- **A base that never changes.** A product goes public, or changes owner. Its
-  errors would then name the wrong domain for good. A move is rare, and HA3
-  asks for its reason.
-- **A default base in the library.** A product that forgets the setting
-  releases the default. A start-up failure costs one restart. Moving a
+These alternatives concern errors, codes and missing values (HA3, HA9 and
+HA10):
+
+- **A numeric error code (errno) beside `type`.** RFC 9457 makes `type` the
+  identifier of a problem, and PC2 takes the published standard first. A number
+  beside it is a second identifier for one class, and two identifiers can
+  disagree. A number also needs one authority that allocates it across every
+  service. The base already keeps the URIs of one product separate from those
+  of another. A person can read a slug in a log line or a screenshot without a
+  lookup table.
+- **One base for every product, fixed in this standard.** Consider a product
+  that is built for another organisation. Its errors would then name a domain
+  that its owner does not control. An internal product and a public one could
+  not have different bases. HA3 lets each organisation choose a default base,
+  and it leaves the choice to each product.
+- **A base that never changes.** A product can become public or change owner.
+  Its errors would then always name the wrong domain. A change of base is rare,
+  and HA3 requires a reason for it.
+- **A default base in the library.** A product that forgets the setting would
+  release the default. A failure at start-up costs one restart. A change to a
   released base costs every client a change.
-- **A service segment the library adds.** A product with one service carries a
-  segment that tells a caller nothing. A product that wants one writes it in
-  its base.
-- **A `code` member that repeats the slug.** It is a copy of `type` inside
-  the same envelope. A client that reads one and a log query that reads the
-  other disagree the first time a service writes them apart.
-- **A narrower type split out of a class.** The first type would then mean
-  less than it did. A caller that branched on it loses that branch, and
-  nothing fails. A member adds the distinction and leaves the type whole.
-- **Deleting the entry of a type the service no longer answers.** The slug
-  would then be free. A caller, a dashboard or a runbook that still holds
-  the code would read the new failure as the old one.
-- **JSON:API for HA10.** It has a `meta` member, and it wraps every resource in
-  its own envelope with its own media type. Every response would change to
-  carry one list.
-- **HAL for HA10.** It reserves `_links` and `_embedded` beside the fields,
-  which is the form `_meta` takes. It says nothing about a missing value.
-- **The `required` keyword of the JSON Schema a service publishes.** It says
-  what a type requires. It does not say what this record lacks, or what this
-  caller can set. The client would run the server's rules a second time.
-- **`missing` as a key of its own beside the fields.** A record can have a field
-  of that name. A second statement about the record would need a second
+- **A service segment that the library adds to the base.** A product with one
+  service would carry a segment that tells a caller nothing. A product that
+  wants a segment writes it in its base.
+- **A `code` member that repeats the slug.** It is a copy of `type` inside the
+  same error. One client can read the first, and one log query can read the
+  second. They disagree the first time that a service writes different values.
+- **A narrower type that is split out of a class.** The first type would then
+  mean less than before. A caller that chose its action from that type would
+  lose the branch, and nothing would fail. A member adds the distinction and
+  leaves the type unchanged.
+- **Deleting the entry of a type that the service no longer answers.** The slug
+  would then be available again. A caller, a dashboard or a runbook can still
+  contain the code. It would then interpret the new failure as the old one.
+- **JSON:API for HA10.** It has a `meta` member. It also puts every resource in
+  its own envelope, with its own media type. Every response would have to
+  change, only to carry one list.
+- **HAL for HA10.** It reserves `_links` and `_embedded` beside the fields, and
+  `_meta` has the same form. HAL states nothing about a missing value.
+- **The `required` keyword of the JSON Schema that a service publishes.** It
+  states what a type requires. It does not state what this record lacks, or
+  what this caller can set. The client would have to run the server's rules a
+  second time.
+- **`missing` as a key of its own beside the fields.** A record can have a
+  field with that name. A second statement about the record would need a second
   reserved name.
-- **An empty value read as a missing one.** An optional field is empty in the
-  same way. The form would ask for a value nobody needs.
-- **The types as an enum in the OpenAPI document alone.** That document's
-  path is each repository's own, so no gate can find it (PC7). An enum
-  also has no place for a status, a title or a retired mark.
+- **An empty value that is interpreted as a missing one.** An optional field is
+  empty in the same way. The form would ask for a value that nobody needs.
+- **The types as an enum in the OpenAPI document alone.** Each repository
+  chooses the path of that document, so no gate can find it (PC7). An enum also
+  has no place for a status, a title or a retired mark.

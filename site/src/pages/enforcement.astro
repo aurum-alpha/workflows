@@ -36,7 +36,7 @@ const ruleHref = (row) => {
   <h1>Enforcement</h1>
   <p>
     Every row of the <a href={ledgerDocument}>enforcement ledger</a>: one rule
-    or clause, its kind, what enforces it and its tier. A footnote mark points
+    or clause, its kind, what enforces it and its enforcement level. A footnote mark points
     to the ledger document's notes.
   </p>
   <form class="filters" id="filters">
@@ -54,7 +54,7 @@ const ruleHref = (row) => {
         <option>trade-off</option>
       </select>
     </label>
-    <label>Tier
+    <label>Enforcement level
       <select name="tier">
         <option value="">all</option>
         {TIERS.map((t) => <option>{t}</option>)}
@@ -71,7 +71,7 @@ const ruleHref = (row) => {
         <th scope="col">Rule</th>
         <th scope="col">Kind</th>
         <th scope="col">Enforced by</th>
-        <th scope="col">Tier</th>
+        <th scope="col">Enforcement level</th>
       </tr>
     </thead>
     <tbody>

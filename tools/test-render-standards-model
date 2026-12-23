@@ -77,7 +77,7 @@ case("a standard the index leaves out",
      lambda r: edit(r / "README.md", "| `057` | JB |", "| `057x` | JB |"),
      want_text="index number '`057x`' is not three digits")
 case("an index row that carries a hand-written Enforcement cell",
-     lambda r: edit(r / "README.md", "specs, never tools |", "specs, never tools | review |"),
+     lambda r: edit(r / "README.md", "the shared terms |", "the shared terms | review |"),
      want_text="an index row has four cells")
 case("a standard with no index row",
      lambda r: (r / "standards" / "093-new.md").write_text("# New\n"),

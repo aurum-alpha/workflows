@@ -16,8 +16,9 @@ one text.
   K4  the rule and the ledger row with its id state the same kind
 
 The charter's paragraph on rule ids gives every ledger row an id, unique in
-the ledger, and "Three tiers" names the words a Status cell holds. A row is
-then one address and one tier, which is what lets a tool read the ledger.
+the ledger, and "Three Enforcement Levels" names the words a Status cell holds.
+A row is then one address and one level, which is what lets a tool read the
+ledger.
 
   K5  a row carries an id, in one of three forms, and no other row has it:
           18, AU5       the rule's own row

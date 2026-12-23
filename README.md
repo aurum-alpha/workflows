@@ -1,249 +1,414 @@
-# Aurum Alpha engineering standards
+# Aurum Alpha Engineering Standards
 
-`aurum-alpha/workflows` defines how this organisation builds software. It
-holds the standards and the shared CI infrastructure that implements them:
-reusable workflows, composite actions, conformance checkers and shared
-configuration. This page is the charter. It says what a standard is here, what
-makes one binding, and indexes the rest. Every rule belongs to a numbered
-document under `standards/`.
+`aurum-alpha/workflows` contains engineering standards for building software,
+and the shared CI infrastructure that implements them. Aurum Alpha publishes
+both under the MIT License, so any team can use them. *Continuous integration*
+(CI) is the automated process that builds and tests each change to a
+repository.
 
-A document states the rule and the reasoning. A catalog implements it once. A
-checker fails the build when a repository drifts. **Two repositories solving
-the same problem two ways is not diversity. It is the absence of an opinion.**
+The repository has three main parts:
 
-## What this is for
+- **A standard** is a numbered document under `standards/`. It states the rules
+  for one subject and the reason for each rule.
+- **A shared CI job** is a reusable GitHub Actions workflow that performs one
+  task, such as running the unit tests. A repository calls the shared job and
+  does not write its own.
+- **A conformance checker** is a program that reads a repository and reports
+  each violation that it finds. A shared CI job runs the checker. When the rule
+  is enforced, the violation fails the build.
 
-Every application faces two kinds of decision, and only one of them is its own.
+This page is the charter. It defines what a standard is, what makes a rule
+binding, and how a standard is written. It also lists every standard.
 
-The first kind: which field casing, which error envelope, which identifier
-format, where the session lives, what an audit row contains. These are real
-decisions, decided badly more often than not. **No particular product's problem
-has an opinion about them.** One error envelope over another makes an
-invoicing system no better or worse at invoicing. The choice still has
-to be made. So each repository makes it alone, differently, at the cost of an
-argument that has already been had elsewhere.
+When repositories solve the same problem in different ways, nobody has decided
+which way is correct. A standard makes that decision once.
 
-The other kind is the domain: what an invoice *is* here, when it can be voided,
-who is permitted to void it. That is the part a client pays for. It is the only
-part where a repository's own judgment is the right input.
+The standards apply to a team that develops its own product, and equally to a
+team that builds software for another organisation. They matter most when
+coding agents write the code, because an agent does not know a decision that
+nobody documented. [Who the Standards Are For](#who-the-standards-are-for)
+states what each one gains.
 
-So the purpose, in three steps:
+## What the Standards Are For
 
-1. **Remove the arbitrary decision from every repository** wherever it is not
-   material to that application's purpose or domain. The aim is not uniform
-   choices for their own sake. A decision that could go either way goes one way
-   once, here, with the reasoning written down. Where the right answer does
-   depend on the product, the standard says when each option fits.
-2. **Each repository then spends its judgment on business logic**: the domain,
-   the workflow, the thing that is specific to it.
-3. **The standards make development faster, not slower.** The decisions they
-   remove were never free. They were paid for repeatedly, in argument and in
-   divergence.
+Every application requires two kinds of decision.
 
-The standards are written as contracts with conformance tests rather than as
-advice. An arbitrary decision is only removed once nobody has to remember it.
+The first kind does not depend on what the product does. Examples are the
+format of an error, the format of an identifier, where a session is stored, and
+what an audit record contains. These decisions matter, but an invoicing system
+is not better at invoicing because of its error format.
 
-## Scope: internal and client work alike
+Without a standard, each repository makes these decisions separately and
+reaches a different answer. The reason for the answer is often arbitrary. An
+engineering team follows a personal preference, or it chooses the option that
+it already knows. It often has no strong technical reason to prefer that option
+over another. Neither preference nor familiarity is necessarily the best reason
+for a decision that the product then has to keep.
 
-These standards bind everything Aurum Alpha builds: the products we operate and
-the systems we build for clients. A client engagement is not an exemption. It is
-the case that matters most, because it is the code that leaves.
+The second kind belongs to the product's *domain*, which is the business
+activity that the product supports. In an invoicing system, the domain decides
+what an invoice is, when it can be voided, and who is permitted to void it.
+These decisions are the reason that the product exists, and only its own team
+can make them.
 
-**A standard must survive handover.** A client repository follows these rules.
-At handover it stops being able to reach this repository at all: no shared job
-to call, no checker to run, no catalog to resolve. A standard that only works
-while `aurum-alpha/workflows` is reachable is not a standard. It is a
-dependency.
+The standards therefore have three purposes:
 
-Three consequences follow, and they constrain how every document here is
-written:
+1. **Make each shared decision once.** When a decision does not depend on the
+   product, a standard makes it and records the reason. When the right answer
+   depends on the product, the standard states when each option fits.
+2. **Keep each team's judgment for its domain.** The team spends its time on
+   the business logic that is specific to its product.
+3. **Make development faster.** A repeated decision costs time in discussion,
+   and it costs more time later, when products have to work together.
 
-1. **State the rule, not only the mechanism.** A reader outside this repo must
-   be able to read the rule, see why it exists, and comply. The shared job is
-   how *we* comply cheaply. It is never the only description of what compliance
-   is.
-2. **Every standard must be satisfiable without this repo.** A rule is often
-   met by calling a shared workflow. In that case the document says what the
-   workflow does, in terms a person could reimplement.
-3. **Handover is a copy, not a link.** A repository leaving the portfolio
-   vendors the standards it was built to. The rules then travel with the code.
-   What it loses is the updates, which is correct: it is no longer ours.
+The standards are written as contracts with conformance tests. A decision is
+settled only when nobody has to remember it.
 
-## The law
+## Who the Standards Are For
 
-**A rule is not done when it is written. It is done when something fails if it
-is broken.**
+The standards are for any team that builds and maintains software. Two
+situations are common, and every rule means the same in both.
 
-Writing a rule and enforcing it are different acts, and only the second one
-holds. A principle nobody can fail is a preference.
+In both situations, people and coding agents that did not write the software
+eventually have to maintain it. The standards let them learn how a product
+works from its rules and its tests, without depending on the authors.
 
-A rule that survives names the act itself. A rule keyed on a file, a filename
-or an outcome with no mechanism named stops applying the moment the act moves.
-Write rules against acts, then make something fail when the act is wrong.
+### Coding Agents Need the Standards Most
 
-### Three tiers, and the difference between them matters
+A *coding agent* is an AI tool that reads and changes the code of a repository.
+Both kinds of team use agents, and an agent follows the same rules as a person.
 
-- **gated**: a violation turns that repo's required check red. This is
-  enforcement.
-- **audit only**: a checker exists and reports, and nothing goes red. Every
-  one of these is a candidate for the gate. A checker whose findings nothing
-  acts on degrades to a checker that is itself wrong, silently.
-- **review only**: nothing mechanical. Some rules resist automation honestly.
-  Saying so is the point: an unenforced rule must be visibly unenforced, not
-  quietly assumed. A rule that resists a checker gets the next best thing: a
-  review question someone has to answer, not a line someone has to remember.
+An engineer learns a team's unwritten conventions over time, by working with
+colleagues. An agent usually starts each session without that knowledge. When a
+decision is not documented, the agent has to guess, and two sessions can guess
+differently. An agent also writes code faster than a person can review it, so
+inconsistent decisions spread quickly.
 
-A ledger row's Status cell holds one of four words: **gated**, **audit only**,
-**review only** or **mixed**. A row is **mixed** where its clauses hold
-different tiers. Its Enforced by cell says which clause holds which. A
-footnote carries anything more.
+The standards address this directly:
 
-### Three kinds, and what each one asks of a product
+- **The agent does not have to guess.** Each rule states what to do and why.
+  The agent reads the decision instead of inventing one.
+- **The agent can check its own work.** An automated check fails when a change
+  breaks an enforced rule. The agent can then correct the change before a
+  person reviews it.
+- **Different agents write consistent code.** The rules are documented with the
+  code, and they do not depend on one tool or one session.
+- **A reviewer can concentrate on the domain.** The automated checks cover the
+  enforced rules. The reviewer can then spend more time on whether the change
+  is right for the product.
 
-The tier says how a rule is held. The **kind** says what breaking it costs. A
-reader who finds a product outside a rule learns from the kind whether that is
-urgent.
+[`AGENTS.md`](AGENTS.md) states how an agent works in a repository, and where
+it must stop and ask a person.
 
-| Kind | The test | To depart from it |
+### A Team That Develops Its Own Product
+
+The team maintains the product for years, and the members of the team change
+during that time. The standards have these benefits:
+
+- **A new engineer becomes productive sooner.** Errors, logs, commands and
+  permissions work in the same way in every repository. An engineer who knows
+  one repository already knows much of the next one.
+- **The team spends its time on the product.** It does not discuss the format
+  of an error again for each new service.
+- **A tool or a vendor can be replaced.** A standard specifies behaviour at the
+  boundary. The team can change what is behind the boundary and run the same
+  tests again.
+- **The code stays consistent as more agents work on it.** Every session starts
+  from the same rules, whichever engineer or tool starts it.
+- **The team can show how its software is controlled.** A security review or an
+  audit asks which rules apply and what enforces them. The enforcement table
+  answers both questions.
+
+### A Team That Builds Software for Another Organisation
+
+The team delivers the software, and another organisation owns it. The owner
+then maintains it, or appoints somebody else to do so. The standards have these
+benefits:
+
+- **The owner can verify what it receives.** The rules are published and the
+  tests can be run. The owner does not have to rely on the builder's opinion of
+  the work.
+- **The owner does not depend on the builder.** The design follows documented
+  rules, and not its authors' habits, so another team can maintain it.
+- **The owner's agents can continue the work.** Handover copies the standards
+  and the agent guidance with the code. The new agents then work from the same
+  rules as the builder's agents.
+- **The budget pays for the owner's domain.** The shared decisions are already
+  made when the project starts.
+- **The builder works in one way on every project.** An engineer can move
+  between projects without learning a new set of conventions.
+
+### What the Standards Bind
+
+A team decides whether to adopt a standard. After a repository adopts it, every
+rule in that standard is binding there. It does not matter who builds the
+software or who owns it.
+
+## Handover: When a Repository Changes Owner
+
+**A standard must remain usable after handover.** The *owner* of a repository
+is the team or organisation that is responsible for it. *Handover* is the point
+at which a repository changes owner. For example, a company moves a product to
+another team, sells it, or receives it from the team that built it.
+
+`aurum-alpha/workflows` is public for this reason. After handover, the new
+owner and its coding agents can still read every standard. They can also reuse
+the shared CI jobs and the conformance checkers under the MIT License. They
+need no permission from the previous owner.
+
+However, this repository continues to change, and the new owner does not
+control it. The new owner can decide to stop using it, and must still be able
+to follow every rule. This has three consequences for every document here:
+
+1. **A document states the rule as well as the mechanism.** The mechanism is
+   the tool or shared CI job that makes a repository comply. A reader outside
+   this repository must be able to read the rule, understand its reason and
+   follow it. A shared CI job is an inexpensive way to follow a rule. It is
+   never the only description of the rule.
+2. **Every standard must be usable without this repository.** When a shared CI
+   job satisfies a rule, the document describes what that job does. The
+   description is complete enough for a person to build the same job.
+3. **Handover copies the standards into the repository.** The copy is the
+   version that the software was built to, and it stays with the code. It does
+   not receive later updates, which is correct, because the new owner decides
+   what changes.
+
+## The Law
+
+**Documenting a rule does not enforce it.** A rule is *enforced* when a
+required CI check fails each time somebody breaks it. A rule that is only
+documented depends on people and coding agents to remember it and to follow it.
+
+A rule is *well developed* when it is documented with three things:
+
+- **What must or must not be done.** The rule describes the action itself, and
+  not only the place where it usually happens. For example, "do not store a
+  password in the repository" covers every file. "Do not store a password in
+  `config.yml`" does not. Somebody can put the password in another file, and
+  the check still passes.
+- **The reason.** A reader can then judge whether the reason is sound. The
+  reader can also apply the rule to a case that its author did not expect.
+- **How the rule is enforced.** The enforcement table names the check. When no
+  check exists yet, the table names the one that is planned. When no tool can
+  check the rule, the table says so.
+
+### Three Enforcement Levels: What Happens When a Rule Is Broken
+
+A rule's *enforcement level* states what happens today when somebody breaks the
+rule. The [enforcement table](standards/999-enforcement.md) lists every rule.
+Its **Enforced by** column names what enforces the rule, and its **Status**
+column states the level. The three levels are:
+
+- **Gated**: a required CI check fails when somebody breaks the rule, so the
+  change cannot merge.
+- **Audit only**: an automated check reports the violation, but it does not
+  stop the change. Each of these rules is a candidate for a gate. When nobody
+  acts on a check's reports, nobody notices when the check itself is wrong.
+- **Review only**: no tool detects the violation, so a person looks for it in
+  code review. The table states this openly, so that nobody assumes that the
+  rule is enforced. Such a rule needs a question that the reviewer must answer,
+  because a person can forget a statement.
+
+A *gate* is a required CI check. When it fails, the change cannot merge. A gate
+always runs in CI. An engineer or a coding agent runs the same check locally
+first, because that finds a violation sooner. A local run is not a gate on its
+own, because somebody can skip it.
+
+A gate and a conformance checker are not the same thing:
+
+- **Not every gate is a conformance checker.** A test, a linter or a build is
+  also a gate when CI requires it to pass.
+- **Not every conformance checker is a gate.** A checker is a program that
+  finds violations. When its failure stops the change, the checker is a gate
+  and the rule is gated. When it only reports, the rule is audit only.
+
+The **Status** column has a fourth value, **mixed**. It means that parts of the
+rule have different levels. For example, a gate checks one part, and a reviewer
+checks the rest. The **Enforced by** column then states the level of each part.
+A footnote gives any further detail.
+
+### Three Kinds: What Breaking a Rule Costs
+
+The enforcement level states what happens when somebody breaks a rule. The
+**kind** states what it costs to break the rule. When a product does not follow
+a rule, the kind tells the reader whether the correction is urgent.
+
+| Kind | How to recognise it | Whether a repository can depart from it |
 |---|---|---|
-| **requirement** | Break it and the product is unsafe, loses data, gives wrong answers, or fails the people and programs that rely on it. | Not permitted. |
-| **convention** | Another choice works as well. The value is that everyone makes the same one. | The repository states the departure and its reason in its **Conventions**. |
-| **trade-off** | The right answer depends on the product. | Nothing to depart from. The rule names the options and when each one fits. The product picks one, and records it where the rule says. |
+| **requirement** | Breaking the rule makes the product unsafe, loses data, gives wrong answers, or fails the people and programs that rely on it. | Not permitted. |
+| **convention** | Another choice works as well. The benefit is that everyone makes the same choice. | Permitted. The repository states the departure and its reason in the **Conventions** section of its `AGENTS.md`. |
+| **trade-off** | The right answer depends on the product. | Does not apply. The rule names the options and states when each one fits. The product chooses one, and records it where the rule says. |
 
-**Each rule states its kind on the line under its heading**, and its ledger
-row repeats it. The kind is that of the act the title names. Where one clause
-is of another kind, the line names that clause and its kind.
+**Each rule states its kind on the line under its heading.** Its row in the
+enforcement table repeats the kind. The kind applies to what the rule's title
+says. When one part of a rule is of another kind, the line names that part and
+its kind.
 
-Three things the kind does not change:
+The kind does not change three things:
 
-- **Every rule binds.** A convention is followed until a departure is written
-  down. A trade-off is open only among the options its rule names.
-- **A gate holds its rule whatever the kind.** A written departure from a gated
-  convention does not turn the check green.
-- **The names, numbers and paths inside a requirement are its conventions.** A
-  session that ends is the requirement. The eight hours is the number we
-  chose.
+- **Every rule is binding.** A repository follows a convention until it
+  documents a departure. For a trade-off, it can choose only among the options
+  that the rule names.
+- **A gate enforces its rule, whatever the kind.** A documented departure from
+  a gated convention does not make the check pass.
+- **The names, numbers and paths in a requirement are conventions.** For
+  example, a requirement states that a session must end. The limit of eight
+  hours is a number that the standard chose.
+
+**A trade-off states when each option fits.** A rule that leaves the reader to
+discover this is not well developed.
+
+### How the Kind and the Enforcement Level Combine
+
+The kind and the enforcement level answer two separate questions:
+
+- **The kind answers "Is a repository permitted to depart from this rule?"**
+  The answer follows from what breaking the rule costs. It changes only when
+  the rule itself changes.
+- **The enforcement level answers "How is a violation found today?"** The
+  answer depends on the checks that exist. It changes when somebody builds a
+  better check.
+
+One does not decide the other. A requirement is binding even when only a
+reviewer can find a violation. A convention can be gated, although another
+choice would work as well. Every combination is therefore valid.
+
+The table states what each combination means and gives an example. An example
+that starts with a rule id is a current rule. An example marked *illustrative*
+is not. The enforcement table always states a rule's present level.
+
+| Kind | Gated | Audit only | Review only |
+|---|---|---|---|
+| **requirement** | The change cannot merge until it follows the rule. *Example:* CI.12. A third-party action is pinned to an exact commit, so nobody can replace its code unnoticed. | A check reports the violation, but the change can still merge. The violation must be corrected. *Illustrative:* a nightly scan reports a service that accepts unencrypted connections. | A reviewer must find the violation. *Example:* AE8. The audit event is written together with the change that it records, or the failure is visible. |
+| **convention** | The change cannot merge until it follows the rule. A documented departure is not sufficient. The check must also accept the exception. *Example:* CI rule 9. Every repository uses the same names for its scripts. | A check reports the difference. The repository corrects it or documents the departure. *Example:* D10. A sentence in a document has at most 25 words. | A reviewer asks whether the repository follows the convention or documents its departure. *Example:* CI rule 10. Lint results go to the standard CI output, and not to a pull request comment. |
+| **trade-off** | The check fails when the product chooses an option that the rule does not name, or does not record its choice. *Illustrative:* a check fails when a service uses a message broker and records no reason. | A check reports the same problems, but the change can still merge. *Illustrative:* a weekly report lists the services that use a message broker and record no reason. | A reviewer asks whether the option fits the product. *Example:* HA4. A list is divided into pages in the form that its reader needs. |
+
+A trade-off can be gated only in part. A tool can check that the choice is
+permitted and recorded. Whether the choice is right for the product is usually
+a judgment, so a reviewer decides it. When the two parts have separate levels,
+the row is **mixed**.
 
 **A requirement that is review only is the first candidate for a gate.**
+Breaking it costs the most, and only a person can find that.
 
-**A trade-off says when each option fits.** A rule that leaves the reader to
-work that out is not finished.
+### A New Standard's Rules Start as Review Only and Name Their Gates
 
-### A new standard's rules start review-only and name their gates
+A standard is delayed when its rules and their enforcement have to be merged in
+one change. The sequence is therefore fixed:
 
-Landing a standard and landing its enforcement in one change is how standards
-stall. So the sequence is fixed:
+1. The standard is merged, and every rule has a row in
+   [`standards/999-enforcement.md`](standards/999-enforcement.md). The row
+   states the rule's kind and the enforcement level that the rule has today.
+   For a new standard, the level is usually **review only**.
+2. Each row names the gate that the rule will have later. When no tool can
+   enforce the rule, the row states that, and the rule remains review only.
+3. A separate change promotes a rule to gated, and it updates the row at the
+   same time.
 
-1. The standard lands with every rule registered in
-   [`standards/999-enforcement.md`](standards/999-enforcement.md), at the tier
-   that rule actually holds, and with its kind. For a new standard the tier is
-   usually **review only**.
-2. Each rule names, in that ledger, **the gate it is eventually getting**. Or it
-   states plainly that it resists one and will stay review-only.
-3. Promoting a rule to gated is its own change, and the ledger row moves with it.
+In the table, `(proposed)` marks a gate that is not yet built, and `resists`
+marks a rule that no tool can enforce. A tool can then distinguish the two.
 
-In the ledger, a proposed gate carries the mark `(proposed)`. A rule that
-resists one says `resists`. A tool can then tell the two apart.
+A review-only rule with neither mark is not well developed, because nobody has
+decided how to enforce it.
 
-A rule that lands review-only with no proposed gate and no admission that it
-cannot have one is not finished. That is exactly the failure the law above
-describes, arriving one document earlier.
+**The enforcement level describes only how a rule is enforced.** It never
+describes whether the document applies. Every merged document is binding.
 
-**The tier describes the rule's enforcement, never the document's standing.** A
-merged document is binding. See the writing conventions below.
+## The Foundation: The Twelve-Factor App
 
-## The foundation: twelve-factor
+**[The Twelve-Factor App](https://12factor.net/) is the foundation of these
+standards.** It is a published set of twelve principles, called *factors*, for
+building services. The factors include these:
 
-**[The Twelve-Factor App](https://12factor.net/) is the ground these standards
-are built on**, not a reference we consulted. The factors cover config in the
-environment, logs as event streams, strict build/release/run separation, and
-disposable processes that shut down gracefully. Most of what the CI standard
-and the platform contract say about a service's behaviour is twelve-factor,
-applied here with the open choices pinned.
+- A service reads its configuration from the environment.
+- A service writes its logs as a stream of events.
+- The build, release and run stages are strictly separate.
+- A process can be stopped at any time, and it shuts down gracefully.
 
-Two consequences for how these documents are written:
+Most of what the CI standard and the platform standard state about a service's
+behaviour comes from these factors. These standards also make the choices that
+the factors leave open.
 
-- **Where a rule restates a factor, the document cites the factor as its
-  justification.** "Logs go to stdout because we said so" is a preference.
-  "Logs go to stdout per [factor XI](https://12factor.net/logs), because the
-  application must not concern itself with routing or storage" is an argument.
-  A reader can check it against a source older and more tested than we are.
-  Claiming a well-known idea as a house invention also costs credibility with
-  exactly the engineers we want reading these documents.
-- **Where a rule departs from a factor, the document says so, in the rule,
-  with the reason**. A silent departure is worse than a stated one. The next
-  reader assumes we did not know.
+Two rules follow for every document:
 
-A standard here adds the part twelve-factor deliberately leaves open. That is
-the *specific* names, formats and endpoints that let four languages
-interoperate. Factor III says config lives in the environment. It does not say
-what the variables are called. That pinning is ours, and it is the only part
-that is.
+- **A rule that restates a factor cites the factor as its reason.** "Logs go to
+  stdout because we said so" is a preference. "Logs go to stdout under [factor
+  XI](https://12factor.net/logs), because the application must not be
+  responsible for routing or storage" is a reason. The reader can check it
+  against a source that is older and more widely tested than this one.
+  Engineers also lose trust in a document that presents a well-known idea as
+  its own.
+- **A rule that departs from a factor says so.** The rule itself states the
+  departure and the reason. Otherwise the next reader assumes that the author
+  did not know about the factor.
 
-**Known departures: none.** Admin and management tasks run as one-off
-processes per [factor XII](https://12factor.net/admin-processes). The jobs and
-workers standards take that shape. A one-shot worker is built from the same
-release as the servers, never registered as an interface inside a server.
+The twelve factors deliberately leave some details open. These are the specific
+names, formats and endpoints that let services in four languages work together.
+For example, factor III states that a service reads its configuration from the
+environment. It does not state what the variables are called. These standards
+decide such details, and only those decisions are original to them.
 
-## How these documents are written
+## How a Document Is Written
 
-Each convention below stops a failure that is quiet.
+Each convention below prevents a problem that is easy to overlook.
 
-**A merged document is binding, and says nothing about its own status.** No
-document carries a `Status: proposed` or `Status: agreed` header. Review
-happens in the pull request. Merging it is the approval. A status line on a
-merged document is either wrong or noise. Wrong, because it still says
-"proposed"; noise, because it says "agreed", which every merged document is.
-What varies per rule is how it is *enforced*, and that lives in one place: the
-ledger.
+**A merged document is binding, and it does not state its own status.** Review
+takes place in the pull request, and merging is the approval. A document
+therefore has no `Status: proposed` or `Status: agreed` header. After the
+merge, "proposed" is wrong, and "agreed" is true of every document. What varies
+is how each rule is enforced, and the enforcement table records that.
 
-**A document references other documents, never a tracker.** It uses relative
-markdown links between `.md` files, always. A reader can click such a reference
-and open it, rather than hunt for a name. An issue or pull request number in
-doctrine is a citation to something a reader outside this repository cannot
-open. It says nothing once merged, and it ages into a dead reference: a
-document citing its own paperwork.
+**A document refers to another document by a link, and never cites a tracker.**
+The link is always a relative markdown link. It goes from one `.md` file to
+another, so a reader can open it. A name without a link is not a reference, and
+a link to a missing file is broken.
 
-Where a rule depends on a standard **not yet written**, the reference still
-has to be a working link. So it points at the row that tracks it:
-`[the secrets standard](standards/000-platform.md#the-capability-roster)`.
-That link resolves today and lands the reader on a row that says "not yet
-written". It becomes a direct link to the document when one lands. A bare name
-is not a reference, a link to a missing file is a 404, and this form is
-neither. Pending work is still tracked as issues here; the documents just do
-not cite them.
+A document never contains the number of an issue or a pull request. The number
+does not state the reason for a rule, so the reader has to leave the document
+to find it. A copy of the document in another repository has a further problem.
+There, the same number refers to a different issue, or to nothing.
 
-**A rule is argued from principle, never from precedent.** Every rule carries
-its reason: what it prevents, what it costs, why the alternative fails. A
-reader with no knowledge of this organisation's history can check it.
-*Another repository already does this* is a report that a decision was once
-made, not a reason. Where an implementation has a good argument, the document
-makes the argument and drops the attribution.
+Sometimes a rule depends on a standard that is **not yet written**. The
+document then links to that standard's row in the capability roster: `[the
+secrets standard](standards/000-platform.md#the-capability-roster)`. The roster
+is the table of every capability that the standards cover, and the row states
+that the document is not yet written. When the standard is merged, the link is
+changed to point to it. The unwritten standard is tracked as an issue here, and
+no document cites that issue.
 
-**A standard names no repository, ever.** Not as justification, motivation,
-colour, example or incident report. It does not count repositories. It does
-not describe any repository's state or distance from the rule. Which
-repositories comply is tracked where the code is, never in a standard.
+**A rule is justified by a principle, and never by precedent.** Every rule
+states its reason. The reason is what the rule prevents, what it costs, and why
+the alternative fails. A reader who does not know this organisation's history
+can then check the reason. *Another repository already does this* reports only
+that somebody once made the decision. When an implementation has a good reason,
+the document states the reason and does not name the implementation.
 
-A rule that binds every repository, current and future, cannot depend on what
-one repository does today. Where an incident taught the author a rule, the
-document states the failure mode as the general property it is. *A timer in
-the request process runs once per replica* is that form.
-`tools/check-doc-style` holds the countable half. The one name a document
-carries is `aurum-alpha/workflows`, its own address.
+**A standard never names a repository.** It does not use one as a
+justification, a motivation, an illustration, an example or an incident report.
+It does not count repositories. It does not describe the state of any
+repository, or how far a repository is from following a rule. Each repository
+tracks its own compliance beside its own code.
 
-**A document states the rule and the reason, never the history of the
-decision**. It does not say what the text said before, when a sentence
-changed, or which incident taught it. The pull request holds that. Where an
-alternative was considered and not taken, the document says so and why, under
-Decisions. A Decisions entry that restates the rule is not a decision; a
-Decisions entry that narrates the drafting is history. `tools/check-doc-style`
-flags the phrases history arrives in.
+A rule that applies to every present and future repository cannot depend on
+what one repository does today. When an incident led to a rule, the document
+describes the failure in general terms. An example is *a timer in the request
+process runs once per replica*. `tools/check-doc-style` detects repository
+names and counts of repositories. The one repository name that a document
+contains is `aurum-alpha/workflows`, which is its own address.
+
+**A document never states the history of a decision.** It states the rule and
+the reason. It does not state what the text said before, when a sentence
+changed, or which incident led to the rule. The pull request records that
+history. When an alternative was considered and rejected, the document states
+the alternative and the reason under Decisions. A Decisions entry does not
+repeat the rule, and it does not describe how the document was drafted.
+`tools/check-doc-style` detects the phrases that usually introduce history.
 
 **A document has no preamble.** It opens with the problem it addresses, what it
-governs and its rules. It cites another document only where a rule leans on it
-for justification or defers a part to it. A list of related standards, a prose
-table of contents, and a pointer to the ledger are not content.
+governs and its rules. It cites another document only when a rule relies on
+that document for its reason, or leaves a subject to it. It does not contain a
+list of related standards, a table of contents in prose, or a pointer to the
+enforcement table.
 
 **A document is written in clear technical prose.** Its readers are engineers,
 agents, and people who do not write software. It is precise enough to implement
@@ -252,227 +417,252 @@ and clear enough to understand on the first reading.
 - **Use the established technical term.** *Authentication*, *audit trail* and
   *observability* are exact, and a reader can look them up. A casual substitute
   is less exact and cannot be looked up.
-- **Define an uncommon term where it first appears.** A term that these documents
-  invent, or use in a special sense, is also defined there. A rule id does not
-  replace the explanation.
-- **Choose the exact verb.** A service *records* an event. It does not *write it
-  down*.
+- **Define an uncommon term where it first appears.** A term that these
+  documents invent, or use in a special sense, is also defined there. A rule id
+  does not replace the explanation.
+- **Choose the exact verb.** A service *records* an event. It does not *write
+  it down*.
 - **Write complete sentences.** A fragment leaves the reader to supply the
   missing part.
 - **State the cause and the effect.** *If orders are numbered in sequence, a
   customer can guess the next one* is clear. *Enumerable ids follow* is not.
-- **State the point directly.** *This standard keeps the density of opinion* does
-  not tell a reader what the standard does.
+- **State the point directly.** *This standard keeps the density of opinion*
+  does not tell a reader what the standard does.
 - **Open with the problem.** The first section of a standard states what goes
   wrong without it.
 
-**A document is written in Simplified Technical English.** The writing rules
-of [ASD-STE100](https://www.asd-ste100.org/) are the standard for every
-document in this repository. They were made for maintenance manuals, where a
-sentence that is misread costs an aircraft. A rule that is misread here costs
-a product the same way, one release later. The readers include people who
-do not write software, engineers whose first language is not English, and
-agents that turn a sentence into code. Each of them reads a short sentence
-correctly. None of them reads a long one the same way twice.
+**A heading is written in Title Case.** Capitalize the first word, the last
+word and every word between them, with three exceptions. The exceptions are
+articles, coordinating conjunctions, and prepositions of three letters or
+fewer. Capitalize the first word after a colon. Code in a heading keeps its own
+spelling. *A Version Is a Commit, Not a Tag* is an example.
 
-The rules we hold to, stated in our words:
+**A document is written in Simplified Technical English.** The writing rules of
+[ASD-STE100](https://www.asd-ste100.org/) are the standard for every document
+in this repository. They were developed for aircraft maintenance manuals, in
+which a misread sentence can cause an accident. A misread rule causes a defect
+in a product, one release later.
+
+The readers include people who do not write software, engineers whose first
+language is not English, and agents that turn a sentence into code. A short
+sentence has the same meaning for all of them. A long sentence does not.
+
+These are the main rules, restated for this repository:
 
 - **A sentence gives one idea.** A descriptive sentence has at most 25 words.
   An instruction has at most 20.
-- **A paragraph has one topic and at most six sentences.** The first
-  sentence states the topic.
-- **The voice is active and the tense is present.** The actor is named: *the
-  job writes the row*, not *the row is written*.
-- **A rule is an instruction.** *Put the catalog in the repository.* *Do not
-  set `Domain=`.* A requirement uses *must*. A permission uses *can* or *is
-  permitted*. The banned words do not appear; `tools/check-doc-style --help`
-  lists them.
-- **A word has one meaning.** A technical name such as *tenant*, *webhook*
-  or *cursor* is used as its standard names it. It is not varied for style.
-  A noun cluster has at most three words.
-- **A full stop joins two ideas.** A dash does not. A sentence that needs a
-  dash to hold together is two sentences.
-- **A table, a list, a code block or a diagram carries what it carries
-  best.** Prose is not used where a table is clearer.
+- **A paragraph has one topic and at most six sentences.** The first sentence
+  states the topic.
+- **The voice is active and the tense is present.** The sentence names the
+  actor: *the job writes the row*, not *the row is written*.
+- **A rule is an instruction.** *Put the product catalog in the repository.*
+  *Do not set `Domain=`.* A requirement uses *must*. A permission uses *can* or
+  *is permitted*. The banned words do not appear; `tools/check-doc-style
+  --help` lists them.
+- **A word has one meaning.** Some words are technical names, such as *tenant*,
+  *webhook* or *cursor*. Use a technical name as its standard defines it, and
+  do not vary it for style. A *client* is always a program that calls a server.
+  The team or organisation that is responsible for a product is its *owner*.
+  [The platform standard](standards/000-platform.md#terms) defines the terms
+  that the standards share. A sequence of nouns has at most three words.
+- **A full stop separates two ideas.** A dash does not join them. When a
+  sentence needs a dash, write two sentences.
+- **Use a table, a list, a code block or a diagram where it is clearer than
+  prose.**
 
-`tools/check-doc-style` measures the mechanical half in this repository's
-CI: sentence length, paragraph length, the banned words, and dashes in prose.
-The judgement half, one idea per sentence and one meaning per word, stays a
-review question.
+`tools/check-doc-style` measures what a tool can measure, in this repository's
+CI: sentence length, paragraph length, the banned words, and dashes in prose. A
+reviewer judges the rest: whether a sentence gives one idea, and whether a word
+has one meaning.
 
-## Non-compliance is tracked where the code is
+## Adopting the Standards in a Repository
 
-This repository holds the standard. **It does not hold the list of who is
-failing it.** Gaps in the standards or the catalog are issues here. A
-repository that does not yet comply has work in its own tracker, against its
-own code. Recording it here turns the standard into a scoreboard and puts a
-client repository's shortcomings in a repository it will never own.
+Any repository can adopt these standards. A gate applies to a repository only
+when that repository's own CI runs it.
 
-One place names a repository: **a checker allow-list, where the entry names a
-waived rule.** A gate has to know what it is letting through. Each entry
-states the gap it represents, and the target state for every list is empty.
+**A repository that already breaks some rules can adopt them gradually.**
+Several shared CI jobs have an input named `warn_only`. The job then reports
+each violation, and the change can still merge. The repository removes the
+input when it has corrected the violations.
 
-**A checker never holds a list of who is subject to it**. The gates run inside
-each repository's own CI, so calling a gate is what subjects a repository to
-it. Where a repository has standing debt it declares the window itself,
-through a job input in its own `ci.yml`.
+**A repository tracks its own compliance.** This repository does not record who
+uses the standards or which rules they break. If a standard or a shared CI job
+is wrong or incomplete, open an issue here.
 
-## The standards
+## The Standards
 
-Every standard here is binding. Consult the relevant one before any change it
-governs, in any repository. The ledger says how each rule is held. The
-[standards site](https://standards.aurumalpha.com/) counts each
-standard's rules by tier from the ledger, so no column here repeats it.
+Every standard here is binding in a repository that adopts it. Read the
+relevant standard before you make a change that it governs. The enforcement
+table states how each rule is enforced. The [standards
+site](https://standards.aurumalpha.com/) counts each standard's rules by
+enforcement level from that table, so the index below does not repeat the
+counts.
 
-**Each document has a number, and the number is its address.** It is stable for
-the document's life, never reused and never reassigned. An address that moves
-is worse than none, because every citation that used it now points somewhere
-else silently. Numbers are spaced by ten so a document can be inserted where
-the reading order wants it. Otherwise a new standard takes the next free slot.
-`000` is where to start. `999` is the ledger, last because it indexes
-everything above it.
+**Each document has a number, and the number is its address.** The number never
+changes during the document's life. It is never reused or given to another
+document. If a number moved, every citation of it would point to the wrong
+document, and nothing would report the error.
 
-`AGENTS.md` carries no number. Cursor, Claude Code and `check-agent-docs` all
-address it by name at the repository root, which is an address already.
+Numbers are spaced by ten, so that a document can be inserted where it belongs
+in the reading order. Otherwise a new standard takes the next free number.
+Start with `000`. The last document is `999`, the enforcement table, because it
+covers all the others.
 
-**Every rule has a short id**, and the **Prefix** column is the map. The CI
-standard's principles are bare numbers, and each other standard carries a
-mnemonic prefix. The id names a section in the standard's own document, which
-holds the rule and its reasoning. It also names a row in the ledger, which
-holds the mechanism that enforces it and the tier it actually holds. Document
-number plus rule id is a full citation. `060 AU5` names one rule in one
-document, and still will after ten more standards land.
+`AGENTS.md` has no number. Cursor, Claude Code and `check-agent-docs` find it
+by its name at the root of the repository, so its name is its address.
 
-**Every ledger row has an id too, unique in the ledger.** The first row of a
-rule carries the rule's id. A further clause of that rule takes the id and a
-letter, starting at `b`: `18b`. A row with no numbered rule in its document
-takes the standard's prefix, a full stop and a number: `AU.2`. In the CI
-standard that prefix is `CI`. A row id is never reused and never moves.
+**Every rule has a short id.** The **Prefix** column of the index shows the
+letters that start each standard's ids. The principles of the CI standard are
+the exception, and their ids are plain numbers. A rule id identifies two
+things:
+
+- The section of the standard that states the rule and its reason.
+- The row of the enforcement table that states what enforces the rule, and at
+  which enforcement level.
+
+A document number and a rule id together form a complete citation. For example,
+`060 AU5` identifies one rule in one document. It remains correct when more
+standards are added.
+
+**Every row of the enforcement table has an id that is unique in the table.**
+The first row of a rule has the rule's id. A further row for the same rule adds
+a letter to that id, starting at `b`: `18b`. Some rows have no numbered rule in
+their document. Such a row has the standard's prefix, a full stop and a number:
+`AU.2`. In the CI standard, that prefix is `CI`.
+
+A row id never changes and is never reused.
 
 | # | Prefix | Document | Covers |
 |---|---|---|---|
-| `000` | PC | [`000-platform.md`](standards/000-platform.md) | The platform contract: application-layer opinions as protocols and interface specs, never tools |
-| `010` | CI | [`010-ci.md`](standards/010-ci.md) | Pipeline doctrine, the shared job catalog, build/release/publish |
-| `015` | DC | [`015-commands.md`](standards/015-commands.md) | Developer commands: one name per capability, each script's body the invocation its gate runs |
-| `016` | LD | [`016-local-development.md`](standards/016-local-development.md) | Local development: the listen port from the environment, host bindings in one aligned block, the development image |
-| `020` | IP | [`020-identifiers.md`](standards/020-identifiers.md) | Identifiers and primitive representations: public vs internal ids, the format table, idempotency keys, timestamps, money |
-| `025` | SD | [`025-structured-data.md`](standards/025-structured-data.md) | Structured data: SQL, migrations as ordered `.sql` files, isolation by enumeration, one database per service |
-| `026` | BS | [`026-blob-storage.md`](standards/026-blob-storage.md) | Blob storage: the S3 API behind a boundary module, the object reference as truth, reads served by the service |
-| `027` | DS | [`027-json-document-storage.md`](standards/027-json-document-storage.md) | JSON document storage: the relational JSON column first, a document database by declaration, the envelope |
-| `028` | BR | [`028-backup-and-recovery.md`](standards/028-backup-and-recovery.md) | Backup and recovery: a recovery declaration per store, three credentials, the drill, the erasure ledger |
-| `030` | SC | [`030-service.md`](standards/030-service.md) | The service contract: health and readiness, structured logging, configuration, graceful shutdown, runtime provenance |
-| `032` | SE | [`032-secrets.md`](standards/032-secrets.md) | Secrets: delivered by the platform as environment or files, declared with an owner and an age, never in the repository |
-| `035` | WK | [`035-workers.md`](standards/035-workers.md) | Workers: the pool and the one-shot, images cut on closure, the seven-verb runner contract |
-| `038` | FF | [`038-feature-flags.md`](standards/038-feature-flags.md) | Feature flags: OpenFeature, a declared flag with a kind and a lifetime, never an authorization input |
-| `040` | OC | [`040-observability.md`](standards/040-observability.md) | Observability transport and context propagation: W3C trace context, the id vocabulary, OTLP |
-| `045` | PF | [`045-performance.md`](standards/045-performance.md) | Performance over time: production telemetry as the record, benchmarks on a quiet runner against committed baselines, e2e ceilings, profilers for diagnosis only |
-| `050` | HA | [`050-http.md`](standards/050-http.md) | Service interfaces: protocol selection (HTTP, gRPC, SSE, WebSocket), OpenAPI, RFC 9457 errors, the three forms of pagination and when each fits, versioning, idempotency, backpressure, snake_case wire naming, immutable error codes, what a saved record lacks |
-| `055` | AM | [`055-messaging.md`](standards/055-messaging.md) | Async messaging: CloudEvents 1.0 as the envelope, at-least-once with inbox and outbox, workers not timers, Standard Webhooks signing in and out |
-| `057` | JB | [`057-jobs.md`](standards/057-jobs.md) | Jobs: the unit of work, its key, three duplicate policies, the declaration, the run record |
-| `058` | NF | [`058-notifications.md`](standards/058-notifications.md) | Notifications: the record as truth, a three-job pipeline, consent per category per channel, the security floor |
-| `060` | AU | [`060-auth.md`](standards/060-auth.md) | Authentication: the identity tier, the verified access token, identity linkage, provisioning, sessions, deployment topologies, who masters which identity field |
-| `065` | MC | [`065-mcp.md`](standards/065-mcp.md) | MCP endpoints: a tool is a route dispatched in process, the person's own token, RFC 9728 discovery, off until configured, every route a tool or a named exclusion |
-| `070` | RB | [`070-rbac.md`](standards/070-rbac.md) | Authorization: the permission and role model, scope containment, the check operation, the route guard, and the decision and guard corpora |
-| `075` | BL | [`075-billing.md`](standards/075-billing.md) | Billing: the catalog as a file, the subscription as a ledger projection, four kinds of entitlement, the check |
-| `080` | AE | [`080-audit.md`](standards/080-audit.md) | Audit events: the record of consequential acts — actor separate from target, the action string is the permission string, the decision block, the floor of what must emit, produced by the service only, immutable by default, one retention operation, redaction as a rare exception |
-| `082` | DR | [`082-data-subject-rights.md`](standards/082-data-subject-rights.md) | Data subject rights: the personal-data inventory, export and erasure as requests, three treatments, the legal hold |
-| `085` | SB | [`085-security-baseline.md`](standards/085-security-baseline.md) | Security baseline: digest-pinned images, three scans, response headers, TLS, rate limits, input bounds, SBOM |
-| `090` | WC | [`090-web-client.md`](standards/090-web-client.md) | The web client: what a browser may hold as a credential, runtime configuration, the API client module, presentation and i18n, frontend error reporting, design-system tokens, errors read by code and never by their words, a missing value named before a save |
-| `091` | WE | [`091-web-estate.md`](standards/091-web-estate.md) | The web estate: three surface classes, the host convention, the front door as a built directory, the four seams |
-| `092` | TH | [`092-tenant-hostnames.md`](standards/092-tenant-hostnames.md) | Tenant hostnames: a tenant as an authentication boundary, host-only cookies, the custom-domain state machine |
-| `999` | — | [`999-enforcement.md`](standards/999-enforcement.md) | The ledger: every rule, its gate, its tier |
-| — | A | [`AGENTS.md`](AGENTS.md) | How coding agents work in an Aurum Alpha repository: one guidance source, the work queue, the approval gate |
+| `000` | PC | [`000-platform.md`](standards/000-platform.md) | The platform: each shared capability as a protocol or an interface specification, never a tool; the shared terms |
+| `010` | CI | [`010-ci.md`](standards/010-ci.md) | CI: how a repository builds, tests, versions and publishes, and the shared CI jobs |
+| `015` | DC | [`015-commands.md`](standards/015-commands.md) | Developer commands: one name for each command, and the same command locally and in CI |
+| `016` | LD | [`016-local-development.md`](standards/016-local-development.md) | Local development: the listen port from the environment, one block of host ports for each repository, the development image |
+| `020` | IP | [`020-identifiers.md`](standards/020-identifiers.md) | Identifiers and common value formats: public and internal ids, idempotency keys, timestamps, money |
+| `025` | SD | [`025-structured-data.md`](standards/025-structured-data.md) | Structured data: SQL, migrations as ordered `.sql` files, isolation between tenants and at every other declared level, one database for each service |
+| `026` | BS | [`026-blob-storage.md`](standards/026-blob-storage.md) | Blob storage: the S3 API behind one module, the database reference as the authority, reads served by the service |
+| `027` | DS | [`027-json-document-storage.md`](standards/027-json-document-storage.md) | JSON document storage: a JSON column in a relational database by default, a document database when a declaration justifies it |
+| `028` | BR | [`028-backup-and-recovery.md`](standards/028-backup-and-recovery.md) | Backup and recovery: a recovery declaration for each store, three separate credentials, tested restores, erasures that survive a restore |
+| `030` | SC | [`030-service.md`](standards/030-service.md) | How a running service behaves: health and readiness, structured logs, configuration, graceful shutdown, build information |
+| `032` | SE | [`032-secrets.md`](standards/032-secrets.md) | Secrets: delivered as environment variables or files, declared with an owner and an age, never stored in the repository |
+| `035` | WK | [`035-workers.md`](standards/035-workers.md) | Workers: the pool and the one-shot, how images are divided, the seven operations of a runner |
+| `038` | FF | [`038-feature-flags.md`](standards/038-feature-flags.md) | Feature flags: OpenFeature, a declared kind and lifetime for each flag, never used for authorization |
+| `040` | OC | [`040-observability.md`](standards/040-observability.md) | Observability: W3C trace context, the shared id fields, telemetry over OTLP |
+| `045` | PF | [`045-performance.md`](standards/045-performance.md) | Performance over time: production telemetry as the record, benchmarks against committed baselines, time limits for named requests in end-to-end tests, profilers for diagnosis only |
+| `050` | HA | [`050-http.md`](standards/050-http.md) | Service interfaces: the choice of protocol (HTTP, gRPC, SSE, WebSocket), OpenAPI, RFC 9457 errors, pagination, versioning, idempotency, retries, field names, error codes, missing required values |
+| `055` | AM | [`055-messaging.md`](standards/055-messaging.md) | Messaging: CloudEvents 1.0 as the envelope, delivery at least once, the inbox and the outbox, workers instead of timers, signed webhooks |
+| `057` | JB | [`057-jobs.md`](standards/057-jobs.md) | Jobs: the unit of work, its key, three policies for duplicates, the declaration, the record of each run |
+| `058` | NF | [`058-notifications.md`](standards/058-notifications.md) | Notifications: the record of each message, a pipeline of three jobs, consent for each category and channel, security messages that ignore preferences |
+| `060` | AU | [`060-auth.md`](standards/060-auth.md) | Authentication: the login proxy in front of the application, the verified access token, how a user is matched to an identity, provisioning, sessions, deployment topologies, which system owns each identity field |
+| `065` | MC | [`065-mcp.md`](standards/065-mcp.md) | MCP endpoints: each tool is an existing route, the person's own token, RFC 9728 discovery, disabled until configured, every route either a tool or a named exclusion |
+| `070` | RB | [`070-rbac.md`](standards/070-rbac.md) | Authorization: permissions and roles, scopes, the check operation, the route guard, the conformance test cases |
+| `075` | BL | [`075-billing.md`](standards/075-billing.md) | Billing: the product catalog as a file, the subscription derived from a ledger, four kinds of entitlement, the entitlement check |
+| `080` | AE | [`080-audit.md`](standards/080-audit.md) | Audit events: the fields of an event, the actions that must record one, immutable storage, retention, redaction as a rare exception |
+| `082` | DR | [`082-data-subject-rights.md`](standards/082-data-subject-rights.md) | Data subject rights: the inventory of personal data, export and erasure requests, three treatments, the legal hold |
+| `085` | SB | [`085-security-baseline.md`](standards/085-security-baseline.md) | Security baseline: images pinned by digest, three scans, response headers, TLS, rate limits, input limits, the software bill of materials |
+| `090` | WC | [`090-web-client.md`](standards/090-web-client.md) | The web client: browser credentials, runtime configuration, the API client module, presentation and translation, error reporting, design tokens, error codes, missing values |
+| `091` | WE | [`091-web-estate.md`](standards/091-web-estate.md) | The web estate: three classes of web surface, hostnames, the public site as static files, the four connections between surfaces |
+| `092` | TH | [`092-tenant-hostnames.md`](standards/092-tenant-hostnames.md) | Tenant hostnames: the tenant as an authentication boundary, cookies limited to one host, the life cycle of a custom domain |
+| `999` | — | [`999-enforcement.md`](standards/999-enforcement.md) | The enforcement table: every rule, what enforces it, and its enforcement level |
+| — | A | [`AGENTS.md`](AGENTS.md) | How coding agents work in a repository: one source of guidance, the work queue, approval |
 
-Standards still to be written are tracked as issues in this repository. The
-platform contract's capability roster names which capability is waiting on
-one. Each issue carries the reasoning it was raised with, so the document can
-be written from the argument rather than from memory. Each lands with the next
-free number and its own prefix.
+Standards that are not yet written are tracked as issues in this repository.
+The capability roster in `000` shows which capability is waiting for one. Each
+issue records the reasoning for the proposed standard, so the author writes the
+document from that reasoning and not from memory. Each new standard takes the
+next free number and its own prefix.
 
-## Acceptable solutions: the register of what satisfies a standard
+## Acceptable Solutions: What Satisfies a Standard
 
-A standard outlives the tools that satisfy it. Providers are renamed,
-packages stop being maintained, a protocol arrives and makes an adapter moot.
-**A standard that lists what to buy has put its most perishable sentence
-inside its most durable document**. Yet someone starting a capability has to
-pick something, and a standard that names nothing has handed back the
-arbitrary decision.
+A standard remains valid for longer than the tools that satisfy it. Vendors
+change their names, packages lose their maintainers, and new protocols replace
+old ones. A standard that listed products would be out of date after each of
+these changes. A team that builds a capability still has to choose a product,
+and a standard that names none does not help that team.
 
-So the perishable half lives under `solutions/`: **the acceptable solutions
-register**, one per standard that needs one, sharing that standard's number.
-[`solutions/038-feature-flags.md`](solutions/038-feature-flags.md) answers
-[`standards/038-feature-flags.md`](standards/038-feature-flags.md). The
-pattern is the building code's: the code states what a wall achieves, and a
-separate document names constructions deemed to satisfy it.
+These choices are therefore listed in separate documents under `solutions/`.
+Each document is called an *acceptable solutions* list. It names the solutions
+known to satisfy one standard, and it has the same number as that standard. A
+*solution* is a product, a library or an arrangement of tools. For example,
+[`solutions/038-feature-flags.md`](solutions/038-feature-flags.md) lists
+solutions that satisfy
+[`standards/038-feature-flags.md`](standards/038-feature-flags.md).
 
-A register names the routes known to satisfy one standard's rules and says
-which rule ids each route satisfies. It says which rules the route leaves for
-the repository to build anyway. Four rules:
+Building codes use the same arrangement. The code states what a wall must
+achieve, and a separate document lists constructions that achieve it.
 
-1. **A register never states a rule.** Delete the whole register, and every
-   rule must still stand, with every repository still able to comply.
-2. **Absence is not refusal.** An option the register does not name is
-   unexamined. A repository can take it by demonstrating compliance against
-   the standard's rules, and is then entered here. What is refused is refused
-   by a rule in the standard, and the register cites that rule.
-3. **A listing is a technical claim on a date, never an endorsement or a
-   purchase.** No prices, no contract terms, no vendor ranking. Commercial
-   terms perish faster than anything technical.
-4. **A register can name one default route**, argued, for a repository with
-   no reason to choose otherwise, and says what would change it.
+For each solution, the list gives the ids of the rules that the solution
+satisfies. It also names the rules that the repository must still implement
+itself. Four rules apply to a list:
 
-**A tool the standard dictates is part of the rule and stays in the
-standard**. A document pins a component where a rule is stated in that
-component's vocabulary, or where an enumeration in `contracts/` decides what
-is admitted. The test: **would naming something else be a violation, or a
-choice?** A violation stays in the standard.
+1. **A list never states a rule.** If a list were deleted, every rule would
+   still apply, and every repository could still follow it.
+2. **A solution that is not on the list is not refused.** Nobody has examined
+   it yet. A repository can use it after showing that it satisfies the
+   standard's rules, and the solution is then added to the list. Only a rule in
+   the standard refuses a solution, and the list cites that rule.
+3. **An entry is a technical claim on a date.** It is never an endorsement or a
+   purchase. A list contains no prices, no contract terms and no ranking of
+   vendors. Commercial terms become out of date faster than technical facts.
+4. **A list can name one default solution, with the argument for it.** The
+   default is for a repository that has no reason to choose another. The list
+   also states what would change the default.
 
-Registers in existence today: `032`, `035`, `038`, `060`, `075`, `091`. A
-standard with no register has not been surveyed yet, or closes the choice
-itself in `contracts/`. A register is vendored at handover like a standard.
+**A tool that a standard requires is part of the rule, and the standard names
+it.** A document names a specific component in two cases. Either the rule is
+stated in that component's vocabulary, or a list in `contracts/` states which
+components are permitted. One question decides where a tool belongs. **Would
+using something else be a violation, or a choice?** When it would be a
+violation, the standard names the tool.
 
-Adding one follows the standards path, shortened. Open an issue with the
-argument. Write `solutions/<number>-<slug>.md` against the rule ids it claims
-to satisfy. Add the number to the list above.
+Lists exist today for these standards: `032`, `035`, `038`, `060`, `075`,
+`091`. A standard without a list has not been examined yet, or its permitted
+components are stated in `contracts/`. At handover, a list is copied into the
+repository, as a standard is.
 
-## What is here
+To add a list, follow a shorter form of the steps for a standard. Open an issue
+with the argument. Write `solutions/<number>-<slug>.md`, and cite the id of
+each rule that a solution satisfies. Add the number to the paragraph above.
 
-- `standards/`: the numbered documents above.
-- `solutions/`: the acceptable solutions registers. Per standard, what is
-  known to satisfy its rules.
-- `designs/`: how the fleet builds a shared function across repositories,
-  above all in the platform modules. A design is the plan until it is built,
-  then it describes the code. [`designs/README.md`](designs/README.md) says
-  what each one carries.
-- `contracts/`: the artifacts behind the application-layer standards. JSON
-  Schemas and conformance corpora, one directory per capability.
-- `.github/workflows/job-*.yml`: the shared job catalog. One reusable workflow
-  per capability, consumed by every repository that has that capability.
-- `site/`: the standards site. It renders these documents and the state of
-  every rule from the model `tools/render-standards-model` derives.
-  [`designs/999-standards-site.md`](designs/999-standards-site.md) says how
-  it is built.
-- `tools/check-*`: the conformance checkers. Each runs both inside a
-  repository's own CI and as a portfolio-wide sweep, from one source.
-- `config/`, `setup/`: shared configuration and composite actions.
-- `dependency-versions.json`: the versions every adopting repository is held
-  to. It names the package manager, the dev/build toolchain, and the handful
-  of runtime packages that have converged. It also names the language
-  runtimes and the tags of converged third-party images. It names versions,
-  never repositories.
+## What This Repository Contains
 
-## Adding or changing a standard
+- `standards/`: the numbered documents in the index above.
+- `solutions/`: the acceptable solutions lists.
+- `designs/`: how a shared function is built across repositories, mainly in the
+  platform modules. A design is the plan until the function is built, and it
+  then describes the code. [`designs/README.md`](designs/README.md) states what
+  each design contains.
+- `contracts/`: the files behind the application standards, with one directory
+  for each capability. They are JSON Schemas and conformance test cases.
+- `.github/workflows/job-*.yml`: the shared CI jobs. Each build, test or
+  publishing task has one reusable workflow, and every repository that needs
+  the task calls it.
+- `site/`: the standards site. It shows these documents and the state of every
+  rule, from the model that `tools/render-standards-model` creates.
+  [`designs/999-standards-site.md`](designs/999-standards-site.md) describes
+  how it is built.
+- `tools/check-*`: the conformance checkers. The same program runs in CI and on
+  an engineer's own computer.
+- `config/`, `setup/`: shared configuration and composite actions. A *composite
+  action* is a reusable group of steps in a GitHub Actions workflow.
+- `dependency-versions.json`: the versions that every adopting repository must
+  use. It names the package manager, the development and build tools, and the
+  few runtime packages that every repository has agreed on. It also names the
+  language runtimes and the tags of shared third-party images. It names
+  versions, never repositories.
 
-1. **Open an issue first**, stating the rule and the reasoning. A standard
-   arriving as a finished document with no argument attached is a preference
-   with formatting.
-2. **Write the document under `standards/`**, at the next free number. State
-   the rule, the reasoning, and what compliance looks like to a reader outside
-   this repo.
-3. **Register every rule in the ledger**, at the tier it actually holds today
-   and with the gate it is getting.
-4. **Add the row to the index above.**
+## Adding or Changing a Standard
 
-Changing an existing rule follows the same path. The document states the new
-rule and its reason. Where the old rule was an alternative worth recording, it
-goes under Decisions with why it lost. The pull request holds the rest.
+1. **Open an issue first.** State the rule and the reason. A finished document
+   that arrives without a reason is only a preference.
+2. **Write the document under `standards/`.** Give it the next free number.
+   State the rule, the reason, and what compliance looks like to a reader
+   outside this repository.
+3. **Add a row for every rule to the enforcement table.** State its enforcement
+   level today and the gate that it will have.
+4. **Add the document to the index above.**
+
+A change to an existing rule follows the same steps. The document states the
+new rule and its reason. When the old rule is an alternative worth recording,
+the Decisions section states it and the reason that it was rejected. The pull
+request records everything else.

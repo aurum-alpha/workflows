@@ -37,7 +37,7 @@ const ledger = (document, extra = "") =>
   <section class="state">
     <h1>The standards and the state of every rule</h1>
     <p>
-      Each standard's rules by enforcement tier, measured from the{" "}
+      Each standard's rules by enforcement level, measured from the{" "}
       <a href={`${root}enforcement/`}>Enforcement page</a> at this commit. A rule that is
       review only has no gate yet. The table does not reduce a standard to one
       word, because the unenforced rule is the fact it exists to show.
@@ -49,7 +49,7 @@ const ledger = (document, extra = "") =>
           <th scope="col">Prefix</th>
           <th scope="col">Document</th>
           <th scope="col">Definition</th>
-          <th scope="col">Rows by tier</th>
+          <th scope="col">Rows by enforcement level</th>
           {TIERS.map((tier) => <th scope="col" class="num"><Badge {...tierMark(tier)}>{tier}</Badge></th>)}
           <th scope="col" class="num">Requirements, review only</th>
         </tr>

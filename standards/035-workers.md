@@ -1,6 +1,6 @@
-# Workers: the shape, packaging, and deployment of what runs jobs
+# Workers: The Form, Packaging, and Deployment of What Runs Jobs
 
-## Why this exists
+## Why This Exists
 
 Some work does not run inside a request, such as a nightly cleanup or a large
 import. That work must run somewhere, and where it runs is a packaging
@@ -29,121 +29,156 @@ The runner's behaviour comes from published standards:
   itself. It is an administrative process that runs once, from the same release
   as the long-running processes.
 
-## The rules
+## The Rules
 
-### WK1. There are two worker models, and the trigger picks one
+### WK1. A Worker Has Two Forms, and the Trigger Decides Which One Runs
 
 Kind: **trade-off**
 
-A worker takes one of two shapes:
+A worker takes one of two forms:
 
-1. **The pool**. A long-running process that consumes the service's queue and
-   runs one per-event job per message, scaled by replicas against the backlog.
-2. **The one-shot**. A short-running process that runs one job and exits with
-   the outcome as its exit code. It starts on a tick, at a deployment step, or
-   by an operator.
+1. **The pool.** The pool is a long-running process that consumes the service's
+   queue. It runs one per-event job for each message. A *per-event job* is a
+   job that a message triggers. The pool is scaled by adding replicas when the
+   backlog of waiting messages grows.
+2. **The one-shot.** The one-shot is a short-running process that runs one job
+   and exits. Its exit code states the outcome. It starts on a tick, at a
+   deployment step, or when an operator starts it.
 
-A stream of triggers, which is only ever a stream of messages, goes to the
-pool. A single invocation, which is a tick, a deployment step, or an operator,
-goes to a one-shot.
+The trigger decides which form runs the job. Only messages arrive as a stream,
+and a stream of triggers goes to the pool. A single invocation goes to a
+one-shot. A tick, a deployment step and an operator's command are each a single
+invocation.
 
-**The pool** connects to the service's transport (055 AM2) and dispatches
-each message to the per-event job the message's `type` routes to. Replica
-count scales it against the backlog. Its readiness is its connection to the
-transport. Its shutdown is 030 SC4. The pool is 055 AM6's worker, named here
-for what it runs.
+**The pool** connects to the service's transport
+([`055-messaging.md`](055-messaging.md) AM2). Each message has a `type`, and
+the pool sends the message to the per-event job for that `type`. The number of
+replicas is set from the size of the backlog.
 
-**The outbox relay is a job the pool runs, never the server**. Under 055 AM4,
-a producer writes its event to an outbox table inside the state change's
-transaction. A relay publishes it to the transport afterwards. That relay is
-a per-event job, `outbox.relay`, serial per key. It is idempotent because
-AM3's inbox downstream absorbs a double publish.
+The pool is ready when it is connected to the transport. It shuts down as the
+service standard requires ([`030-service.md`](030-service.md) SC4). The pool is
+the worker that 055 AM6 requires. This standard calls it a pool to describe
+what it runs.
 
-It has the service's dependency closure, the service's credential, and the
-service's configuration, so under WK2 it shares the service's pool image. The
-outbox table is a second source the pool drains beside the transport's queue.
-A service with an outbox needs no deployable it did not already have. A relay
-built from another repository, including one reading the change stream, is
-ruled out by WK2's one-repository rule.
+**The outbox relay is a job that the pool runs, and the server never runs it.**
+055 AM4 describes an *outbox*. The producer writes its event to this table in
+the same transaction as the change of state. Afterwards, a *relay* reads the
+table and publishes the event to the transport.
 
-When the transport is the queue table in the service's own database, the
-outbox and the queue are the same row (055 AM4). There is nothing to
-relay. A relay thread in the server is refused (055 AM6).
+The relay is a per-event job named `outbox.relay`. It processes the events of
+one key serially, which means one at a time. If the relay publishes an event
+twice, the inbox of the receiving consumer absorbs the duplicate (055 AM3). The
+relay is therefore idempotent.
 
-**The one-shot** starts and constructs the invocation for one job from its
-arguments (WK4). It runs that job, writes the run record around it, maps the
-outcome to an exit code, and exits. The runner (WK5) starts it on a tick, the
-deployment starts it at a deployment step, or an operator starts it. The
-migrate step of 025 SD3 is a one-shot.
+The relay has the service's dependency closure, credential and configuration.
+The *dependency closure* is the complete set of packages that the code needs.
+Under WK2, the relay therefore shares the service's pool image. The outbox
+table is a second source that the pool empties, beside the transport's queue. A
+service with an outbox therefore does not need an additional deployable
+artifact.
 
-**Three shapes are refused by name**. The timer loop is a scheduler fused
-with a job. The worker inside the server is what 055 AM6 already refuses.
-Work in the boot path runs once per replica rather than once, for the reason
-025 SD3 refuses migrate-at-boot.
+A relay that is built from another repository is not permitted, because WK2
+requires one repository. The same applies when such a relay reads the
+database's change stream.
 
-### WK2. A worker is packaged as the platform packages everything, and a job is not an image
+Sometimes the transport is a queue table in the service's own database. The
+outbox and the queue are then the same row (055 AM4), so no relay is necessary.
+A relay thread in the server is not permitted (055 AM6).
+
+**The one-shot** builds the invocation for one job from its arguments (WK4). It
+opens the run record, runs that job, and closes the record. It then maps the
+outcome to an exit code and exits. The runner (WK5) starts a one-shot on a
+tick. The deployment starts it at a deployment step, or an operator starts it.
+The migrate step of the structured data standard
+([`025-structured-data.md`](025-structured-data.md) SD3) is a one-shot.
+
+**Three other forms are not permitted:**
+
+- **The timer loop.** It combines a scheduler and a job in one process.
+- **The worker inside the server.** 055 AM6 already forbids it.
+- **Work that runs when a server starts.** That work runs once for each
+  replica, and not once in total. For the same reason, 025 SD3 does not permit
+  a migration to run when a server starts.
+
+### WK2. A Worker Is Packaged as the Platform Packages Everything, and a Job Is Not an Image
 
 Kind: **convention**
 
-A worker is a container image, built in the same build run as the service, at
-the repository's version. It is built under [`010-ci.md`](010-ci.md)'s
-Principles 7 and 15. That means built once per run, versioned as the
-repository, and tested beside every other artifact of that run. The job it runs is code under 057's
-contract, and is packaged only by being inside a worker.
+A worker is a container image. It is built in the same build run as the
+service, and it has the version of the repository. Principles 7 and 15 of the
+CI standard ([`010-ci.md`](010-ci.md)) apply to it. The image is therefore
+built once in each run, has the repository's version, and is tested together
+with every other artifact of that run.
 
-**Which jobs share a worker image is decided by the three criteria of
-[`010-ci.md`](010-ci.md) Principle 15**: the dependency closure, the
-credential, and the configuration surface. Where all three are the same, jobs
-share an image; where one differs, the image splits. Applied to workers:
+The job that the worker runs is code, and [`057-jobs.md`](057-jobs.md) states
+its contract. A job is packaged only by being inside a worker.
 
-- The **migrate step** is a subcommand of the service image, or an image of
-  its own, `<service>-migrate`. 025 SD3 says when each one fits. Either way it runs under the migration credential, which
-  no other job is permitted to hold.
-- The **recovery image**, `<service>-recovery`, stands alone: it alone holds
-  the restore credential ([`028-backup-and-recovery.md`](028-backup-and-recovery.md)
-  BR3).
-- A service's **ordinary one-shot jobs** run against the service's data with
-  the service's runtime credential and the service's dependency closure. They
-  share one one-shot image, `<service>-jobs`, and an argument selects the
-  job. This is not the multi-entrypoint image this platform refuses. That
-  image mixes a server, a consumer, and a migrator: three process shapes with
-  three closures and three scaling profiles. A one-shot image has one shape,
-  one closure, one credential, and no replica count.
-- A one-shot job with a **dependency of its own** gets its own image, because
-  its closure differs. Such a dependency is a rendering engine, a large
-  model, or a driver the rest of the service does not carry.
-- The **pool**, `<service>-pool`, is one image per queue, and WK3 says there is
-  one queue by default.
+**Three criteria decide which jobs share a worker image.**
+[`010-ci.md`](010-ci.md) Principle 15 defines them. They are the dependency
+closure, the credential and the configuration surface. The *configuration
+surface* is the set of values that a process reads.
 
-A service lives in exactly one repository (025 SD13). Each service in a
-shared repository therefore gets its own pool, jobs and migrate images, built
-in the same run at the same version. No image gets a credential to another
-service's state.
+When all three are the same, jobs share an image. When one differs, the jobs
+are in separate images. The criteria have these results for workers:
 
-**Where a runtime cannot run a separate image**, the one-shot is a command in
-the server image, run to completion by the runner. It has the same interface
-and exit codes as any one-shot. It is never a request handler and never the
-boot path. The repository records in its own decisions that it uses this
-form. The alternative is a standard a legacy runtime cannot adopt, which is a
-standard ignored there. The migrate step needs no such record: 025 SD3 admits
-the server image for it on any runtime.
+- **The migrate step** is a subcommand of the service image, or an image of its
+  own, `<service>-migrate`. 025 SD3 states when each option fits. In both cases
+  it runs with the migration credential, and no other job is permitted to have
+  that credential.
+- **The recovery image**, `<service>-recovery`, is always separate. It is the
+  only image that has the restore credential
+  ([`028-backup-and-recovery.md`](028-backup-and-recovery.md) BR3).
+- **The ordinary one-shot jobs** of a service share one one-shot image,
+  `<service>-jobs`. An argument selects the job. These jobs use the service's
+  data, its runtime credential and its dependency closure.
+- **A one-shot job with a dependency of its own** has its own image, because
+  its dependency closure differs. Examples of such a dependency are a rendering
+  engine, a large model, or a driver that the rest of the service does not
+  include.
+- **The pool**, `<service>-pool`, is one image for each queue. WK3 states that
+  a service has one queue by default.
 
-### WK3. One pool per service by default; partitioning is a measured optimisation
+The shared one-shot image is different from the image with several entry points
+that these standards do not permit. That image combines a server, a consumer
+and a migrator. These are three forms of process, with three dependency
+closures and three ways of scaling. A one-shot image has one form of process,
+one dependency closure and one credential. It has no number of replicas.
+
+A service is stored in exactly one repository (025 SD13). When several services
+share a repository, each service therefore has its own pool, jobs and migrate
+images. They are built in the same run, at the same version. No image receives
+a credential to another service's state.
+
+**Some runtimes cannot run a separate image.** The one-shot is then a command
+in the server image, and the runner runs it to completion. It has the same
+interface and the same exit codes as any other one-shot. It is never a request
+handler, and it never runs as part of the server's start.
+
+The repository records in its own decisions that it uses this form. Without
+this option, a legacy runtime could not adopt the standard, and the standard
+would be ignored there. The migrate step does not need such a record, because
+025 SD3 permits it in the server image on any runtime.
+
+### WK3. One Pool per Service by Default; Partitioning Is a Measured Optimisation
 
 Kind: **trade-off**
 
-The dimension a pool scales on is the workload: messages arriving, time per
-message, backlog depth. The answer to a backlog is replicas. A service
-therefore has one pool image, draining its queue and, where the transport is
-external, its outbox.
+A pool is scaled according to its workload. The workload consists of the number
+of messages that arrive, the time that each message takes, and the size of the
+backlog. When a backlog grows, the solution is more replicas. A service
+therefore has one pool image. The pool empties the service's queue and, when
+the transport is external, the service's outbox.
 
-The exception is a service that has measured two workloads on that queue with
-scaling properties that fight each other. That is a slow job starving a fast
-one, or a burst of one type delaying every other. Then it partitions. It
-moves the job to its own queue and its own pool by changing the job's
-declaration, and records why in its own decisions.
+One exception applies. A service can measure two workloads on its queue and
+find that their scaling needs conflict. The needs conflict when a slow job
+prevents a fast job from running. They also conflict when a burst of one type
+of message delays every other type.
 
-### WK4. The one-shot's interface is one command, and it constructs the invocation
+The service then partitions the work. It changes the job's declaration, which
+moves the job to its own queue and its own pool. It records the reason in its
+own decisions.
+
+### WK4. The One-Shot's Interface Is One Command, and It Constructs the Invocation
 
 Kind: **convention**
 
@@ -152,142 +187,190 @@ docker run --env-file <env> <service>-jobs:<version> <job.name> [--at <tick>] [-
 docker run --env-file <env> <service>:<version> migrate
 ```
 
-The one-shot reads the job's declaration (057 JB3) and refuses to run a job
-that has none. It validates the arguments against the job's `args_schema`,
-and builds the invocation (057 JB1). The invocation is a UUIDv7 `id`, the
-service as `source`, the trigger kind, the `time`, a `traceparent`, and the
-job key. The `traceparent` is one it starts or is handed in the environment.
-The job key is derived by the trigger's rule.
+The one-shot reads the job's declaration (057 JB3), and it refuses to run a job
+that has none. It validates the arguments against the job's `args_schema`. It
+then builds the *invocation* (057 JB1), which is the input that describes this
+run. The invocation contains these values:
 
-For a tick the key is the job name and `--at`. The runner supplies `--at`
-from the schedule, and it is what makes two firings of one tick one run. For
-a deployment the key is the job name and the release version. For an operator
-it is `--key` if given. Otherwise the one-shot mints and prints the key, so
-the operator can rerun the same work or deliberately start new work.
+- An `id`, which is a UUIDv7.
+- The service, as the `source`.
+- The kind of trigger.
+- The `time`.
+- A `traceparent`. The one-shot starts a new trace, or it receives the value in
+  its environment.
+- The job key, which identifies the work. The rule for the trigger states how
+  to derive it.
 
-It then opens the run record, runs the job, closes the record with the
-outcome, and exits. The outcome maps to an exit code, fixed by
-[`exit-codes.json`](../contracts/workers/exit-codes.json):
+The job key depends on the trigger:
+
+- **For a tick**, the key is the job name and the value of `--at`. The runner
+  supplies `--at` from the schedule. If the runner starts one tick twice, both
+  starts therefore have the same key and count as one run.
+- **For a deployment**, the key is the job name and the release version.
+- **For an operator**, the key is the value of `--key`, if the operator gives
+  one. Otherwise the one-shot creates a key and prints it. The operator can
+  then run the same work again, or deliberately start new work.
+
+The one-shot then opens the run record, runs the job, closes the record with
+the outcome, and exits. The file
+[`exit-codes.json`](../contracts/workers/exit-codes.json) states the exit code
+for each outcome:
 
 | Exit | Outcome or condition | Why this code |
 |---|---|---|
-| `0` | `succeeded`, `skipped` | The work is done or is being done by another run. A deployment waiting on a blocking job proceeds. |
-| `1` | `failed` | The conventional general failure. A deployment stops. |
-| `2` | `unknown` | Distinct from failure because the response is different: reconcile, do not rerun blindly. |
-| `3` | `expired` | Distinct because the response is a decision about the work's meaning, not a retry. |
-| `64` | bad arguments or unknown job | `EX_USAGE` from `sysexits.h`, which shells and runners already know. |
-| `78` | missing or invalid configuration | `EX_CONFIG`, the same condition 030 SC3 makes a server refuse to serve on. |
+| `0` | `succeeded`, `skipped` | The work is complete, or another run is doing it. A deployment that waits for a blocking job continues. |
+| `1` | `failed` | This is the conventional code for a general failure. A deployment stops. |
+| `2` | `unknown` | The code differs from the code for a failure because the response is different. Reconcile the work, and do not run it again without checking. |
+| `3` | `expired` | The code is separate because the response is a decision about what the work means. The response is not a retry. |
+| `64` | bad arguments or unknown job | This is `EX_USAGE` from `sysexits.h`. Shells and runners already recognise it. |
+| `78` | missing or invalid configuration | This is `EX_CONFIG`. In the same condition, 030 SC3 requires a server to refuse to serve. |
 
-It never daemonises and never sleeps for a next tick.
+The one-shot never continues to run in the background, and it never waits for a
+next tick.
 
-**Very long work has two admitted shapes, and the invoker decides**. When a
-deployment must wait for the work, the job is a one-shot and blocks. An exit
-code is the only outcome a pipeline can wait on. When the work is
-operational and large, a backfill over a large table, it is written as a
-self-continuing per-event job under 057 JB10. That job processes a batch,
-checkpoints, produces the message for the next batch, and lets the pool carry
-it. So a replica dying costs one batch rather than the run.
+**Very long work can take one of two forms, and whoever starts the work
+decides.**
 
-### WK5. The runner is the platform's, and it satisfies seven verbs
+- **A one-shot that blocks.** Use it when a deployment must wait for the work.
+  An exit code is the only outcome that a pipeline can wait for.
+- **A per-event job that continues itself**, under 057 JB10. Use it when the
+  work is operational and large, such as a backfill over a large table.
+
+The second form runs in batches. The job processes one batch and records a
+checkpoint. It then produces the message for the next batch, and the pool runs
+that batch. If a replica stops unexpectedly, only one batch is lost, and not
+the whole run.
+
+### WK5. The Runtime Supplies the Runner, and the Runner Satisfies Seven Verbs
 
 Kind: **convention**
 
-Something has to start a one-shot on a tick. This standard names no runner and
-builds none: building one would be building a worse CronJob and owning it. It
-states what the runner must do, in
-[`runner-contract.json`](../contracts/workers/runner-contract.json). The
-seven verbs:
+When a tick is due, a component has to start the one-shot. That component is
+the *runner*, and the runtime includes it. This standard does not name a
+runner, and the platform does not build one. A runner built here would be a
+less capable copy of the Kubernetes CronJob, and somebody would have to
+maintain it.
 
-1. **Run an image**, or a command in one, to completion with args and
-   environment, and expose the exit code.
-2. **Deliver `SIGTERM`** and wait the declared grace before `SIGKILL`.
+Instead, the standard states what the runner must do. The file
+[`runner-contract.json`](../contracts/workers/runner-contract.json) contains
+the same statement as data. The contract has seven *verbs*, which are the
+operations that a runner must perform:
+
+1. **Run an image**, or a command in an image, to completion with the given
+   arguments and environment. Expose the exit code.
+2. **Deliver `SIGTERM`**, and wait for the declared grace period before
+   `SIGKILL`.
 3. **Enforce the declared deadline.**
-4. **Fire a five-field cron schedule in UTC**, passing the tick as `--at`.
+4. **Start a job on a five-field cron schedule in UTC**, and pass the tick as
+   `--at`.
 5. **Never start a second run of one schedule** while one is running.
-6. **Never retry a failed run.** The next tick is the retry. A retry policy on
-   top of a schedule produces two runs competing for one lock.
-7. **Handle a missed tick by the declared policy**: run late within the
-   window, or skip.
+6. **Never retry a failed run.** The next tick is the retry. If the runner also
+   retried, two runs would compete for one lock.
+7. **Handle a missed tick by the declared policy.** The policy is to run late
+   within the window, or to skip the tick.
 
-A runtime satisfies the contract or it does not, and a repository is
-conformant on any that does. **Which components satisfy which verb, and by
-which setting, is
-[`solutions/035-workers.md`](../solutions/035-workers.md)**. A runtime
-missing a verb is not a runner.
+A runtime satisfies the contract only when its runner satisfies every verb. A
+runtime without one of the verbs does not count as a runner. A repository
+conforms on any runtime that satisfies the contract. **The list of components
+that satisfy each verb, with the necessary settings, is
+[`solutions/035-workers.md`](../solutions/035-workers.md).**
 
-Two of those verbs duplicate guarantees the job already carries. The runner
-forbids overlap, and 057 JB6 locks in the job. The runner does not retry, and
-057 JB8 catches a job whose every tick fails. The runner's settings are
-configuration anyone can change without reading a declaration; the job's
-guarantees ship in tested code, and only those are counted.
+Two of the verbs repeat guarantees that the job already has:
 
-### WK6. The declaration is rendered to the runner at deployment, and the rendered form is an artifact
+- The runner forbids overlapping runs, and the job also takes a lock (057 JB6).
+- The runner does not retry, and 057 JB8 detects a job that fails at every
+  tick.
 
-Kind: **convention**
+The settings of a runner are configuration, and anyone can change them without
+reading the declaration. The guarantees of the job are part of tested code.
+This standard therefore relies only on the guarantees of the job.
 
-The schedule, deadline, grace, and missed-tick policy live in the job's
-declaration (057 JB3), in the repository, once. At deployment, a platform tool
-renders every periodic job's declaration into the runner's native form for
-the target runtime. That form is a CronJob manifest, a timer and service unit
-pair, or a scheduler rule. The rendered form is an artifact of the release,
-versioned with the image it starts, and never edited by hand. A change to a
-schedule is a change to the declaration, reviewed as code, and the render
-follows. That is 010-ci's Principle 1, one source of truth per pin.
-
-The deployment pipeline and the operator are the other two triggers and need
-no rendering. The pipeline runs the deployment-step jobs in declared order,
-the migrate image first, blocking on each exit code. The operator runs WK4's
-command.
-
-### WK7. A worker exposes what scales it and what stops it
+### WK6. The Declaration Is Rendered to the Runner at Deployment, and the Rendered Form Is an Artifact
 
 Kind: **convention**
 
-A pool exposes, in the 040 shape, the depth of its queue and the age of its
-oldest unacknowledged message. Those two numbers are what a replica count is
-tuned against and what an operator reads when a pool is behind. How a runtime
-turns them into replicas is the runtime's, recorded in the repository's own
-decisions. It exposes the 030 SC1 endpoints, with readiness meaning connected
-to the transport and able to receive.
+The job's declaration (057 JB3) states the schedule, the deadline, the grace
+period and the policy for a missed tick. It is stored once, in the repository.
+Each runner has its own configuration format, so the declaration must be
+converted for the runner that a deployment uses.
 
-A one-shot exposes nothing beyond its logs, its run record, and its exit
-code. It has no port, because it has no request to answer. Both carry
-`job.name` and `job.run_id` in every log line and the run's trace attributes.
-So a run is traceable from the worker's side and the job's side to the same
-span.
+At deployment, a platform tool converts the declaration of every periodic job
+into the native format of the target runtime. This conversion is called
+*rendering*. The rendered form is a CronJob manifest, a timer and service unit
+pair, or a scheduler rule.
 
-### WK8. A worker's configuration and credential are the least its jobs need
+The rendered form is an artifact of the release. It has the same version as the
+image that it starts, and nobody ever edits it by hand. To change a schedule,
+change the declaration. The change is reviewed as code, and the rendered form
+follows it. This is Principle 1 of [`010-ci.md`](010-ci.md), which requires one
+source of truth for each pin.
+
+The other two triggers are the deployment pipeline and the operator, and they
+need no rendering. The pipeline runs the jobs of the deployment step in their
+declared order, with the migrate image first. It waits for the exit code of
+each one. The operator runs the command in WK4.
+
+### WK7. A Worker Exposes What Scales It and What Stops It
+
+Kind: **convention**
+
+A pool exposes two measurements, in the format of the observability standard
+([`040-observability.md`](040-observability.md)). They are the depth of its
+queue and the age of its oldest unacknowledged message. The number of replicas
+is adjusted according to these two numbers. An operator also reads them when a
+pool falls behind. Each runtime has its own way to turn the numbers into
+replicas, and the repository records it in its own decisions.
+
+A pool also exposes the endpoints of 030 SC1. The pool is ready when it is
+connected to the transport and can receive messages.
+
+A one-shot exposes only its logs, its run record and its exit code. It has no
+port, because it answers no requests.
+
+Both forms include `job.name` and `job.run_id` in every log line and in the
+trace attributes of the run. A reader can therefore start from the worker or
+from the job and find the same span, which is one timed operation in a trace.
+
+### WK8. A Worker's Configuration and Credential Are the Least Its Jobs Need
 
 Kind: **requirement**
 
-Configuration is 030 SC3's. A worker's configuration surface is the union of
-what its jobs declare they need, which is one of the three things WK2 splits
-images on.
+A worker receives its configuration as 030 SC3 requires. Its configuration
+surface contains every value that at least one of its jobs declares, and
+nothing else. This surface is one of the three criteria that WK2 uses to
+separate images.
 
-The pool and the ordinary one-shot image carry the service's runtime
-credential. The migrate step is handed the migration credentials and no
-runtime credential, whichever image runs it. Those are the relational one and, where
-[`027-json-document-storage.md`](027-json-document-storage.md) admits a JSON
-document store, that store's declaration credential (027 DS7). The recovery
-image carries the restore credential and the runtime credential for its run
-record. No other image carries the restore credential
-([`028-backup-and-recovery.md`](028-backup-and-recovery.md) BR3). No worker
-image carries a credential for a database it does not own, because 057 JB9
-gives a job no reason to have one.
+Each image has only the credentials that its jobs need:
 
-## The artifacts
+- **The pool and the ordinary one-shot image** have the service's runtime
+  credential.
+- **The migrate step** receives the migration credentials and no runtime
+  credential, whichever image runs it. One migration credential is for the
+  relational database. When
+  [`027-json-document-storage.md`](027-json-document-storage.md) admits a JSON
+  document store, the other is that store's declaration credential (027 DS7).
+- **The recovery image** has the restore credential, and the runtime credential
+  for its run record. No other image has the restore credential
+  ([`028-backup-and-recovery.md`](028-backup-and-recovery.md) BR3).
 
-Per PC3, under [`contracts/workers/`](../contracts/workers/):
+No worker image has a credential for a database that its service does not own.
+Under 057 JB9, a job has no reason to have one.
 
-- **`runner-contract.json`**: WK5's seven verbs as data, with the settings
-  that satisfy each verb in each runner.
-- **`exit-codes.json`**: WK4's table.
-- **`corpus.json`**: one-shot behaviour cases run against a repository's
-  one-shot image.
+## The Artifacts
+
+As PC3 requires, these files are under
+[`contracts/workers/`](../contracts/workers/):
+
+- **`runner-contract.json`** contains the seven verbs of WK5 as data. It also
+  contains the settings that satisfy each verb in each runner.
+- **`exit-codes.json`** contains the table in WK4.
+- **`corpus.json`** contains test cases for the behaviour of a one-shot. They
+  are run against a repository's one-shot image.
 
 ## Decisions
 
-- **A tick delivered as a message**. That would need the scheduler to produce
-  into the service's transport, which 025 SD13 makes private. Invoking a
-  one-shot needs only the image and the schedule. Where a tick's work is a
-  fan-out, the job produces the messages through its own outbox.
+- **A tick delivered as a message was rejected.** The scheduler would have to
+  write to the service's transport, and 025 SD13 makes that transport private.
+  To start a one-shot, a runner needs only the image and the schedule.
+  Sometimes the work of a tick is a fan-out, which means that one job creates
+  many messages. The job then produces those messages through its own outbox.

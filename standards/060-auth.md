@@ -1,6 +1,6 @@
-# Authentication: the identity tier, the token, and the session
+# Authentication: The Identity Tier, the Token, and the Session
 
-## Why this exists
+## Why This Exists
 
 Most products authenticate people, which means that they confirm who a person
 is. Without a standard, each product chooses its own method. The usual choices
@@ -13,229 +13,288 @@ the application authorizes**. An *identity provider* is a separate service that
 signs people in. The application then decides what each person is permitted to
 do. The rules state what follows from that division.
 
-## The rules
+## The Rules
 
-### AU1. Authentication is a tier in front of the application, not a library inside it
+### AU1. Authentication Is a Tier in Front of the Application, Not a Library Inside It
 
 Kind: **convention**
 
-**A reverse proxy is the OpenID Connect relying party**. It runs the
-authorization code flow with PKCE, holds the tokens, owns the session, and
-fronts the application. The application server is never an identity provider and
-is never in the authentication chain.
+**A reverse proxy is the OpenID Connect relying party.** A *reverse proxy* is a
+server that receives each request before the application does. A *relying
+party* is the component that relies on the identity provider to sign a person
+in. OpenID Connect (OIDC) is the protocol between the two.
 
-This is the Backend-For-Frontend pattern of
-[RFC 10017 / BCP 212](https://www.rfc-editor.org/rfc/rfc10017.html). The RFC
-defines three patterns and says the BFF is **"strongly recommended for business
+The proxy runs the authorization code flow with PKCE, holds the tokens, owns
+the session, and stands in front of the application. In this document, the
+*identity tier* is this layer in front of the application. The application
+server is never an identity provider and is never in the authentication chain.
+
+This is the Backend-For-Frontend (BFF) pattern of [RFC 10017 / BCP
+212](https://www.rfc-editor.org/rfc/rfc10017.html). The RFC defines three
+patterns. It says that the BFF is **"strongly recommended for business
 applications, sensitive applications, and applications that handle personal
-data"**. That describes essentially everything this organisation builds.
-Adopting it is therefore the profile PC2 asks for, not a preference.
+data"**. A product that authenticates people handles personal data, so the
+recommendation applies to it. This standard therefore adopts the pattern as the
+profile that PC2 asks for, and not as a preference.
 
-**The proxy is strongly preferred and application code is not forbidden**. RFC
-10017 does not require the BFF to be a proxy. A Node or Go process doing the
-job is a legitimate reading of the pattern.
+**The proxy is strongly preferred, and application code is not forbidden.** RFC
+10017 does not require the BFF to be a proxy. A Node or Go process that does
+the same work is a legitimate reading of the pattern.
 
-This standard prefers the proxy for reasons that hold across every product. The
-backend stays smaller, and authentication is a tier the application never links
-against. The whole capability arrives as configuration rather than as a runtime
-we must maintain, which is what PC1 asks of every opinion here. Established
-OIDC modules for the common reverse proxies satisfy it with no first-party code
-at all. [`solutions/060-auth.md`](../solutions/060-auth.md) names which.
+This standard prefers the proxy for reasons that apply to every product:
 
-An application-code BFF is admitted where a repository states the reason in its
-**Conventions**. AU7 sets out what that choice costs.
+- The backend stays smaller.
+- Authentication is a tier that the application never links against.
+- The whole capability arrives as configuration, and not as a runtime that the
+  product's team must maintain. PC1 asks this of every choice that these
+  standards make.
 
-#### The application does talk to the provider, on two planes, and one of them is narrow
+Established OIDC modules for the common reverse proxies satisfy this rule, and
+the team writes no code of its own.
+[`solutions/060-auth.md`](../solutions/060-auth.md) names those modules.
 
-*Never in the authentication chain* is a statement about the token lifecycle.
-The application performs no code exchange, no refresh, no rotation, no
-revocation and no session management. Every one of those belongs to the proxy.
+A BFF in application code is permitted when the repository states the reason in
+the **Conventions** section of its `AGENTS.md`. AU7 states what that choice
+costs.
 
-- **Control plane**: the application calls the provider directly, to provision
-  identities (AU4). This is admin-triggered, and it is where the
-  application's own credential for the provider lives.
-- **Data plane**: the application fetches the provider's public keys, and
-  makes no other call. Verifying a signature needs the key that made it, so
-  key distribution is the one contact the data plane has. It is stated here
-  rather than left as an unwritten exception to the rule above.
+#### The Application Does Talk to the Provider, on Two Planes, and One of Them Is Narrow
 
-Three operational notes follow from that one call. The keys are cached, so a
-request does not wait on the provider. An unknown `kid` triggers one refresh,
-throttled, because an attacker choosing key identifiers otherwise chooses how
-often the backend calls out. A provider the backend cannot reach is reported
-as degraded rather than failing readiness. A cached key set keeps serving
-every token it already covers.
+The statement that the application is *never in the authentication chain*
+concerns the life cycle of tokens. The application performs no code exchange,
+no refresh, no rotation, no revocation and no session management. The proxy
+performs every one of those operations.
 
-### AU2. The credential is the provider's access token, and the backend verifies it
+The application still contacts the provider for two purposes:
+
+- **Control plane.** The application calls the provider directly to provision
+  identities (AU4). An administrator triggers these calls. The application's
+  own credential for the provider belongs to this plane.
+- **Data plane.** The application fetches the provider's public keys, and makes
+  no other call. The backend cannot verify a signature without the key that
+  matches it. Key distribution is therefore the only contact that the data
+  plane has. It is stated here so that it is not an undocumented exception to
+  the rule above.
+
+Three operational points follow from that one call:
+
+- **The keys are cached.** A request then does not wait for the provider.
+- **An unknown `kid` triggers one refresh, and refreshes are throttled.** The
+  `kid` is the key identifier in the token's header. Without the limit, an
+  attacker who chooses key identifiers also chooses how often the backend calls
+  the provider.
+- **An unreachable provider does not fail readiness.** The backend reports it
+  as degraded. A cached key set continues to verify every token that it already
+  covers.
+
+### AU2. The Credential Is the Provider's Access Token, and the Backend Verifies It
 
 Kind: **requirement**
 
-There is one way an application receives identity. It is the identity
-provider's access token, forwarded by the relying party, in the form
-[RFC 9068](https://www.rfc-editor.org/rfc/rfc9068.html) defines.
+An application receives identity in one way only. The relying party forwards
+the identity provider's access token, in the form that [RFC
+9068](https://www.rfc-editor.org/rfc/rfc9068.html) defines.
 
-This is what [RFC 10017 / BCP 212](https://www.rfc-editor.org/rfc/rfc10017.html)
-describes, and AU1 already adopts that document whole. Section 6.1 gives the
-relying party's third responsibility as forwarding requests to a resource
-server, augmenting them with the correct access token. The RFC names no other
-token on that hop.
+[RFC 10017 / BCP 212](https://www.rfc-editor.org/rfc/rfc10017.html) describes
+this arrangement, and AU1 already adopts that document whole. In section 6.1,
+the RFC gives the relying party's third responsibility. The relying party
+forwards requests to a resource server, and it adds the correct access token to
+them. A *resource server* is a server that accepts access tokens, which here is
+the backend. The RFC names no other token on that connection.
 
-**The token's shape is RFC 9068's and this standard adds nothing to it**.
-There is no claim set here, and no contract in this repository describes one.
-The RFC states which claims a JWT access token carries and which are
-optional, and a provider emits what it emits.
+**The token has the shape that RFC 9068 defines.** This standard adds nothing
+to it. A *claim* is one named statement inside a token. This document defines
+no set of claims, and no contract in this repository describes one. The RFC
+states which claims a JWT access token carries and which claims are optional. A
+provider emits the claims that it is built and configured to emit.
 
-**The proxy does not mint a token of its own**. An intermediary shape the
-proxy signs is an internal contract. PC2 admits one only where no standard
-suffices. [RFC 8707](https://www.rfc-editor.org/rfc/rfc8707.html)
-and [RFC 9700 / BCP 240](https://www.rfc-editor.org/rfc/rfc9700.html) section
-2.3 restrict the audience to the one backend.
-[RFC 8693](https://www.rfc-editor.org/rfc/rfc8693.html) covers the swap case,
-and in it the authorization server mints rather than the proxy.
+**The proxy does not mint a token of its own.** To *mint* a token is to create
+and sign it. If the proxy signed a token in its own shape, that shape would be
+an internal contract. PC2 permits an internal contract only where no published
+standard is sufficient. Here, published standards cover both cases:
 
-**Plain injected headers are not admitted.** A header carries no signature,
-so there is nothing for the backend to verify. Authentication would rest
-entirely on nothing being able to reach the backend except through the proxy.
-That is a topology property holding up an authentication guarantee, and it is
-written down nowhere.
+- [RFC 8707](https://www.rfc-editor.org/rfc/rfc8707.html) and [RFC 9700 / BCP
+  240](https://www.rfc-editor.org/rfc/rfc9700.html) section 2.3 restrict the
+  audience to the one backend. The *audience* is the service for which a token
+  is intended.
+- [RFC 8693](https://www.rfc-editor.org/rfc/rfc8693.html) covers the case where
+  one token is exchanged for another. In that case the authorization server
+  mints the new token, and the proxy does not.
 
-**Forbidden: any browser-based OIDC client requiring a credential compiled
-into a frontend bundle**. No client secret, no provider credential, nothing
-that lets a page complete an exchange itself. Native and mobile clients are a
-separate case with no same-origin model to lean on, and they are out of scope
-here.
+**Plain injected headers are not permitted.** An injected header is one in
+which the proxy states who the person is, without a signature. The backend then
+has nothing to verify. Authentication would depend entirely on the assumption
+that no request can reach the backend except through the proxy. A property of
+the network layout would then support a guarantee about authentication, and no
+document would record that dependency.
 
-**The backend verifies the token per RFC 9068 section 4**, against the
-provider's JWKS. A parsed but unverified token is no check at all. Key
-rotation is AU1's. Presentation is
-[RFC 6750](https://www.rfc-editor.org/rfc/rfc6750.html)'s
-`Authorization: Bearer`, and a verifier reads that header and no other. Where
-a relying party puts the token elsewhere, the product's own edge moves it into
-`Authorization` first, and the repository says so in its **Conventions**. A
-second header a verifier reads is a second thing to secure, and a token
-arriving in it is a missing token.
+**A credential compiled into a frontend bundle is forbidden.** This excludes
+every browser-based OIDC client that requires one. The bundle must contain no
+client secret, no provider credential, and nothing else that lets a page
+complete an exchange itself. Native and mobile clients are a separate case,
+because they have no same-origin model to rely on. They are outside the scope
+of this document.
 
-**The ID token crosses beside it, in `X-Forwarded-Id-Token`, and is never a
-credential.** The relying party holds both tokens for a session and forwards
-both. The access token is what a backend authenticates on. The ID token is
-what an ID token is: the provider's statement about the authentication event.
-A product reads it where it has a use for one, declared in its
-**Conventions**. Nothing in this standard reads it, and a backend refuses it as
-a bearer on its `typ` (RFC 9068 section 4). A backend that receives no ID
-token is fully authenticated; one that receives no access token is not.
+**The backend verifies the token as RFC 9068 section 4 states.** The
+verification uses the provider's JWKS. The JWKS is the provider's published set
+of public keys. A token that is parsed but not verified has not been checked at
+all. AU1 covers key rotation.
 
-**A refusal carries one of eleven codes**, and every verifier names them the
-same way. They are `no_token`, `malformed`, `algorithm`, `token_type`,
-`missing_claim`, `issuer`, `signature`, `audience`, `expired`,
-`not_yet_valid` and `jwks_unavailable`. Every one is a `401`. The code is for the log and the
-audit event and never for the response body. A caller who learns which check
-refused them learns how to pass it. The codes are listed in the vocabulary
-contract with each language's spelling.
+**The token arrives in the `Authorization: Bearer` header.** [RFC
+6750](https://www.rfc-editor.org/rfc/rfc6750.html) defines that form. A
+*verifier* is the code that checks the token. It reads that header and no
+other.
 
-**A provider that issues only opaque access tokens is not admitted**. An
-opaque token carries nothing. The only way to read one is to ask the
-provider on every request, through
-[RFC 7662](https://www.rfc-editor.org/rfc/rfc7662.html) introspection or
-OIDC UserInfo. That is the data-plane call AU1 forbids, and it makes the
-application unavailable whenever the provider is. Whether a provider can
-issue a JWT access token is therefore a selection criterion rather than a
-configuration detail.
+Some relying parties put the token in another place. The product's own edge,
+which is the proxy layer that its requests enter first, then moves the token
+into `Authorization`. The repository states this in its **Conventions**. If a
+verifier read a second header, that header would also have to be secured. A
+token that arrives in a second header is therefore a missing token.
 
-#### Why the backend's job is this small
+**The ID token is forwarded beside the access token, and is never a
+credential.** It is sent in the header `X-Forwarded-Id-Token`. The relying
+party holds both tokens for a session and forwards both. The two tokens have
+different purposes:
 
-A session binds a credential to a known user and a known source. That binding
-is authentication, and it belongs to the tier, along with the caching that
-stops a person logging in on every request. The application asks the token
-one question: who is authenticated. Where the request came from is a real
-concern and it is the proxy's. The application's own code concerns itself
-with authorization, which is [`070-rbac.md`](070-rbac.md)'s.
+- **The access token** is what a backend authenticates on.
+- **The ID token** is the provider's statement about the authentication event,
+  as OIDC defines it. A product reads it where it has a use for one, and
+  declares that use in its **Conventions**.
 
-#### What this standard reads, and what it never reads
+Nothing in this standard reads the ID token. A backend refuses it as a bearer
+token because of its `typ` header (RFC 9068 section 4). When a backend receives
+no ID token, the request is still fully authenticated. When it receives no
+access token, the request is not authenticated.
 
-The rules below name the claims they depend on. That is a statement about
-those rules, never a redefinition of the token.
+**A refusal carries one of eleven codes.** Every verifier uses the same names
+for them. The codes are `no_token`, `malformed`, `algorithm`, `token_type`,
+`missing_claim`, `issuer`, `signature`, `audience`, `expired`, `not_yet_valid`
+and `jwks_unavailable`. Every one is a `401`.
+
+The code is recorded in the log and in the audit event, and it never appears in
+the response body. A caller who learns which check refused the token learns how
+to pass that check. The vocabulary contract lists the codes with the spelling
+for each programming language.
+
+**A provider that issues only opaque access tokens is not permitted.** An
+opaque token contains no information that the backend can read. The only way to
+read one is to ask the provider on every request, through [RFC
+7662](https://www.rfc-editor.org/rfc/rfc7662.html) introspection or OIDC
+UserInfo. AU1 forbids that call on the data plane. The call would also make the
+application unavailable whenever the provider is unavailable. Whether a
+provider can issue a JWT access token is therefore a criterion for selecting
+the provider, and not a detail of configuration.
+
+#### Why the Backend's Job Is This Small
+
+A session connects a credential to a known user and a known source. Making that
+connection is authentication, and it belongs to the identity tier. The tier
+also does the caching that saves a person from logging in on every request.
+
+The application asks the token one question: who is authenticated. Where the
+request came from also matters, and the proxy is responsible for it. The
+application's own code is responsible for authorization, which
+[`070-rbac.md`](070-rbac.md) covers.
+
+#### What This Standard Reads, and What It Never Reads
+
+The rules below name the claims that they depend on. The table describes those
+rules, and it never redefines the token.
 
 | Claim | Read by | For |
 |---|---|---|
-| `iss` and `sub` | AU3 | The link key. RFC 9068 requires both. |
+| `iss` and `sub` | AU3 | The key of the identity link. RFC 9068 requires both claims. |
 | `sid` | AU8, conditionally | The login session, where a person can hold more than one grant in one tenant. |
-| `email`, `email_verified`, `name` | AU3, AU4 | Display, and the provider-is-source condition. Never keys. |
+| `email`, `email_verified`, `name` | AU3, AU4 | Display, and the condition of the provider-is-source mode. They are never keys. |
 
-**Nothing here reads how or when the person authenticated.** Not `auth_time`,
-not `amr`, not `acr`. Those describe the authentication, and the
-authentication is the tier's. Session lifetime, session freshness and how a
-person proved who they are belong to OAuth and OIDC, and this document
-restates none of it.
+**Nothing in this standard reads how or when the person authenticated.** The
+claims `auth_time`, `amr` and `acr` are therefore not read. They describe the
+authentication, which belongs to the identity tier. OAuth and OIDC govern
+session lifetime, session freshness and how a person proved who they are. This
+document restates none of it.
 
-`sid` is the one claim in that table RFC 9068 does not require, and AU8
-admits any stable per-login identifier in its place.
-[`solutions/060-auth.md`](../solutions/060-auth.md) carries the checklist.
+`sid` is the only claim in that table that RFC 9068 does not require. AU8
+permits any stable per-login identifier in its place.
+[`solutions/060-auth.md`](../solutions/060-auth.md) contains the checklist for
+a provider.
 
-**Nothing reads `roles`, `groups`, `entitlements` or `scope`**. A provider
-emits what it is configured to emit. The token is well formed with any of
-them present. Reading one would make every application's access control
-depend on provider configuration. That is the failure this standard exists to
-prevent, and no schema can hold the rule because the claims are legal.
+**Nothing reads `roles`, `groups`, `entitlements` or `scope`.** A provider
+emits what it is configured to emit. The token is well formed when any of these
+claims is present. If an application read one of them, its access control would
+depend on the configuration of the provider. This standard exists to prevent
+that failure. No schema can enforce the rule, because the claims are legal.
 
-**One convention conflict, stated rather than left silent**. Registered JWT
-claims keep their RFC spelling and NumericDate encoding: `exp` and `iat`.
-This holds even though
+**One conflict between two conventions is stated here openly.** Registered JWT
+claims keep their RFC spelling and their NumericDate encoding. The claims
+concerned are `exp` and `iat`. NumericDate is a Unix-epoch timestamp.
 [`020-identifiers.md`](020-identifiers.md) IP4 otherwise minimises Unix-epoch
-timestamps. Adopting a standard whole is what PC2 asks, and renaming half a
-registered claim set breaks every library that reads it.
+timestamps, and this case is the exception. PC2 asks for a standard to be
+adopted whole. Renaming half of a registered set of claims also breaks every
+library that reads it.
 
-### AU3. An application stores a reference to the subject, never adopts it as a key
+### AU3. An Application Stores a Reference to the Subject, Never Adopts It as a Key
 
 Kind: **requirement**
 
-Four values do four different jobs. Conflating them is what produces
-migration disasters.
+A person has four values that look like identifiers, and each one has a
+different purpose. When a product uses one of them for the purpose of another,
+a later migration can fail severely. In the token, `iss` names the issuer,
+which is the provider. `sub` names the subject, which is the person at that
+provider. The *master* of a field is the system that owns its value (AU10).
 
 | Value | Its job | The rule |
 |---|---|---|
-| `(iss, sub)` | **The identity.** | The only value stored as the link, read straight off the token. Opaque, never displayed, never parsed. |
-| The login email | The matching key at provisioning, and the invitation channel. | **Never a foreign key.** Unique and verified within the identity domain. Mastered by the provider (AU10). |
-| The contact email | Where the product writes to a person. | Mastered by the application (AU10). Allowed to differ from the login email. |
-| Username | The provider's login handle, where a domain uses one. | Never crosses to the application as an identifier. |
+| `(iss, sub)` | **The identity.** | This is the only value that is stored as the link, and it is read directly from the token. It is opaque. It is never displayed and never parsed. |
+| The login email | The key that matches a person at provisioning, and the address for the invitation. | **It is never a foreign key.** It is unique and verified within the identity domain. The provider is its master (AU10). |
+| The contact email | The address at which the product writes to a person. | The application is its master (AU10). It is permitted to differ from the login email. |
+| Username | The provider's login name, where a domain uses one. | It never reaches the application as an identifier. |
 
-**The application keeps its own user primary key**. Per IP1, an externally
-minted identifier is not the application's own. Beside it, the application
-keeps an identity-link record holding `(iss, sub)`. The external key is
-the **pair**, never `sub` alone. OIDC guarantees a subject is unique and
-never reassigned only *within* an issuer.
+**The application keeps its own user primary key.** Under IP1, an identifier
+that another system created is not the application's own. Beside its own key,
+the application keeps an identity-link record that holds `(iss, sub)`. The
+external key is the **pair**, and never `sub` alone. OIDC guarantees that a
+subject is unique and never reassigned only *within* one issuer.
 
-A provider migration is then: add a second link row per user, cut over, drop the
-first. Application ids never move, foreign keys never break, and a user can hold
-two identities during the overlap. **An application that keyed its user table on
-the subject cannot do any of that**. It has silently given up the swappability
-AU2 was arranged to preserve.
+A migration to another provider then has three steps:
 
-Two consequences:
+1. Add a second link row for each user.
+2. Switch to the new provider.
+3. Delete the first link row.
 
-- **Email uniqueness is enforced at the provider, and verified**. Otherwise a
-  second unverified account on the same address exists, and the matching key
-  stops matching one person.
-- **A person changing either email costs nothing**. The subject does not
-  change, the link holds, and no foreign key moves. That is the payoff for not
-  keying on it. A contact email is a plain write; a login email goes through
-  AU4's `changeLoginEmail`, because it is a credential.
+The application's ids never change, and foreign keys never break. A user can
+hold two identities while both providers are in use.
 
-**Pin the subject identifier type to `public`**. OIDC defines two. Under
-`pairwise` the provider issues *a different subject to each client for the same
-human*. Two applications then cannot tell they are looking at the same person.
-A set of applications behind one provider that expects identity to line up
-requires `public`. It is also exactly the provider setting someone changes
-without knowing what it costs.
+**An application that keyed its user table on the subject cannot do any of
+this.** It has lost the ability to replace its provider. AU2 is arranged to
+preserve that ability, and nothing reports the loss.
 
-### AU4. Users are created in the application, and the application creates the identity
+The rule has two consequences:
+
+- **The provider enforces that each email is unique, and that it is verified.**
+  Otherwise a second, unverified account with the same address can exist. The
+  matching key then no longer identifies one person.
+- **A person can change either email at no cost.** The subject does not change,
+  the link remains valid, and no foreign key changes. This is the benefit of
+  not using an email as a key. A change to the contact email is an ordinary
+  write. A change to the login email goes through `changeLoginEmail` in AU4,
+  because that email is a credential.
+
+**Set the subject identifier type to `public`.** OIDC defines two types. Under
+`pairwise`, the provider issues *a different subject to each client for the
+same human*. Two applications then cannot tell that they are looking at the
+same person. When a set of applications behind one provider has to recognise
+the same person, it requires `public`. It is also a provider setting that
+somebody can easily change without knowing what the change costs.
+
+### AU4. Users Are Created in the Application, and the Application Creates the Identity
 
 Kind: **trade-off**
 
-The classic enterprise picture has the directory as the source, pushing down into
-applications. **That is backwards for what we build**. A user becomes valid in an
-application because an admin added them *there*. That is also where the roles
-are decided. The provider has no concept of what a role means in any
-application, and therefore cannot confer one.
+In the classic enterprise arrangement, a directory is the source of users and
+sends them to the applications. That direction is wrong for an application that
+decides its own access. A user becomes valid in an application because an
+administrator added them *there*. That is also where the roles are decided. The
+provider does not know what a role means in any application, and therefore
+cannot give one to a person.
 
 ```mermaid
 sequenceDiagram
@@ -250,159 +309,191 @@ sequenceDiagram
     App->>IdP: sendInvitation(subject, [verify_email, set_password])
 ```
 
-The application receives the subject in the creation response, so **the identity
-link exists before the person has ever logged in**. There is no roster to
-reconcile and no matching bug waiting to happen.
+The application receives the subject in the response to the creation request.
+**The identity link therefore exists before the person has ever logged in.** No
+list of users has to be reconciled later. No later step has to match people to
+accounts, so no error can occur there.
 
-#### The five operations
+#### The Five Operations
 
-An adapter implements them over SCIM, the provider's admin API, or anything
-else with the same semantics; the interface binds and not the transport (PC4).
-SCIM alone would not suffice: its user schema covers the account and none of
-the first-login actions, the invitation, or the access grant.
+An *adapter* is the code that performs the operations below at one provider. It
+implements them over SCIM, over the provider's admin API, or over anything else
+with the same semantics. The rule applies to the interface, and not to the
+transport (PC4).
+
+SCIM alone would not be sufficient. Its user schema covers the account. It
+covers none of the actions at first login, the invitation, or the access grant.
 
 | Operation | Semantics |
 |---|---|
-| `ensureIdentity(person) → (identity, created)` | Idempotent. Creates if absent, returns the existing identity if present, and says which. **Never assumes ownership**: a second application inviting the same human reuses the account. |
-| `grantAppAccess(identity)` | Sets the coarse gate on this application's registration at the provider. |
-| `revokeAppAccess(identity)` | Removes this application's grant and its local record. **Never disables the identity.** |
-| `sendInvitation(identity, actions, delivery)` | Arms the first-login flow at the provider: verify email, set a password, enrol MFA. `delivery` names who sends the mail. |
-| `changeLoginEmail(identity, email)` | Sets the login email **unverified** and triggers the provider's verification. The one operation a person triggers rather than an administrator. **Never sets `email_verified`** (AU10). |
+| `ensureIdentity(person) → (identity, created)` | Idempotent. It creates the identity if it is absent, returns the existing identity if it is present, and states which one happened. **It never assumes ownership**: a second application that invites the same human reuses the account. |
+| `grantAppAccess(identity)` | Sets the coarse access gate on this application's registration at the provider. |
+| `revokeAppAccess(identity)` | Removes this application's grant and its local record. **It never disables the identity.** |
+| `sendInvitation(identity, actions, delivery)` | Sets the required first-login actions at the provider: verify the email, set a password, enrol in multi-factor authentication (MFA). `delivery` names who sends the mail. |
+| `changeLoginEmail(identity, email)` | Sets the login email as **unverified** and triggers the provider's verification. It is the only operation that a person triggers and an administrator does not. **It never sets `email_verified`** (AU10). |
 
-**`identity` is the `(issuer, subject)` pair, never the subject alone.** That
-is AU3's rule, and a bare subject cannot honour it. An adapter handed a
-reference from a provider it does not serve has to refuse it. A string
-carries nothing to refuse on.
+**`identity` is the `(issuer, subject)` pair, never the subject alone.** AU3
+states that rule, and a subject without its issuer cannot satisfy it. An
+adapter must refuse a reference from a provider that it does not serve. A plain
+string contains nothing that would let the adapter recognise such a reference.
 
-**`ensureIdentity` says whether it created the account.** The caller cannot
-honour "never assumes ownership" without knowing. Arming a first-login flow
-with `set_password` on an existing account resets a credential another
-application's user relies on. So an invitation is sent only where `created`
-is true. The corpus measures the bit as `identities_created`.
+**`ensureIdentity` states whether it created the account.** Without that
+answer, the caller cannot comply with "never assumes ownership". Suppose that
+the caller required `set_password` at first login on an account that already
+exists. That would reset a credential that another application's user relies
+on. An invitation is therefore sent only where `created` is true. The
+conformance test cases measure this value as `identities_created`.
 
-**`revokeAppAccess` is defined by its goal state**: this application's grant is
-not set at the provider. A revoke that finds nothing has reached that state.
-It reports success, never a fault, and the removal continues to the local
-record. Otherwise a local user stays linked to an identity the provider no
-longer holds, which is the dangling state the operation exists to clear.
+**`revokeAppAccess` is defined by the state that it must reach.** In that
+state, this application's grant is not set at the provider. A revocation that
+finds no grant has already reached that state. It reports success, never a
+fault, and the removal continues to the local record. Otherwise a local user
+stays linked to an identity that the provider no longer holds. The operation
+exists to clear exactly that broken link.
 
-Tolerance is not silence. The result carries that the provider held nothing,
-so an operator can tell "removed" from "there was nothing there". A wrong realm
-or a wrong subject then cannot "revoke" thousands of people while touching
-nothing. That also makes the removal idempotent, as every other step of the
-retry story already is.
+The result still states that the provider held nothing. An operator can then
+distinguish "removed" from "there was nothing there". Without that statement, a
+revocation with a wrong realm or a wrong subject could appear to succeed. It
+could "revoke" thousands of people and change nothing. A *realm* is one
+separate set of accounts at a provider.
 
-**The provider enforces the gate `grantAppAccess` sets, at login.** An
-identity holding no grant for this application is refused before any token is
-issued. A grant nothing checks is a gate that is open. It fails silently:
-every identity reaches the application whether or not the application admitted
-it. AU6 is the second gate behind this one, for the person the provider admits
-and the application does not know.
+This definition also makes the removal idempotent. Every other step that a
+retry repeats is already idempotent.
 
-**The application sends the invitation by default**, and it is permitted to
-defer to the provider. It is that way round because the message names the
-application and carries its branding, which provider-sent mail usually cannot.
-Deferring is cheaper and stays admitted, stated in the repository's
-**Conventions**. Under either choice the required actions are armed at the
-provider, because nothing else can require them of a person at login. What
-`delivery` decides is who sends the mail. It is one product decision rather
-than two that can disagree.
+**The provider enforces, at login, the gate that `grantAppAccess` sets.** An
+identity with no grant for this application is refused before any token is
+issued. If nothing checks the grant, the gate is open, and the failure is
+silent. Every identity then reaches the application, whether or not the
+application admitted it. AU6 is the second gate, behind this one. It covers a
+person whom the provider admits and the application does not know.
 
-#### One provider account, many applications
+**The application sends the invitation by default.** It is permitted to leave
+that to the provider. The application is the default sender because the message
+names the application and carries its branding. Mail that the provider sends
+usually cannot do that. Leaving it to the provider costs less and remains
+permitted, and the repository states that choice in its **Conventions**.
 
-**The identity belongs to the provider and the profile does not** (AU10).
-What the provider holds is the subject and the credentials, and those are
-written at creation and not fought over afterwards. Disabling an identity is
-an organisational offboarding action with its own trigger, and no application
-admin performs it.
+Under either choice, the required actions are set at the provider. Nothing else
+can require them of a person at login. `delivery` decides only who sends the
+mail. The product therefore makes one decision, and not two decisions that can
+disagree.
 
-From the application's side the user is deleted, and whether that person still
-holds permissions in other applications is not knowable to it. Knowing would
-require reading another application's authorization state, which is the
-coupling this separation exists to prevent.
+#### One Provider Account, Many Applications
 
-#### The provider-is-source mode
+**The identity belongs to the provider, and the profile does not** (AU10). The
+provider holds the subject and the credentials. They are written when the
+identity is created, and applications do not compete to change them afterwards.
+An organisation disables an identity when a person leaves it. That action has
+its own trigger, and no application administrator performs it.
 
-Everything above is the default provisioning mode: an administrator creates the
-user, and the application creates the identity. There is a second mode, named
-**provider-is-source**, and a repository declares which one it runs in its
-**Conventions**. In it the provider owns the lifecycle, and the application
-learns of a person on first login.
+From the application's side, the user is deleted. The application cannot know
+whether that person still holds permissions in other applications. To know
+that, it would have to read another application's authorization state. The
+separation described here exists to prevent that dependency.
 
-Two shapes reach it. An HR or identity-governance system provisions **into** the
-provider, which is what a provider's own SCIM support is for. A self-service
-product lets a person register at the provider with no directory behind it.
-**The second is the normal mode for a product sold to individuals.** There is
-no administrator to add anyone. The person adds themselves at the provider,
-and the application learns of them when they first arrive.
+#### The Provider-Is-Source Mode
 
-**Two conditions hold, and the mode needs both of them:**
+Everything above describes the default provisioning mode, in which an
+administrator creates the user and the application creates the identity. A
+second mode is named **provider-is-source**. A repository declares in its
+**Conventions** which mode it uses. In the second mode, the provider owns the
+life cycle of each user, and the application learns of a person at first
+login.
 
-- **The email is verified.** `email_verified` is true in the token of AU2. An unverified address is a claim about a mailbox that belongs to
-  somebody else.
-- **The product declares the grant a new person receives**, as a role and a
-  scope under [`070-rbac.md`](070-rbac.md) RB5. Without it an authenticated
-  stranger becomes a user with no decision behind it.
+Two situations lead to this mode:
 
-**The control plane is off in this mode.** The five operations above are not
-called, because the application is not the source. The application writes its
-own user record and its identity link on first login, and it changes nothing at
-the provider.
+- **A system provisions people into the provider.** The system is an HR system
+  or an identity-governance system. A provider's own SCIM support exists for
+  this purpose.
+- **A person registers at the provider, with no directory behind it.** This
+  happens in a self-service product. **It is the normal mode for a product sold
+  to individuals.** No administrator exists who could add anyone. The person
+  registers at the provider, and the application learns of them when they first
+  arrive.
 
-**The directory masters the profile in this mode**, which is AU10's third row.
-Every field the directory carries is read-only in the application, and a person
-changes it where their organisation administers it.
+**Two conditions apply, and the mode needs both of them:**
 
-### AU5. Sessions end, and revocation does not wait for them to
+- **The email is verified.** `email_verified` is true in the token of AU2. An
+  unverified address is only a claim, and the mailbox can belong to somebody
+  else.
+- **The product declares the grant that a new person receives.** The grant is a
+  role and a scope under [`070-rbac.md`](070-rbac.md) RB5. Without the
+  declaration, an authenticated stranger becomes a user although nobody decided
+  it.
 
-Kind: **requirement**
+**The control plane is not used in this mode.** The five operations above are
+not called, because the application is not the source. The application writes
+its own user record and its identity link at first login, and it changes
+nothing at the provider.
 
-- **Idle timeout eight hours; absolute maximum seven days**. Eight, so that a
-  working day does not log someone out at lunch. The absolute cap, because an
-  idle timer alone never ends a session somebody keeps warm.
-- **Refresh is invisible to the browser**. The proxy holds the refresh token,
-  rotates it on each use, and renews the tokens it forwards behind the unchanged
-  session cookie. A failed refresh drops the session, so the next request
-  redirects to login.
-- **Revocation uses OIDC Back-Channel Logout**. The provider posts a logout token
-  to the proxy and the proxy destroys the session. It is the standard for exactly
-  this, so PC2 says adopt it rather than invent a polling scheme.
-- **The short access token is the backstop**. At five minutes (AU2), a
-  disabled identity stops working within one refresh cycle even where
-  back-channel logout is unsupported or broken. That bounds the damage without depending on a
-  mechanism that might not fire.
-- **Logout ends the relying-party session, not the provider's.** The proxy
-  cookie is this application's session (AU1, AU7). Destroying it is logout.
-  The provider session is the person's sign-in at the identity provider, and
-  it is shared by every application that uses that provider. An end-session
-  request ends the realm SSO, not one client's scope, so calling it here
-  would sign them out of the others. Signing out of a site that uses Google
-  does not sign them out of Google, and the same holds here.
-- **One logout can end the provider session too.** A product that is the
-  only application on that realm calls the end-session endpoint. So does
-  one that wants logout here to sign the person out everywhere. The
-  request carries `id_token_hint`, so the provider does not show a
-  confirmation page. The person still clicks one Log out. That product
-  says so in its Conventions.
-- **A path that requires a session cannot be where logout returns**, when
-  the provider session is left alive. The next request would mint a new
-  proxy session against a still-alive provider session. The person would
-  land back in the application without asking. Products that want a
-  logged-out screen serve it without the auth hop; Sign in starts
-  `/oauth2/start`.
+**The directory is the master of the profile in this mode.** AU10's table of
+default masters has a row for every field under this mode. Every field that the
+directory carries is read-only in the application. A person changes such a
+field in the place where their organisation administers it.
 
-A repository needing tighter numbers sets them in its **Conventions** and says
-why. Looser than the above needs the same, and a harder argument.
-
-### AU6. An authenticated subject the application does not know is refused, and logged out
+### AU5. Sessions End, and Revocation Does Not Wait for Them To
 
 Kind: **requirement**
 
-An identity created at the provider grants nothing. A user exists in an
-application only because an admin added them there (AU4), so an authenticated
-subject with no local user is refused. This is the rule of AU4's default
-provisioning mode. Under provider-is-source the application writes the user on
-first login, so no unknown subject reaches this refusal.
+Every session ends, and revocation takes effect without waiting for that end.
+These rules apply:
+
+- **The idle timeout is eight hours, and the absolute maximum is seven days.**
+  An idle timeout ends a session that nobody uses. Eight hours means that a
+  person is not logged out at lunch during a working day. The absolute maximum
+  is necessary because an idle timer alone never ends a session that somebody
+  keeps active.
+- **Refresh is invisible to the browser.** The proxy holds the refresh token
+  and rotates it on each use. It renews the tokens that it forwards, and the
+  session cookie does not change. When a refresh fails, the proxy drops the
+  session, so the next request redirects to login.
+- **Revocation uses OIDC Back-Channel Logout.** The provider posts a logout
+  token to the proxy, and the proxy destroys the session. This published
+  standard covers exactly this case. PC2 therefore says to adopt it and not to
+  invent a polling scheme.
+- **The short lifetime of the access token is the second safeguard.** The
+  lifetime is five minutes (AU2). A disabled identity therefore stops working
+  within one refresh cycle, even where back-channel logout is unsupported or
+  broken. This limits the damage without depending on a mechanism that might
+  not run.
+- **Logout ends the relying party's session, not the provider's.** The proxy's
+  cookie is this application's session (AU1, AU7), and destroying it is logout.
+  The provider's session is the person's sign-in at the identity provider.
+  Every application that uses that provider shares it.
+
+  An end-session request asks the provider to end that shared session, which is
+  the realm's single sign-on (SSO). It does not end the scope of one client
+  only. If logout sent that request here, it would sign the person out of the
+  other applications. Signing out of a site that uses Google does not sign a
+  person out of Google, and the same applies here.
+- **One logout can end the provider's session too.** A product that is the only
+  application on its realm calls the end-session endpoint. So does a product
+  that wants its logout to sign the person out everywhere. The request carries
+  `id_token_hint`, so the provider does not show a confirmation page. The
+  person still selects Log out only once. That product states this in its
+  **Conventions**.
+- **Logout cannot return to a path that requires a session.** This applies when
+  the provider's session is left active. The next request would create a new
+  proxy session from the provider session that is still active. The person
+  would arrive back in the application without asking. A product that wants a
+  page for a logged-out person serves it without the authentication hop. The
+  Sign in control on that page starts `/oauth2/start`.
+
+A repository that needs shorter limits sets them in its **Conventions** and
+states the reason. A repository that needs longer limits does the same, and its
+argument must be stronger.
+
+### AU6. An Authenticated Subject the Application Does Not Know Is Refused, and Logged Out
+
+Kind: **requirement**
+
+An identity that is created at the provider grants nothing. A user exists in an
+application only because an administrator added them there (AU4). An
+authenticated subject that has no local user is therefore refused.
+
+This rule belongs to AU4's default provisioning mode. Under provider-is-source,
+the application writes the user at first login, so no unknown subject reaches
+this refusal.
 
 ```mermaid
 flowchart LR
@@ -411,64 +502,83 @@ flowchart LR
     L -->|no| X["403, then end the session"]
 ```
 
-A `401` means *you are not authenticated*, and this person is. So the provider
-signs them straight back in and returns them to the same refusal, forever. The
-correct answer is **`403` plus session termination**.
+A `401` means *you are not authenticated*, and this person is authenticated. If
+the application answered `401`, the provider would sign the person in again at
+once and return them to the same refusal. This would repeat without end. The
+correct answer is **`403`, and the session is terminated**.
 
-#### The boundary with authorization
+#### The Boundary With Authorization
 
-Everything past *known subject* belongs to the [RBAC standard](070-rbac.md).
+Everything after the *known subject* step belongs to the [RBAC
+standard](070-rbac.md).
 
-What this standard does fix is **what the client is told**, because it is the
-authentication session that makes the answer possible. A client fetches its own
-identity and permissions at load, shaped by
-[`contracts/auth/me.schema.json`](../contracts/auth/me.schema.json):
+This standard does define **what the client is told**, because the
+authentication session makes that answer possible. A client fetches its own
+identity and permissions when it loads. The schema
+[`contracts/auth/me.schema.json`](../contracts/auth/me.schema.json) defines the
+shape of the document:
 
-- `user`: the application's own public id (IP1), plus OIDC's registered claim
+- `user`: the application's own public id (IP1), and OIDC's registered claim
   names for display. The values come from the application's own user record.
-  That record is authoritative for every field the application masters, and a
-  cache of the provider's for the rest (AU10).
-- `user.editable_fields`: which of them this person can change here. **It is
-  served rather than compiled in, because the master moves**. One provider
-  brokers a social login for one tenant and holds local passwords for
-  another. The same client against two tenants then has two answers (AU10). A
-  product with no editable profile omits it; a product with one lists what it
-  masters. An empty list and an absent list are different claims, as they are
-  for `permissions`.
-- `permissions`: a flat list the interface can test against.
-- `roles`: for showing someone what they are, not for branching on.
+  That record is the authority for every field of which the application is the
+  master. For the other fields, it is a cache of the provider's values (AU10).
+- `user.editable_fields`: the fields that this person can change here. **The
+  server sends this list because the master of a field can differ.** It is not
+  compiled into the client. One provider brokers a social login for one tenant
+  and holds local passwords for another. To *broker* a login is to pass it to
+  another provider. The same client then has two answers for two tenants
+  (AU10).
+
+  A product with no editable profile omits the member. A product with one lists
+  the fields of which it is the master. An empty list and an absent list state
+  different things, as they do for `permissions`.
+- `permissions`: a flat list that the interface can test against.
+- `roles`: used to show a person which roles they have, and not used for
+  branching in code.
 - `entitlements`: what the session's tenant has bought, derived under the
-  [billing standard](075-billing.md) BL4. That is the plan, the capabilities,
-  and the quotas, allowances and settings by metric. Present wherever a product
-  sells plans; as advisory as `permissions`, and for the same reason. The
-  alternative was a second bootstrap document.
-- `session`: when it expires, so the client can warn before it lapses, and
-  the tenant it is bound to (AU8).
+  [billing standard](075-billing.md) BL4. It contains the plan, the
+  capabilities, and the quotas, allowances and settings for each metric. It is
+  present wherever a product sells plans. It is as advisory as `permissions`,
+  for the same reason. The alternative was a second document for the client to
+  fetch when it loads.
+- `session`: the time at which the session expires, so that the client can warn
+  the person before it does. It also states the tenant to which the session is
+  bound (AU8).
 
 **The client uses permissions and entitlements to decide what to render, never
-to decide what is allowed**. Every one is enforced again on the server, on
-every request. The permission is enforced by `check` under 070, and the
-entitlement by the billing standard's check beside it. A client that hides a
-button has improved the experience. A server that trusts the client having
-hidden it has a vulnerability.
+to decide what is allowed.** The server enforces each one again. It does so on
+every request. `check` under 070 enforces the permission, and the billing
+standard's check beside it enforces the entitlement. A client that hides a
+button has improved the experience. A server that trusts the client to have
+hidden the button has a vulnerability.
 
-No standard covers this shape, and two were checked, per PC2. **OIDC's
-UserInfo** returns identity claims only, carries nothing about application
-authorization, and belongs to the provider, which the browser cannot reach.
-**SCIM's `/Me`** returns a directory resource, with the same gap. The envelope
-is therefore a shared contract of this standard's own. The identity fields inside it reuse OIDC's
-registered claim names rather than inventing parallel spellings.
+No published standard covers this shape. Two were evaluated, as PC2 requires:
 
-### AU7. The topology is one of three, and each states its cookie and CORS posture
+- **OIDC's UserInfo** returns identity claims only and carries nothing about
+  authorization in the application. It also belongs to the provider, which the
+  browser cannot reach.
+- **SCIM's `/Me`** returns a directory resource, and it has the same gap.
+
+The document is therefore a shared contract that this standard defines. The
+identity fields inside it reuse OIDC's registered claim names, and do not
+invent other spellings.
+
+### AU7. The Topology Is One of Three, and Each States Its Cookie and CORS Posture
 
 Kind: **trade-off**
 
-#### A · One origin, path-based — the default
+The *topology* is the arrangement of the hosts that the browser contacts. It
+decides how the session cookie is set, and whether cross-origin resource
+sharing (CORS) applies. CORS is the set of browser rules for a request from one
+origin to another. An *origin* is a scheme, a host and a port. The three
+topologies are A, B1 and B2.
 
-Everything the browser touches shares an origin. The cookie carries the
-`__Host-` prefix and CORS never enters the picture.
+#### A · One Origin, Path-Based — the Default
 
-The production cookie is the default a deploy uses.
+Everything that the browser contacts shares one origin. The cookie carries the
+`__Host-` prefix, and CORS never applies.
+
+A deployment uses the production cookie by default.
 
 | Setting | Value |
 |---|---|
@@ -481,11 +591,11 @@ The production cookie is the default a deploy uses.
 | `cookie_expire` | `604800s` |
 | `cookie_refresh` | `240s` |
 
-Local HTTP is the named exception.
-That profile drops `__Host-` and `Secure`.
-The name is `<repository>-session`.
-Every other setting is the same.
-[`016-local-development.md`](016-local-development.md) LD9 is that exception.
+Local development over HTTP is the one named exception. That profile omits
+`__Host-` and `Secure`, and the cookie's name is `<repository>-session`. Every
+other setting is the same.
+[`016-local-development.md`](016-local-development.md) LD9 states that
+exception.
 
 ```mermaid
 flowchart LR
@@ -495,7 +605,7 @@ flowchart LR
     E --> O["/auth → OIDC endpoints"]
 ```
 
-#### B · Split across subdomains — admitted, and it costs three things
+#### B · Split Across Subdomains — Permitted, and It Costs Three Things
 
 ```mermaid
 sequenceDiagram
@@ -510,260 +620,292 @@ sequenceDiagram
     A-->>B: 200 · Expose-Headers: Retry-After
 ```
 
-- **The cookie widens**. It must carry `Domain=example.com` to reach the API
-  host, so `__Host-` is unavailable and `__Secure-` takes its place. Every
-  subdomain can now send it, which is a real increase in blast radius.
-- **Preflight is uncredentialed**. `OPTIONS` arrives with no cookie by
-  specification. A proxy requiring a session on all methods rejects it, and the
-  failure surfaces as an opaque CORS error rather than a `401`.
-- **Response headers stop being readable**. Script reads only a small safelist
-  unless the server names others in `Access-Control-Expose-Headers`. **This
-  silently breaks [`050-http.md`](050-http.md) HA7**. The client cannot see
-  `Retry-After`, so the rule that it wins over the client's own backoff quietly
-  stops applying, in this topology only.
+- **The cookie reaches more hosts.** It must carry `Domain=example.com` to
+  reach the API host. The `__Host-` prefix is then unavailable, and `__Secure-`
+  takes its place. Every subdomain can now send the cookie, so a security
+  failure on one subdomain can affect more of the product.
+- **The preflight request carries no credentials.** A *preflight* is the
+  `OPTIONS` request that a browser sends first, to ask whether the real request
+  is permitted. By specification, it arrives with no cookie. A proxy that
+  requires a session on all methods rejects it. The browser then reports an
+  unclear CORS error, and not a `401`.
+- **Script can no longer read most response headers.** It reads only a small
+  safelist, unless the server names others in `Access-Control-Expose-Headers`.
+  **This breaks [`050-http.md`](050-http.md) HA7, and nothing reports it.** HA7
+  states that `Retry-After` takes precedence over the client's own backoff. In
+  this topology only, the client cannot see `Retry-After`, so that rule stops
+  applying.
 
 | Header | What it must say |
 |---|---|
-| `Access-Control-Allow-Origin` | The exact origin. **Never `*`**: it is illegal alongside credentials, and the browser rejects the response. |
-| `Access-Control-Allow-Credentials` | `true`, or the cookie is not sent. |
-| `Access-Control-Allow-Headers` | `Content-Type` and **`Idempotency-Key`**. Omitting the second breaks HA6 in this topology alone. |
+| `Access-Control-Allow-Origin` | The exact origin. **Never `*`**: that value is illegal together with credentials, and the browser rejects the response. |
+| `Access-Control-Allow-Credentials` | `true`. With any other value, the cookie is not sent. |
+| `Access-Control-Allow-Headers` | `Content-Type` and **`Idempotency-Key`**. If the second is omitted, HA6 breaks in this topology alone. |
 | `Access-Control-Expose-Headers` | `Retry-After` and the request-id header. |
-| `Access-Control-Max-Age` | Set it, or every request pays for a round trip it did not need. |
-| `Vary` | `Origin`, whenever the allowed origin is echoed rather than fixed. Without it a shared cache serves one origin's response to another. |
+| `Access-Control-Max-Age` | A value must be set. Otherwise every request pays for a round trip that it did not need. |
+| `Vary` | `Origin`, whenever the server echoes the allowed origin and does not use a fixed one. Without it, a shared cache serves one origin's response to another. |
 
-**The split stays inside one registrable domain**. `example.com` and
-`api.example.com` are same-site, so `SameSite=Lax` still sends the cookie.
-Splitting across *different* registrable domains makes the session a third-party
-cookie. Safari blocks those outright, and Chrome's plans for them have reversed
-more than once. A session credential is not something to bet on that, so that
-arrangement is not admitted.
+**The split stays inside one registrable domain.** A *registrable domain* is
+the domain name that an owner registers, such as `example.com`. `example.com`
+and `api.example.com` are same-site, so `SameSite=Lax` still sends the cookie.
 
-#### Where the OAuth client sits, in topology B
+A split across *different* registrable domains makes the session cookie a
+third-party cookie. Safari blocks those cookies completely, and Chrome's plans
+for them have reversed more than once. A session credential must not depend on
+browser behaviour that is so uncertain. That arrangement is therefore not
+permitted.
 
-Two variants, and only one box differs between them.
+#### Where the OAuth Client Sits, in Topology B
+
+Topology B has two variants. They differ only in which component is the OAuth
+client.
 
 | | B1 · proxy | B2 · application code |
 |---|---|---|
 | The OAuth client is | the proxy at the edge | the API server |
-| Tokens live | in the proxy, never in application memory | in the application process |
+| Tokens are held | in the proxy, never in application memory | in the application process |
 | The API server receives | the provider's access token | its own session |
-| API server internet-facing | no | yes |
-| Scaling out horizontally | the proxy's concern | needs a shared session store or sticky sessions |
+| The API server faces the internet | no | yes |
+| Scaling to more replicas | is the proxy's concern | needs a shared session store or sticky sessions |
 | An OIDC library as a runtime dependency | none | one, per language |
 | **Adding a second backend** | **covered by the same proxy** | **implemented again, in the other language** |
 
-The last row is what decides it where backends are written in more than one
-language. Under B1
-one proxy configuration covers a Go backend and a TypeScript backend against one
-identity. Under B2 it is the same authentication logic written twice, with two
-libraries on two upgrade schedules. The second copy is where behaviour quietly
-diverges.
+The last row decides the choice where backends are written in more than one
+language. Under B1, one proxy configuration covers a Go backend and a
+TypeScript backend against one identity. Under B2, the same authentication
+logic is written twice, with two libraries on two upgrade schedules. The second
+copy can then start to behave differently, and nobody notices.
 
-**B2 remains admitted** with the reason stated in **Conventions**. It is
-genuinely simpler for a single-backend product and for local development. It is
-not the default because its costs are paid permanently and its saving is paid
-once.
+**B2 remains permitted**, when the repository states the reason in its
+**Conventions**. It is simpler for a product with a single backend and for
+local development. It is not the default, because its costs are paid
+permanently and its saving is received once.
 
-### AU8. A session is an authentication into exactly one tenant
+### AU8. A Session Is an Authentication Into Exactly One Tenant
 
 Kind: **requirement**
 
 Where a product has tenants, **a tenant is an authentication boundary, and a
-role is an authorization boundary inside one**. The two sentences decide
-everything below. This document binds a session to a tenant. How a provider
-models tenants, a realm per customer or one realm with groups, is the
-provider's and the commercial architecture's, not this document's.
+role is an authorization boundary inside one**. Those two statements decide
+everything below.
 
-- **The binding is the active grant's tenant**. A session acts in one grant,
-  per [`070-rbac.md`](070-rbac.md) RB5, and that grant names a role and a
-  tenant. So the tenant binding is a consequence of the active grant rather
-  than a second mechanism beside it. A session still authenticates into
-  exactly one tenant.
-- **The binding lives per login session, and never on the user record**. Two
-  logins by one person are two sessions, and each holds its own active grant.
-  A binding on the user record makes one device's choice change another
-  device's scope.
+This document connects a session to a tenant. It does not decide how a provider
+models tenants, for example as one realm for each customer or as one realm with
+groups. The provider and the product's commercial architecture decide that.
+
+A *grant* gives a subject a role at a scope, as [`070-rbac.md`](070-rbac.md)
+RB5 defines. The *active grant* is the one grant in which a session currently
+acts. The *binding* connects a session to that grant, and therefore to one
+tenant.
+
+- **The binding is the active grant's tenant.** A session acts in one grant,
+  under [`070-rbac.md`](070-rbac.md) RB5, and that grant names a role and a
+  tenant. The connection to a tenant therefore follows from the active grant,
+  and it is not a second mechanism beside it. A session still authenticates
+  into exactly one tenant.
+- **The binding is stored for each login session, and never on the user
+  record.** Two logins by one person are two sessions. Each session holds its
+  own active grant. With a binding on the user record, a choice on one device
+  would change the scope on another device.
 - **A session identifier reaches the application where a person can hold more
-  than one grant inside one tenant**, and only there. That is the one case
-  where the request alone does not decide the scope. The host names the
-  tenant (092 TH2) and the user is known, and a person with two grants there
-  still needs one chosen.
-- **Where a person holds at most one grant per tenant, no session identifier
-  is needed.** The host and the user decide the scope between them. The
-  identifier earns its place only when a choice exists. Activating a grant is
-  an act on a session, so the application has to know which session is
-  asking.
-- **Any stable per-login identifier serves, and the standard names none.**
-  The provider's `sid` is one, where the provider emits it. The relying
+  than one grant in one tenant.** It reaches the application only there. In
+  that case alone, the request does not decide the scope. The host names the
+  tenant (092 TH2), and the user is known. A person with two grants in that
+  tenant still needs one of them to be chosen.
+- **Where a person holds at most one grant for each tenant, no session
+  identifier is needed.** The host and the user together decide the scope. The
+  identifier is useful only when a choice exists. Activating a grant is an
+  action on a session, so the application has to know which session is asking.
+- **Any stable per-login identifier is sufficient, and this standard names
+  none.** The provider's `sid` is one, where the provider emits it. The relying
   party's own session identifier is another, where the proxy forwards it. A
-  product picks one and says which in its **Conventions**. What the
-  identifier must be is stable for one login and different for the next.
-- **Whether the active grant changes inside a session is a product choice**,
-  declared in the repository's **Conventions**. Where a product admits the
-  change, it rebinds that session's record and writes an audit event naming
-  the grant activated. Where a product does not, the session's first choice
-  holds and a change of capacity is a new login. The scope comes from the
-  binding either way, and never from the request.
-- **This is true whatever the topology**. A product serving every tenant from
-  one host under AU7's topology A still binds each session to one tenant. A
-  product giving tenants their own hostnames under the
-  [tenant hostnames standard](092-tenant-hostnames.md) makes the same binding
-  on a host-only cookie. A session for one tenant's host is then never
-  presented to another's.
-- **The session cookie is host-only wherever hosts differ by tenant**.
-  `Domain=` is never set on it, so the browser scopes it to the exact host
-  that set it. Topology B's widened cookie is admitted for one product's
-  `app.` and `api.` hosts and is not admitted across tenant hosts. A cookie
-  that reaches every tenant's host is a credential for the wrong tenant
-  waiting for a routing mistake.
-- **An identity in several tenants is not a session in several tenants**. The
-  identity link of AU3 can exist in more than one tenant's user table; the
-  session names one of them. The person decides which, by the grant they
-  activate, and never by a value the client sends on a request.
-- **A subject with no user in the session's tenant is refused as AU6 says**:
-  `403`, session ended. That the same identity has a user in another tenant
-  changes nothing here.
+  product chooses one and states which in its **Conventions**. The identifier
+  must be stable for one login and different for the next.
+- **Whether the active grant can change inside a session is a product choice.**
+  The repository declares it in its **Conventions**. Where a product permits
+  the change, it binds that session's record to the new grant. It also writes
+  an audit event that names the activated grant. Where a product does not
+  permit it, the session's first choice remains, and acting in another grant
+  requires a new login. In both cases the scope comes from the binding, and
+  never from the request.
+- **This rule applies to every topology.** Under AU7's topology A, a product
+  can serve every tenant from one host. It still binds each session to one
+  tenant. A product can also give tenants their own hostnames, under the
+  [tenant hostnames standard](092-tenant-hostnames.md). It makes the same
+  binding with a host-only cookie. A session for one tenant's host is then
+  never presented to another tenant's host.
+- **The session cookie is host-only wherever hosts differ by tenant.**
+  `Domain=` is never set on the cookie. The browser then limits it to the exact
+  host that set it. The wider cookie of topology B is permitted for the `app.`
+  and `api.` hosts of one product. It is not permitted across tenant hosts. If
+  a cookie reached every tenant's host, one routing mistake would present a
+  credential to the wrong tenant.
+- **An identity in several tenants is not a session in several tenants.** More
+  than one tenant's user table can contain the identity link of AU3. The
+  session names one of those tenants. The person decides which one, by the
+  grant that they activate. A value that the client sends on a request never
+  decides it.
+- **A subject with no user in the session's tenant is refused as AU6 states.**
+  The answer is `403`, and the session ends. It makes no difference that the
+  same identity has a user in another tenant.
 
-**The binding sits in the session because the caller must not choose it**. RB7
-makes the scope an argument of `check`, and RB10 says that argument is read
-from the authenticated session. A tenant named by a header, a query parameter
-or a body field is a tenant the caller picked. Activating a grant is an act on
-the session, recorded in it and audited, and a request never carries one.
+**The session holds the binding because the caller must not choose it.** RB7
+makes the scope an argument of `check`. RB10 states that this argument is read
+from the authenticated session. If a header, a query parameter or a body field
+named the tenant, the caller would have chosen the tenant. Activating a grant
+is an action on the session. It is recorded in the session and audited, and a
+request never carries a grant.
 
-**Activating a grant names a role and a scope, and nothing else**. A body that
-also names a subject or a session is refused as a validation failure, never
-ignored, and the error names the member. The subject is the authenticated
-principal's and the session is the one asking. A client that sends either
-believes it chooses one, and ignoring the member leaves that belief intact
-until something reads it. The cost is that a member added later is not
-backward compatible against an older server. For a request that binds a
-session's scope, that is the right way round.
+**Activating a grant names a role and a scope, and nothing else.** A body that
+also names a subject or a session is refused. The refusal is a validation
+failure. The extra member is never ignored, and the error names it. The subject
+is always the authenticated principal, and the session is always the one that
+asks.
 
-Where a hostname names the tenant, the
-[tenant hostnames standard](092-tenant-hostnames.md) TH1 to TH5 continue to
-hold. The host narrows which grants are candidates for the session. The binding
-is still the active grant.
+A client that sends either member believes that it chooses one. If the server
+ignored the member, the client would keep that belief until some code read the
+member. The refusal has a cost. A member that is added later is not backward
+compatible with an older server. For a request that binds a session's scope,
+that cost is acceptable.
 
-Roles are unaffected. A person holding three grants in one tenant acts in one
-of them at a time. The grants are 070's, and the session names which one is
-active.
+Where a hostname names the tenant, the [tenant hostnames
+standard](092-tenant-hostnames.md) TH1 to TH5 continue to apply. The host
+limits which grants are candidates for the session. The binding is still the
+active grant.
 
-#### Two tenancies, and a product declares one
+Roles do not change. A person who holds three grants in one tenant acts in one
+of them at a time. The grants belong to 070, and the session names the active
+one.
 
-A repository names one of two tenancies in its **Conventions**, and there is
-no third.
+#### Two Tenancies, and a Product Declares One
+
+A repository names one of two tenancies in its **Conventions**, and no third
+value exists. The *tenancy* states what the host of a request decides.
 
 | Tenancy | What the host decides | Where a session's candidates come from |
 |---|---|---|
-| `single_host` | Nothing. One hostname serves every tenant, and a product with no tenants at all. | Every grant the subject holds |
-| `host_names_tenant` | The tenant, before login (092 TH2). | The grants the host's tenant contains (092 TH1) |
+| `single_host` | Nothing. One hostname serves every tenant. This value also covers a product with no tenants at all. | Every grant that the subject holds |
+| `host_names_tenant` | The tenant, before login (092 TH2). | The grants that the host's tenant contains (092 TH1) |
 
 `single_host` is also the declaration of a product with no tenants. A third
-value for that case resolves identically to `single_host` in every
-implementation. A value nothing reads drifts from what a product believes it
-set.
+value for that case would give the same result as `single_host` in every
+implementation. When no code reads a declared value, that value can differ from
+what the product believes it set.
 
-#### A product with no tenants
+#### A Product With No Tenants
 
-A product sold to individuals has accounts and no tenants. Its shape under
-this document and [`070-rbac.md`](070-rbac.md) is fixed, so that no such
-product invents one:
+A product that is sold to individuals has accounts and no tenants. This
+document and [`070-rbac.md`](070-rbac.md) fix how such a product is arranged,
+so that no product has to invent an arrangement:
 
 - **Every account holds one grant**: a system role at `global`. The tenancy is
-  `single_host` and the subject holds one grant. The active grant never
-  changes inside a session, because there is nothing to change it to.
-- **A resource shared between accounts is a resource with an access list, and
-  never a scope**. A group with members, a document with collaborators, a
-  list a person invites another into: each is a row with a membership table.
-  Whether this account acts on this row is RB10's ownership check, run after
-  the permission check. A grant per membership would hand a person with ten
-  groups ten grants. RB6 makes a session act in one of them at a time, so the
-  person would choose a capacity to see their own list. That is the shape RB6
-  refuses, and the refusal is right.
+  `single_host`, and the subject holds one grant. The active grant never
+  changes inside a session, because no other grant exists.
+- **A resource that accounts share is a resource with an access list, and never
+  a scope.** Three examples show this. They are a group with members, a
+  document with collaborators, and a list to which one person invites another.
+  Each is a row with a membership table. RB10's ownership check decides whether
+  this account can act on this row, and it runs after the permission check.
+
+  If each membership were a grant, a person with ten groups would hold ten
+  grants. RB6 makes a session act in one grant at a time. The person would then
+  have to choose a grant to see their own list. RB6 refuses that arrangement,
+  and the refusal is correct.
 - **Provisioning is provider-is-source** (AU4). A person registers at the
-  provider. The application writes the user and the identity link on first
-  login with the declared default grant, and `email_verified` is required. An
-  invitation into a shared resource is matched on the login email at that
-  first login (AU3's matching key), and never stored as a key.
+  provider. The application writes the user and the identity link at first
+  login, with the declared default grant. `email_verified` is required. An
+  invitation into a shared resource is matched on the login email at that first
+  login (AU3's matching key). The email is never stored as a key.
 
-#### Resolving the active grant has three outcomes
+#### Resolving the Active Grant Has Three Outcomes
 
-Whatever the tenancy, a request's session resolves to one of three answers.
-The third carries one of four reasons. Every implementation names them the
-same way. A binding that has to re-derive a reason from a status is a binding
-that will derive a different one.
+To *resolve* a session is to determine the grant in which it acts for this
+request. Under either tenancy, the result is one of three outcomes. The third
+outcome, `none`, carries one of four reasons.
+
+Every implementation uses the same names for them. The HTTP binding is the code
+that turns an outcome into an HTTP response. If a binding had to work out a
+reason from a status, two bindings would work out different reasons.
 
 | Outcome | Meaning | The answer |
 |---|---|---|
 | `active` | The session acts in one grant. | The request proceeds under that grant. |
-| `choose` | No grant is active, more than one is reachable, and this session is still permitted to choose. | `200` on the three routes that serve a choosing session, so the client can render the chooser; `409` with the problem slug `grant-not-chosen` on every other route, because an application route cannot be served to a session acting in no grant. |
-| `none` · `no_grant` | The subject holds no grant this host reaches. | AU6: `403`, and the session ends. |
-| `none` · `binding_lost` | The session's bound grant no longer stands, and the product admits no change of active grant. | `403`, and the session ends: binding to another grant would be the change the product refuses, performed by the software. Where the product admits the change, the stale binding is dropped and resolution runs again instead. |
-| `none` · `host_disagrees` | The host names one tenant and the session is bound to another (092 TH3). | `403`, the session is kept, and an `auth.access_denied` event is written: the session is valid for its own tenant and the request is the fault. |
-| `none` · `host_names_no_tenant` | The host names no tenant (092 TH3). | `404`, which the edge answers before the application runs; the application answers the same where it is reached. |
+| `choose` | No grant is active, more than one can be reached, and this session is still permitted to choose. | `200` on the three routes that serve a choosing session, so that the client can render the chooser. `409` with the problem slug `grant-not-chosen` on every other route, because an application route cannot serve a session that acts in no grant. |
+| `none` · `no_grant` | The subject holds no grant that this host reaches. | AU6 applies: `403`, and the session ends. |
+| `none` · `binding_lost` | The session's bound grant is no longer valid, and the product does not permit a change of active grant. | `403`, and the session ends. If the software bound the session to another grant, it would make the change that the product refuses. Where the product permits the change, the software drops the old binding and resolves the session again. |
+| `none` · `host_disagrees` | The host names one tenant, and the session is bound to another (092 TH3). | `403`. The session is kept, and an `auth.access_denied` event is written. The session is valid for its own tenant, and the request is at fault. |
+| `none` · `host_names_no_tenant` | The host names no tenant (092 TH3). | `404`, which the edge answers before the application runs. The application gives the same answer where a request reaches it. |
 
-`choose` is exactly the case the grants view's `must_choose` reports, and is
-not derived beside it. A session that has already chosen, under a product
-admitting no change, is `binding_lost` when its grant goes, whatever the
-candidate count says.
+The *grants view* is the response that lists the grants a session can activate.
+Its `must_choose` member reports exactly the `choose` outcome, and is not
+derived separately. Suppose that a session has already chosen, and that the
+product does not permit a change. When that grant is lost, the outcome is
+`binding_lost`, whatever the number of candidates is.
 
-#### The grants view names the place, and the product supplies the name
+#### The Grants View Names the Place, and the Product Supplies the Name
 
-A grant's scope is an identifier, and a person choosing a capacity reads a
-place. So each option in the grants view carries an optional `scope_name`. It
-is the product's name for the place the grant's scope names. "Admin ·
-Northwind Workshop" is a role label beside a `scope_name`.
+The scope of a grant is an identifier. A person who chooses between grants
+needs to read the name of a place. Each option in the grants view therefore
+carries an optional `scope_name`. It is the product's name for the place that
+the grant's scope identifies. In "Admin · Northwind Workshop", the first part
+is a role label and the second is a `scope_name`.
 
 **The product names the place, and the platform never invents a name.**
-Products call a tenant a workshop, a company, a practice or a team. Neither
-the name nor the noun belongs to the platform. A product that wants names
-implements the `ScopeNames` port. Its one operation, `namesFor`, maps a list
-of scopes to their names. The identity tier asks it once per view, for the
-scopes of the options.
+Products call a tenant a workshop, a company, a practice or a team. Neither the
+name nor the noun belongs to the platform.
 
-- **`global` carries no name.** It names no place. The tier does not ask the
-  port about it, and drops a name the port offers for it.
-- **A scope the port leaves unnamed carries no member.** The member is
-  absent, never null and never empty. The client then writes its own label
-  for the scope.
-- **A product without the port carries no `scope_name` at all.** The member
-  is optional, and a view without it is complete.
+A product that wants names implements the `ScopeNames` port. A *port* is an
+interface that the product implements and the identity tier calls. This port
+has one operation, `namesFor`, which maps a list of scopes to their names. The
+identity tier calls it once for each view, with the scopes of the options.
+
+- **`global` carries no name.** It does not identify a place. The tier does not
+  ask the port about it, and drops a name that the port offers for it.
+- **A scope that the port leaves unnamed carries no member.** The member is
+  absent, never null and never empty. The client then writes its own label for
+  the scope.
+- **A product without the port carries no `scope_name` at all.** The member is
+  optional, and a view without it is complete.
 - **A failure of the port fails the view.** The port reads the product's own
-  tables. The tier answers its error as it answers one from the grant store.
+  tables. The tier answers an error from the port in the same way as an error
+  from the grant store.
 - **The name decides nothing.** Activating a grant names a role and a scope,
-  never a name. A client renders the name as text and reads no meaning into
+  and never a name. A client renders the name as text and does not interpret
   it.
 
-**The name travels in the view because a choosing session can reach nothing
-else.** Every application route answers a choosing session with `409`. So a
-client on the chooser cannot fetch the names from the product. The grants
-view is one of the three routes that serve it.
+**The view carries the name because a choosing session can reach nothing
+else.** Every application route answers a choosing session with `409`. A client
+that shows the chooser therefore cannot fetch the names from the product. The
+grants view is one of the three routes that serve such a session.
 
-### AU9. The gateway routes, and where a route goes is how it is authenticated
+### AU9. The Gateway Routes, and Where a Route Goes Is How It Is Authenticated
 
 Kind: **convention**
 
-**The tier in front of an application is a gateway.** A gateway's question is
-which hop comes next. It holds a routing table: a path, and the service the
-request goes to. One of the services it can route to is the relying party
-of AU1, which is a proxy. A request sent there has its whole login handled
-there, and when the proxy is satisfied the request continues to the service
-behind it.
+**The tier in front of an application is a gateway.** A gateway decides which
+hop comes next. A *hop* is the next component that receives the request. The
+gateway holds a routing table, and each entry contains a path and the service
+to which the request goes.
 
-So there is no authentication switch in the gateway. **Choosing the hop is the
-authentication decision**, and everything else follows from it.
+One of those services can be the relying party of AU1, which is a proxy. That
+proxy handles the whole login for a request that is sent to it. When the proxy
+is satisfied, the request continues to the service behind it.
+
+The gateway therefore has no switch for authentication. **Choosing the hop is
+the authentication decision**, and everything else follows from it.
 
 - **A route sent to the relying party** requires a user principal from the
-  provider. The proxy runs the login, holds the session, and puts the access
-  token of AU2 in the `Authorization` header before the request goes on.
-- **A route sent straight to a service** is that service's to authenticate. It
-  arrives with every header intact, because the credential the service must
-  check travels in one of them.
+  provider. A *principal* is the party on whose behalf a request acts. The
+  proxy runs the login and holds the session. It puts the access token of AU2
+  in the `Authorization` header before the request continues.
+- **A route sent straight to a service** is authenticated by that service. The
+  request arrives with every header intact, because one of the headers carries
+  the credential that the service must check.
 
 **Public is not one of the choices.** A share link, a webhook signature and an
-API key are credentials. Those routes are authenticated, just not by this
-tier. The only genuinely public route is one a service takes with no
-credential at all. That is a property of the service, not of the gateway.
+API key are credentials. Those routes are authenticated, although not by this
+tier. The only truly public route is one that a service accepts with no
+credential at all. That is a property of the service, and not of the gateway.
 
 ```mermaid
 flowchart TD
@@ -782,63 +924,83 @@ flowchart TD
     D -->|yes| H["handler"]
 ```
 
-**Every principal is a role at a scope.** One decision serves all of them. A
-*user* arrives with the provider's token and holds the active grant's role and
-scope. A *link* principal arrives with a token in the path the application
-minted, and holds a declared role at the scope that token resolves to. A
-*machine* principal arrives with a signature or a key the application
-verifies, and holds a declared role at `global`. An *anonymous* principal
-arrives with nothing and holds a code-declared anonymous role. Past that step
-the four are one, and the check of 070 RB7 runs for each.
+**Every principal is a role at a scope.** One decision therefore serves all
+four kinds of principal:
 
-**Whichever tier establishes a credential owns the refusal for it.** The
-relying party answers `401` for a session it could not establish. It is also
-what redirects a browser to the login, because that is a proxy's act and never
-the application's (AU1). A service answers `401` for a signature or a key it
-could not verify. A link token that resolves to nothing is `404` and
-never `403`, because "it exists but is not yours" is a disclosure.
+- **A *user*** arrives with the provider's token, and holds the role and the
+  scope of the active grant.
+- **A *link* principal** arrives with a token in the path, which the
+  application minted. It holds a declared role at the scope to which that token
+  resolves.
+- **A *machine* principal** arrives with a signature or a key that the
+  application verifies. It holds a declared role at `global`.
+- **An *anonymous* principal** arrives with no credential, and holds an
+  anonymous role that is declared in code.
 
-**`403` is the application's alone.** It answers a question no gateway can
-ask: this caller is known, and this act is not theirs. The scope
-step reads every signal the request carries and lets none of them widen
-anything. The host names a tenant (092 TH2). A path segment names a resource
-or a narrower scope inside the tenant, and a body names what is acted on.
-Each is a *claim* the application checks against the session's active grant
-(AU8, 070 RB10). The request chooses what it asks about, never what it holds.
+After that step the four are treated in the same way, and the check of 070 RB7
+runs for each.
+
+**The tier that establishes a credential also gives the refusal for it.** The
+relying party answers `401` for a session that it could not establish. It also
+redirects a browser to the login. That redirect is an action of the proxy, and
+never of the application (AU1).
+
+A service answers `401` for a signature or a key that it could not verify. A
+link token that resolves to nothing is answered with `404`, and never with
+`403`. The answer "it exists but is not yours" would disclose that the resource
+exists.
+
+**Only the application answers `403`.** No gateway can ask the question that it
+answers. The caller is known, and this action is not permitted to them. The
+step that determines the scope reads every signal that the request carries, and
+no signal can widen the scope. The host names a tenant (092 TH2). A path
+segment names a resource, or a narrower scope inside the tenant. A body names
+the object of the action.
+
+Each signal is a *claim* that the application checks against the session's
+active grant (AU8, 070 RB10). The request chooses what it asks about, and never
+what it holds.
 
 **The routing table is declared once, and it is the whole of the routing.** A
-gateway configuration that hard-codes a product route asserts an architecture.
-The one it usually asserts is a single application process. A product
-serves its paths from one service or from a dozen. The table is the same shape
-either way. So the table names the services, names the hop
-for every path, and the gateway configuration is rendered from it.
+fixed product route in a gateway configuration assumes an architecture. Usually
+it assumes a single application process. However, a product serves its paths
+from one service or from a dozen, and the table has the same form in both
+cases. The table therefore names the services and names the hop for every path.
+The gateway configuration is rendered from the table.
 
-Nothing gates that the table and the services agree about what a route needs.
-Both failure cases surface the first time the route is used. A route sent
-straight through that the service guards is refused by the service. A route
-sent to the relying party that needed no login asks for one nobody needed.
-What is worth asserting is that every authenticated route declares its
-permission. The platform module's coverage function names each route that
-does not, and the product's suite calls it ([`070-rbac.md`](070-rbac.md)
+No gate checks that the table and the services agree about what a route needs.
+Both possible disagreements become visible the first time that the route is
+used:
+
+- **The route goes straight to a service that guards it.** The service refuses
+  the request.
+- **The route goes to the relying party although it needed no login.** The
+  person is asked for a login that nobody needed.
+
+It is useful to assert that every authenticated route declares its permission.
+The coverage function of the platform module names each route that does not,
+and the product's test suite calls that function ([`070-rbac.md`](070-rbac.md)
 RB11).
 
-An internal tool that is also a public package runs with no identity provider
-by routing every path straight to its service. It is the same table and the
-same code, never a second mode.
+An internal tool that is also a public package can run with no identity
+provider. It routes every path straight to its service. The table and the code
+are the same, and this is never a second mode.
 
-### AU10. Each identity field has one master, and the application renders read-only what it does not master
+### AU10. Each Identity Field Has One Master, and the Application Renders Read-Only What It Does Not Master
 
 Kind: **convention**
 
-Who owns a person's name, email and profile is one question with one answer,
-and the answer is per field. A rule that answers it per deployment, or per
-provider, describes a system nobody runs.
+A person's name, email and profile are stored in more than one system, so one
+system has to own each value. That system is the field's *master*. Which system
+is the master depends on the field. A rule that gives one answer for each
+deployment, or for each provider, does not describe any real system.
 
-#### Federation moves a master, and changes nothing else
+#### Federation Moves a Master, and Changes Nothing Else
 
-A provider brokers an upstream one: a social login, or a customer's own
-directory. There are then three parties, and the application sees the middle
-one.
+A provider can *broker* another provider, which means that it passes the
+sign-in to that provider. The other provider is the *upstream*. It is a social
+login, or a customer's own directory. Three parties are then involved, and the
+application sees only the middle one.
 
 ```mermaid
 flowchart LR
@@ -848,122 +1010,136 @@ flowchart LR
 ```
 
 **The token's `iss` is the provider, never the upstream.** The `sub` is the
-provider's subject. AU3's link key is untouched, and the application never
-learns the upstream exists. What brokering changes is that a field's master
-moves one hop up, and the provider becomes a cache of the upstream's copy.
+provider's subject. The link key of AU3 does not change, and the application
+never learns that the upstream exists. Brokering changes one thing. The master
+of a field moves one step further from the application, and the provider
+becomes a cache of the upstream's copy.
 
-So brokering is not a mode the application switches into. It is a fact about
-where some fields are written. The application's rule is the same either way:
-render read-only what it does not master.
+Brokering is therefore not a mode that the application switches into. It is a
+fact about where some fields are written. The application follows the same rule
+in both cases: it renders as read-only each field of which it is not the
+master.
 
-#### The default masters
+#### The Default Masters
 
 | Field | Master | Why |
 |---|---|---|
-| The subject | The provider | It is the identity. AU3. |
-| Password, MFA enrolment | The provider | Credentials. A tier that holds one is in the authentication chain (AU1). |
-| The login email, and `email_verified` | The provider | The address a person signs in and recovers with is a credential, and its verification is an authentication-grade fact. |
+| The subject | The provider | It is the identity (AU3). |
+| Password, MFA enrolment | The provider | They are credentials. A tier that holds a credential is in the authentication chain (AU1). |
+| The login email, and `email_verified` | The provider | A person signs in and recovers the account with this address, so it is a credential. Its verification is a fact that authentication relies on. |
 | Display name, avatar, locale, timezone, and every product preference | **The application** | The upstream never had them, and nobody else writes them. |
-| The contact email | **The application** | A display and notification attribute, not a credential. |
-| A profile field a provider mapper syncs, and every field under AU4's provider-is-source mode | The provider | Something upstream writes it, so the application caches it. |
+| The contact email | **The application** | It is an attribute for display and notification, and not a credential. |
+| A profile field that a provider mapper syncs, and every field under AU4's provider-is-source mode | The provider | Something upstream writes the field, so the application caches it. |
 
-**A brokered person still edits their timezone in the product.** Only the
-fields with a master upstream go read-only. A provider's mapper decides which,
-and that is configuration rather than a property of brokering.
+**A person with a brokered login still edits their timezone in the product.**
+Only the fields that have a master upstream become read-only. The provider's
+*mapper* decides which fields those are. A mapper is the provider's setting
+that copies fields from the upstream. The result is a matter of configuration,
+and not a property of brokering.
 
-**A repository declares the fields it masters** in its **Conventions**, and
-never a global mode. One provider brokers a social login for one tenant and
-holds local passwords for another, so a deployment-wide switch describes
-nothing true.
+**A repository declares the fields of which it is the master** in its
+**Conventions**, and it never declares a global mode. One provider brokers a
+social login for one tenant and holds local passwords for another. A switch for
+the whole deployment would therefore describe neither tenant correctly.
 
-#### The login email and the contact email are two fields
+#### The Login Email and the Contact Email Are Two Fields
 
-They start equal and they are allowed to diverge.
+The two emails start with the same value, and they are permitted to become
+different.
 
 | | Login email | Contact email |
 |---|---|---|
 | Master | The provider | The application |
-| What it is | A credential: the address that signs in and recovers | An attribute: where the product writes to a person |
-| Verified by | The provider, and `email_verified` says so | The application, for its own delivery purposes |
-| Changing it | AU4's `changeLoginEmail`, and the provider verifies | A plain write |
+| What it is | A credential: the address with which a person signs in and recovers the account | An attribute: the address at which the product writes to a person |
+| Verified by | The provider, and `email_verified` states the result | The application, for its own delivery purposes |
+| Changing it | `changeLoginEmail` in AU4, and the provider verifies the address | An ordinary write |
 
-A product with one address for both is the common case, and it holds them as
-two fields that happen to agree. **Treating them as one is what makes a
-notification preference change look like a credential change.**
+Commonly, a product has one address for both purposes. It still holds the
+address as two fields that have the same value. **When a product treats them as
+one field, a change to a notification preference looks like a change to a
+credential.**
 
-#### The application owns the screen, and the provider performs the operation
+#### The Application Owns the Screen, and the Provider Performs the Operation
 
-An application whose provider is its own has no reason to send a person to an
-unbranded account console. It builds the screen. What it does behind the
-screen differs by what the field is.
+When the provider is the product's own, the application has no reason to send a
+person to an account console without branding. The application builds the
+screen. What it does behind the screen depends on the field.
 
 | The person changes | The application does |
 |---|---|
-| A field it masters | Writes it. No provider call. |
-| The login email | Calls `changeLoginEmail` (AU4), which sets the address **unverified** and triggers the provider's verification. |
-| A password, or an MFA enrolment | Opens a provider-hosted flow. Never a form the application posts. |
+| A field of which the application is the master | It writes the field. It makes no provider call. |
+| The login email | It calls `changeLoginEmail` (AU4), which sets the address as **unverified** and triggers the provider's verification. |
+| A password, or an MFA enrolment | It opens a flow that the provider hosts. It never uses a form that the application posts. |
 
-**The application never asserts verification about an address it mailed**.
-Setting `email_verified` from application code makes the claim mean whatever
-the application decided. Every rule reading it then rests on nothing, AU4's
-provider-is-source condition among them.
+**The application never asserts that it verified an address to which it sent
+mail.** Suppose that application code set `email_verified`. The claim would
+then mean whatever the application decided. Every rule that reads the claim
+would then have no basis. One of them is the condition of AU4's
+provider-is-source mode.
 
-**A password never enters the application's process.** That is AU1, and a
-branded page collecting one breaks it as thoroughly as an OIDC library would.
-The application decides where the person goes and what it looks like, and the
-provider owns the form.
+**A password never enters the application's process.** AU1 states that rule. A
+branded page that collects a password breaks it as completely as an OIDC
+library in the application would. The application decides where the person goes
+and what that place looks like. The provider owns the form.
 
-The line is one sentence: **the application owns the navigation, never the
-credential**.
+One sentence states the division: **the application owns the navigation, never
+the credential**.
 
-## The artifacts
+## The Artifacts
 
-Per PC3, under [`contracts/auth/`](../contracts/auth/):
+Under PC3, these files are in [`contracts/auth/`](../contracts/auth/):
 
-- **`me.schema.json`**: the AU6 client identity document.
+- **`me.schema.json`**: the client identity document of AU6.
 
-**There is no schema for the AU2 token, and its absence is the rule.** The
-shape is RFC 9068's. A file here restating it would be a second answer to a
-settled question, drifting from the RFC the moment either moved.
-- **`grants.schema.json`**: the AU8 session grants view, `$ref`-ing the RBAC
-  contract for the grant. It is a rendering input and never a control, and it
-  carries no permission for any grant. What a grant can do is the `me`
-  document's answer for the active one. Listing the others' would put a union
-  on screen.
+**No schema for the AU2 token exists, and its absence is the rule.** RFC 9068
+defines the shape. A file here that restated it would be a second answer to a
+question that is already settled. The two would differ as soon as either one
+changed.
+
+- **`grants.schema.json`**: the session grants view of AU8. It uses `$ref` to
+  refer to the RBAC contract for the grant. It is an input for rendering and
+  never a control, and it carries no permission for any grant. The `me`
+  document states what the active grant can do. If the view listed the
+  permissions of the other grants, the screen would show a union of all of
+  them.
+
   Each option carries the product's `scope_name` where the product supplies
-  one. That member is additive under PC6, so the view stays at schema
+  one. That member is an addition under PC6, so the view stays at schema
   version 1.
-- **`activation.schema.json`**: the request and the 200 body of
-  `POST /api/v1/me/active`. The request names a role and a scope. The subject
-  is the session's and is not a member. The 200 names `bound`, `switched` or
-  `unchanged`.
-- **`identity.openapi.yaml`**: the three identity routes, in OpenAPI 3.1.
-  Response bodies `$ref` the schemas in this directory and the problem
-  envelope. The library that implements the routes vendors this file. A
-  service that mounts the routes copies it and rewrites the path prefix
-  ([`050-http.md`](050-http.md) HA2).
-- **`corpus.json`**: validity cases for the client identity document, plus
-  behavioural cases a live deployment must satisfy. Every claim about the
-  token is a behavioural case, because nothing here describes its shape.
-- **`vocabulary.json`**: every name this document and
-  [`070-rbac.md`](070-rbac.md) give an implementation to carry. Outcomes,
-  reasons, error codes, problem slugs with their statuses, audit actions, the
-  option dimensions and their values, and the operations of each port. Where
-  a language's conventions differ, it carries one spelling per language. An
-  implementation carries a name that is in it, or the name is not carried.
-  Three implementations that each spelled one refusal their own way were
-  three answers to one question. This file answers it once.
-- **`resolution.json`**, under [`contracts/tenancy/`](../contracts/tenancy/).
-  A fixture of grants, bindings and a host map, then the cases AU8 fixes.
-  How a session resolves, how a switch is answered, and what the grants view
-  says, each with the outcome it expects. One corpus judges every
-  implementation of the resolver, which is why the resolver is a pure function
-  of its arguments.
+- **`activation.schema.json`**: the request and the 200 body of `POST
+  /api/v1/me/active`. The request names a role and a scope. The subject is the
+  session's subject, and is not a member of the request. The 200 body names
+  `bound`, `switched` or `unchanged`.
+- **`identity.openapi.yaml`**: the three identity routes, in OpenAPI 3.1. The
+  response bodies use `$ref` to refer to the schemas in this directory and to
+  the problem envelope. The library that implements the routes keeps a copy of
+  this file. A service that mounts the routes copies the file and rewrites the
+  path prefix ([`050-http.md`](050-http.md) HA2).
+- **`corpus.json`**: the conformance test cases. Some check whether a client
+  identity document is valid. Others describe behaviour that a live deployment
+  must show. Every statement about the token is a behaviour case, because
+  nothing here describes the token's shape.
+- **`vocabulary.json`**: every name that this document and
+  [`070-rbac.md`](070-rbac.md) give an implementation to carry. It contains the
+  outcomes, reasons, error codes, audit actions, and the problem slugs with
+  their statuses. It also contains the option dimensions with their values, and
+  the operations of each port.
 
-**The problem slugs are the vocabulary's**. HA3 makes the type URI the
-product's base and the slug, and leaves the slug to the service. The identity
-tier's slugs are one set across every implementation, because a client reads
-them.
+  Where the conventions of programming languages differ, the file carries one
+  spelling for each language. An implementation carries only names that are in
+  the file. If three implementations each spelled one refusal in their own way,
+  one question would have three answers. This file answers it once.
+- **`resolution.json`**, under [`contracts/tenancy/`](../contracts/tenancy/): a
+  fixture of grants, bindings and a host map, and then the cases that AU8
+  fixes. The cases cover how a session resolves, how a switch is answered, and
+  what the grants view states. Each case has the outcome that it expects. One
+  set of test cases judges every implementation of the resolver. The resolver
+  is therefore a pure function of its arguments.
+
+**The vocabulary defines the problem slugs.** HA3 builds the type URI from the
+product's base and the slug. It leaves the choice of slug to the service. The
+slugs of the identity tier are the same set in every implementation, because a
+client reads them.
 
 | Slug | Status | Carries |
 |---|---|---|
@@ -979,99 +1155,109 @@ them.
 | `internal-error` | `500` | |
 
 A problem carries `end_session`, `outcome` and `grant` as its extension
-members, and no other. A stored binding that names another person is a data
-fault. It answers `internal-error`, never a refusal the caller is told about.
+members, and no other. If a stored binding names another person, the stored
+data is faulty. The answer is then `internal-error`. It is never a refusal that
+the caller is told about.
 
 ## Decisions
 
-- **The provider owning the whole profile, as the identity provider does at a
-  social login**. A person edits their name where they signed in, and the
-  application caches it. That reads well where the provider is somebody else's
+- **The provider owns the whole profile, as an identity provider does at a
+  social login.** A person edits their name where they signed in. The
+  application caches it. That works well where somebody else owns the provider
   and the person already administers an account there. It is wrong where the
-  provider is the product's own. It sends a person to an unbranded console
-  for a field the product could have written itself. AU10 keeps it as
-  the third row, for the fields something upstream actually writes.
-- **The application owning the whole profile and pushing it back**. One screen
-  writes everything, and a synchroniser carries the credentials up to the
-  provider. That gives two writable copies of one fact, and the synchroniser
-  is where they diverge. Worse, it puts a password in the application's
-  process, which AU1 forbids for reasons that have nothing to do with profile
-  (AU10).
-- **A deployment-wide mode, provider-owned or application-owned**. It reads as
-  the simpler rule until one provider brokers a social login for one tenant
-  and holds local passwords for another. The master is a property of the
-  field, so the declaration is a list of fields (AU10).
-- **A proxy-minted identity token, as the preferred form**. One shape would
-  reach every backend whatever provider sat behind the proxy, which is a real
-  benefit. It is also an internal contract, and PC2 admits one only where no
-  standard suffices. RFC 9068 fixes the shape, RFC 8707 and RFC 9700 restrict
-  the audience, and RFC 8693 covers the swap with the authorization server
-  minting. RFC 10017, which AU1 adopts whole, describes the provider's access
+  provider is the product's own. It sends a person to a console without
+  branding for a field that the product could have written itself. AU10 keeps
+  this arrangement in one row of its table, for the fields that something
+  upstream actually writes.
+- **The application owns the whole profile and pushes it back to the
+  provider.** One screen writes everything. A synchroniser carries the
+  credentials up to the provider. That gives two writable copies of one fact,
+  and the synchroniser is the place where they start to differ. It also has a
+  worse effect. It puts a password in the application's process, which AU1
+  forbids for reasons that do not concern the profile (AU10).
+- **One mode for the whole deployment, either provider-owned or
+  application-owned.** It appears to be the simpler rule. It fails when one
+  provider brokers a social login for one tenant and holds local passwords for
+  another. The master is a property of the field, so the declaration is a list
+  of fields (AU10).
+- **An identity token that the proxy mints, as the preferred form.** One shape
+  would reach every backend, whatever provider was behind the proxy. That is a
+  real benefit. It is also an internal contract, and PC2 permits one only where
+  no published standard is sufficient.
+
+  RFC 9068 fixes the shape, and RFC 8707 and RFC 9700 restrict the audience.
+  RFC 8693 covers the exchange, in which the authorization server mints the
+  token. RFC 10017, which AU1 adopts whole, describes the provider's access
   token and no other (AU2).
-- **The transaction-tokens draft, as the standard that would have admitted
-  minting**. `draft-ietf-oauth-transaction-tokens` is the one document
-  describing an edge-minted internal token. It is an Internet-Draft that has
-  not reached the IESG, and it expires in January 2027. Even in it a separate
-  Transaction Token Service mints, rather than the edge signing for itself.
-  This is the candidate PC2 asks a standard to name (AU2).
-- **Plain injected headers, admitted where network isolation is enforced**.
-  Not admitted, and nothing stands in their place. A header carries no
-  signature, so a backend has nothing to verify. The guarantee would rest on
-  a topology property, which is the condition rather than a mitigation of it
-  (AU2).
-- **A contract of our own describing the RFC 9068 token**. It would pin the
-  optional claims this repository's rules read, and a validator would then
-  catch a misconfigured provider before a request did. It is also an internal
-  contract for a shape a standard already fixes. That is the act PC2 forbids,
-  and the same act as minting one size down. The provider checklist in the
-  register carries the verification instead (AU2).
-- **The cost of adding nothing, stated plainly**. A provider emits `roles` or
-  `groups` where someone configured it to, and the token is well formed with
-  them present. No schema can refuse a claim the RFC permits. So the rule
-  against reading them is a rule, tested as behaviour (AU2).
-- **A public-or-not switch at the gateway**. It reads well until the routes
-  that are neither arrive. A share link and a webhook signature are
-  credentials, so calling those routes public groups them with the one case
-  that has none. A gateway told a route is public then strips the header the
-  credential travels in. Routing by hop keeps the distinction the credentials
-  already make (AU9).
-- **The application performing the login redirect**. The gateway would forward
-  everything, and an application answering `401` would trigger the relying
+- **The transaction-tokens draft, as the standard that would have permitted
+  minting.** `draft-ietf-oauth-transaction-tokens` is the one document that
+  describes an internal token minted at the edge. It is an Internet-Draft that
+  has not reached the IESG, and it expires in January 2027. Even in that draft,
+  a separate Transaction Token Service mints the token. The edge does not sign
+  for itself. This is the candidate that PC2 asks a standard to name (AU2).
+- **Plain injected headers, permitted where network isolation is enforced.**
+  They are not permitted, and nothing takes their place. A header carries no
+  signature, so a backend has nothing to verify. The guarantee would depend on
+  a property of the network layout. Network isolation is that same property, so
+  it does not reduce the risk (AU2).
+- **An internal contract that describes the RFC 9068 token.** It would fix the
+  optional claims that the rules in this repository read. A validator would
+  then find a wrongly configured provider before a request did. It is also an
+  internal contract for a shape that a published standard already fixes. PC2
+  forbids that, and minting a token breaks PC2 in the same way on a larger
+  scale. The provider checklist in the acceptable solutions list carries the
+  verification instead (AU2).
+- **The cost of adding nothing to the token.** A provider emits `roles` or
+  `groups` where somebody configured it to do so. The token is well formed with
+  them present. No schema can refuse a claim that the RFC permits. The
+  prohibition on reading them is therefore a rule, and it is tested as
+  behaviour (AU2).
+- **A switch at the gateway that marks a route as public or not.** It works
+  until a product has routes that are neither. A share link and a webhook
+  signature are credentials. If those routes are called public, they are
+  grouped with the one case that has no credential. A gateway that is told a
+  route is public then removes the header that carries the credential. Routing
+  by hop keeps the distinction that the credentials already make (AU9).
+- **The application performs the login redirect.** The gateway would forward
+  everything, and an application that answered `401` would trigger the relying
   party's redirect. That puts the application in the authentication chain,
-  which AU1 forbids. Routing the path to the proxy is the answer (AU9).
-- **A catalog gate that the table and the services agree**. A disagreement
-  fails on first use in a way the operator sees. A gate would have to read
-  routes to decide what a service enforces, which is the PC4 violation. What
-  is worth a gate is app-specific and lives in each repository (AU9).
-- **A shared user directory in the proxy**. The proxy would resolve to a
-  shared user id before minting, hiding the provider from applications
-  entirely. That requires the proxy to own a user directory: a great deal
-  more than a proxy, and the beginning of the framework PC1 forbids.
-- **A bare subject as the argument of AU4's operations**. It reads as the
-  shorter signature. It contradicts AU3 one section above it. It also leaves
-  an adapter unable to refuse a reference from a provider it does not serve
-  (AU4).
-- **`ensureIdentity` returning the pair alone**. The caller then cannot tell
-  whether it created the account. An invitation armed with `set_password` on
-  an account another application owns resets a working credential (AU4).
-- **A revoke that reports a fault when the provider holds nothing**. It reads
-  as the honest answer to a 404. It aborts the removal ahead of the local
-  record and leaves the dangling link the operation exists to clear. A result
-  carrying "nothing was held" keeps the honesty without the damage (AU4).
-- **A third tenancy for a product with no tenants**. It names the case. It
-  also resolves identically to `single_host` in every implementation, so it
-  is a value nothing reads. A declared value nothing reads drifts from what
+  which AU1 forbids. The answer is to route the path to the proxy (AU9).
+- **A shared CI gate that checks whether the table and the services agree.** A
+  disagreement fails at first use, and the operator sees it. A gate would have
+  to read routes to decide what a service enforces, which would break PC4. The
+  checks that are worth a gate are specific to one application, and each
+  repository contains its own (AU9).
+- **A shared user directory in the proxy.** The proxy would resolve each person
+  to a shared user id before it minted a token. That would hide the provider
+  from applications completely. The proxy would then have to own a user
+  directory. That is much more than a proxy, and it is the beginning of the
+  framework that PC1 forbids.
+- **A subject without its issuer, as the argument of AU4's operations.** The
+  signature appears shorter. It contradicts AU3, which is the rule immediately
+  before AU4. It also leaves an adapter unable to refuse a reference from a
+  provider that it does not serve (AU4).
+- **`ensureIdentity` returns only the pair.** The caller then cannot tell
+  whether it created the account. An invitation that requires `set_password` on
+  an account that another application owns resets a working credential (AU4).
+- **A revocation that reports a fault when the provider holds nothing.** It
+  appears to be the accurate answer to a 404. It stops the removal before the
+  local record, and leaves the broken link that the operation exists to clear.
+  A result that carries "nothing was held" is equally accurate and does not
+  cause that damage (AU4).
+- **A third tenancy for a product with no tenants.** It gives the case a name.
+  It also resolves in the same way as `single_host` in every implementation, so
+  no code reads it. A declared value that no code reads can differ from what
   the product believes it declared (AU8).
-- **A shared resource's membership as a grant at a scope**. It fits RB5's
-  shape. It gives a person one grant per group, and RB6 gives a session one
-  active grant. A person then picks a capacity to see their own list. The
-  membership is an access list on the row and the check is RB10's ownership
-  case (AU8).
-- **Ignoring a body member the activation does not read**. It is the more
-  compatible answer and the wrong one. A client sending `subject` or
-  `session` believes it chose one, and ignoring the member leaves that belief
-  intact until something reads it (AU8).
-- **Two no-grant reasons, with the HTTP binding deriving the host cases**.
-  It keeps the resolver smaller. Every binding then re-derives 092 TH3's two
-  host answers from what the resolver did not say. Two bindings derived them
-  differently (AU8).
+- **Membership of a shared resource as a grant at a scope.** It fits the shape
+  of RB5. It gives a person one grant for each group, and RB6 gives a session
+  one active grant. A person then has to choose a grant to see their own list.
+  The membership is an access list on the row, and the check is RB10's
+  ownership case (AU8).
+- **Ignoring a body member that the activation does not read.** It is the more
+  compatible answer, and it is the wrong one. A client that sends `subject` or
+  `session` believes that it chose one. If the server ignores the member, the
+  client keeps that belief until some code reads the member (AU8).
+- **Two reasons for having no grant, with the HTTP binding deriving the host
+  cases.** It keeps the resolver smaller. Every binding then has to derive the
+  two host answers of 092 TH3 from what the resolver did not state. Two
+  bindings can derive them differently (AU8).

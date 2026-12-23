@@ -1,143 +1,175 @@
-# AGENTS.md — the Aurum Alpha agent standard
+# AGENTS.md: The Agent Standard
 
-This is the standard every Aurum Alpha repository's own `AGENTS.md` is
-written to, and the rules themselves. A repository's `AGENTS.md` references
-this file for everything it does not need to restate and carries only what is
-local. An agent working in any Aurum Alpha repository works under this
-document, whether or not that repository restates it.
+This file is the standard for how coding agents work in a repository. A *coding
+agent* is an AI tool that reads and changes the code of a repository. A
+repository that adopts this standard has its own `AGENTS.md`, which follows
+this document. The repository's own file refers to this one for every rule that
+it does not need to restate. It contains only what is local to that repository.
 
-## Why this exists
+An agent that works in a repository that adopts this standard follows this
+document, whether or not that repository restates it. This file is also the
+agent guidance for the repository that contains it.
 
-What a coding agent is told is an input to the codebase, with the same
-standing as a lockfile. It gets one source of truth, versioned and reviewed.
-Each tool that arrives brings its own rules directory, and a second copy of
-the guidance drifts from the first without anything failing.
+## Why This Exists
 
-## The format is AGENTS.md, and the format is not ours
+The instructions that a coding agent receives are an input to the codebase,
+with the same standing as a lockfile. They therefore have one source of truth,
+which is versioned and reviewed. Each new agent tool brings its own rules
+directory. A second copy of the guidance then begins to differ from the first,
+and nothing fails.
 
-`AGENTS.md` is an open format, published at <https://agents.md/> and stewarded by
-the Agentic AI Foundation at the Linux Foundation. It is a README written for a
-coding agent rather than for a person. Writing to it is what makes a repository
-legible to an agent nobody here configured.
+## The Format Is AGENTS.md, an Open Format
 
-The format fixes four things. Each one is a rule below rather than a preference:
+`AGENTS.md` is an open format, published at <https://agents.md/> and maintained
+by the Agentic AI Foundation at the Linux Foundation. The file is a README that
+is written for a coding agent and not for a person. When a repository uses this
+format, an agent can read its guidance even if nobody configured that agent for
+the repository.
 
-- **The filename and the location.** `AGENTS.md`, at the root of the repository.
-- **The syntax.** Markdown, with no required fields. An agent reads the headings
-  and the prose it finds.
-- **The scope.** A subtree carries its own `AGENTS.md`, and the file nearest the
-  edited code wins. A file further up still governs what the nearer one leaves
-  unsaid.
-- **The precedence.** An instruction typed into a session outranks every file. An
-  agent told to work another way says which rule it is setting aside, and still
-  stops where rule 5 stops it.
+The format fixes four things. Each one is a rule in this standard, and not a
+preference:
 
-**The six required sections below are ours.** The format asks for none of them.
-A conformant file here answers six questions the format never asked.
+- **The filename and the location.** The file is named `AGENTS.md`, and it is
+  at the root of the repository.
+- **The syntax.** The file is written in Markdown, and it has no required
+  fields. An agent reads the headings and the prose that it finds.
+- **The scope.** A *subtree* is a directory and everything below it. A subtree
+  can have its own `AGENTS.md`, and the file nearest to the edited code takes
+  precedence. A file further up still governs whatever the nearer file does not
+  mention.
+- **The precedence.** An instruction that is typed into a session takes
+  precedence over every file. An agent that is told to work in another way
+  states which rule it is setting aside. It still stops where rule 5 requires
+  it to stop.
 
-**A tool that insists on its own filename gets a symbolic link, never a copy:**
+**This standard adds the six required sections that are described below.** The
+format does not require any of them. A file that conforms to this standard
+therefore answers six questions that the format does not ask.
+
+**When a tool requires its own filename, give it a symbolic link, and never a
+copy:**
 
 ```sh
 ln -s AGENTS.md AGENT.md
 ```
 
-A link cannot disagree with its target. A copy disagrees the first time one of
-the two is edited, and nothing goes red when it does. `CLAUDE.md` is the one file
-here that is not a link, and rule 1 says why.
+A link always has the same content as its target. A copy differs from the
+target as soon as somebody edits one of the two, and no check fails when that
+happens. `CLAUDE.md` is the one file in this standard that is not a link, and
+rule 1 states the reason.
 
-## Adoption, and what happens at handover
+## Adoption, and What Happens When a Repository Changes Owner
 
-Every repository has an `AGENTS.md` at its root. It is short. It answers the six
-required sections below with what is true *of that repository*. For everything
-else it points here:
+Every repository that adopts this standard has an `AGENTS.md` at its root. The
+file is short. It answers the six required sections below with what is true *of
+that repository*. For everything else, it refers to this document:
 
 ```markdown
-This repository follows the Aurum Alpha agent standard:
+This repository follows the agent standard:
 https://github.com/aurum-alpha/workflows/blob/main/AGENTS.md
 Rules below are additional to it, or state where this repository differs.
 Nothing below restates it: a paragraph that could be pasted unchanged into
 another repository belongs in the standard, not here.
 ```
 
-The last two lines are part of the block. They are the one sentence every
-repository carries about restatement, so the rule is written once, here.
+The last two lines are part of the block. They are the only statement about
+restatement that a repository's file contains. The rule itself is therefore
+written once, in this document.
 
-**A repository built for a client vendors this file instead of linking it.** At
-handover the client repository can no longer reach `aurum-alpha/workflows`. A
-link then becomes a dead reference to a private repo. That is worse than
-nothing, because it reads like guidance that exists. Copy this document to
-`docs/agent-standard.md` in that repository, and reference the copy. What it
-loses is future updates, which is correct: it is no longer ours.
+**When a repository changes owner, copy this file into it.** The copy replaces
+the link. The *owner* of a repository is the team or organisation that is
+responsible for it. Copy this document to `docs/agent-standard.md` in that
+repository, and refer to the copy in its `AGENTS.md`.
 
-Nothing here depends on reaching this repository at runtime. Every rule below is
-stated so a reader outside Aurum Alpha can follow it.
+This repository is public under the MIT License, so the new owner and its
+agents can still read this document here. However, this repository continues to
+change, and the new owner does not control it. The new owner can decide to stop
+using it, and must still be able to follow every rule.
 
-## The six required sections
+The copy is the version that the software was built to, and it stays with the
+code. It does not receive later updates. That is correct, because the new owner
+decides what changes.
 
-A repository's `AGENTS.md` answers all six. Where the standard answer is right,
-say so in a line and move on. The section still has to be present. A reader
-cannot distinguish "the default applies" from "nobody considered it" by
-absence.
+An agent does not need access to this repository while it works. Every rule
+below is stated so that a reader outside this repository can follow it.
+
+## The Six Required Sections
+
+A repository's `AGENTS.md` answers all six sections. Where the answer in this
+standard is right for the repository, the section states that in one line. The
+section must still be present. When a section is absent, a reader cannot tell
+whether the default applies or whether nobody considered the question.
 
 | Section | Answers |
 |---|---|
-| **Source of truth** | Which documents govern, and which wins when they disagree |
-| **Work queue** | Where work comes from, and where it does not |
-| **Commands** | How to build, test, lint and run this thing, verbatim |
-| **Quality gates** | What must pass before a commit, and before a push |
+| **Source of Truth** | Which documents govern the repository, and which document takes precedence when they disagree |
+| **Work Queue** | Where work comes from, and where it does not come from |
+| **Commands** | How to build, test, lint and run the software, with each command stated verbatim |
+| **Quality Gates** | What must pass before a commit, and what must pass before a push |
 | **Approval** | What an agent is permitted to do unattended, and where it stops |
-| **Conventions** | What this repository does differently from the standard |
+| **Conventions** | What the repository does differently from the standard |
 
-## The rules
+## The Rules
 
-### 1. One source of agent guidance
+### 1. One Source of Agent Guidance
 
-`AGENTS.md` at the repository root is the source. There is no second copy of
-it. A subtree carries its own where it needs one, holding what is local to that
-subtree and nothing that already stands above it.
+`AGENTS.md` at the root of the repository is the source of agent guidance, and
+it has no second copy. Where a subtree needs its own `AGENTS.md`, that file
+contains what is local to the subtree. It contains nothing that a file above it
+already states.
 
-**Two agent tools are supported: Cursor and Claude Code.** That is a closed set,
-and it is the reason this rule is enforceable at all. Every tool admitted brings
-a directory, every directory acquires a copy of the guidance, and no copy
-announces itself. A third tool is a decision someone argues for and this
-document records. It is never a directory that appears in a repository and is
-discovered later.
+**This standard supports two agent tools: Cursor and Claude Code.** The set is
+closed. That is the reason that this rule can be enforced at all. Every
+additional tool brings a directory, and every directory acquires a copy of the
+guidance. Nothing reports that the copy exists. To add a third tool, somebody
+must argue for it, and this document records the decision. A third tool is
+never a directory that appears in a repository and is discovered later.
 
 Cursor reads `AGENTS.md` directly and needs nothing else.
 
-Claude Code reads `CLAUDE.md`, not `AGENTS.md`. So `CLAUDE.md` exists, and its
-first line imports the source:
+Claude Code reads `CLAUDE.md`, and it does not read `AGENTS.md`. A repository
+therefore has a `CLAUDE.md`, and the first line of that file imports the
+source:
 
 ```markdown
 @AGENTS.md
 ```
 
-**The `@` is load-bearing.** It is Claude Code's import syntax, which expands the
-target into context at session start. A markdown link, `See [AGENTS.md](AGENTS.md)`,
-is *not* an import. It loads a file whose entire content tells the agent to go
-read something it will not go and read.
+**The `@` character is required.** It is Claude Code's import syntax. When a
+session starts, Claude Code replaces that line with the content of `AGENTS.md`
+in the agent's context. The *context* is the text that an agent has available
+during a session.
 
-Claude-specific lines can follow the import. A restatement of anything above
-it is not permitted to follow.
+A markdown link, `See [AGENTS.md](AGENTS.md)`, is *not* an import. With such a
+link, Claude Code loads a file whose entire content tells the agent to read
+another file. The agent does not read that other file.
 
-Parallel rule trees are not created: no `.clinerules/`, `.kiro/steering/`,
-`.rulesync/`, `.roo/`, `.windsurfrules`, `.github/copilot-instructions.md`,
-`.cursor/rules/`, `WARP.md`. Not one of these belongs to a supported tool. A
-tree for a tool nobody runs is guidance nobody maintains, and agents can still
-read it.
+Lines that apply only to Claude can follow the import. A restatement of
+anything that the import already contains is not permitted there.
 
-**Path-scoped rules for one tool are not created.** `.claude/rules/` is Claude
-Code's own mechanism, and a rule written there binds Claude Code alone. Cursor
-never reads it, so the next session breaks a rule it was never shown. The pair below
-answers the same need and reaches both tools.
+Do not create parallel rule trees. A *rule tree* is a file or a directory that
+holds agent guidance in the form that one tool reads. Do not create
+`.clinerules/`, `.kiro/steering/`, `.rulesync/`, `.roo/`, `.windsurfrules`,
+`.github/copilot-instructions.md`, `.cursor/rules/` or `WARP.md`. Not one of
+these belongs to a supported tool. When nobody runs a tool, nobody maintains
+its rule tree, and agents can still read the outdated guidance.
 
-**Guidance belonging to one subtree lives in that subtree, as another
-`AGENTS.md`.** That is the format's own mechanism, and it does two things at
-once. A rule about one package reaches an agent working in that package, and it
-stays out of every other session's context. Context is the reason it matters:
-adherence falls off past roughly 200 lines in one file.
+**Do not create path-scoped rules for one tool.** A *path-scoped rule* applies
+only when an agent works on files in a stated path. Claude Code has its own
+mechanism for this, `.claude/rules/`, and a rule written there applies to
+Claude Code alone. Cursor never reads it, so the next session in Cursor breaks
+a rule that it was never shown. The pair of files described below meets the
+same need and reaches both tools.
 
-A nested `AGENTS.md` carries the same pair the root carries, for the same reason:
+**Guidance that belongs to one subtree is stored in that subtree, in another
+`AGENTS.md`.** This is the format's own mechanism, and it has two effects. A
+rule about one package reaches an agent that works in that package. The rule
+also stays out of the context of every other session. The size of the context
+is the reason that this matters. Agents follow the guidance less reliably when
+one file is longer than roughly 200 lines.
+
+A nested `AGENTS.md` has the same pair of files as the root, for the same
+reason:
 
 ```text
 src/server/api/AGENTS.md    the guidance
@@ -145,280 +177,348 @@ src/server/api/CLAUDE.md    one line, @AGENTS.md
 ```
 
 Claude Code loads a directory's `CLAUDE.md` when it reads a file in that
-directory. It does not go looking for a nested `AGENTS.md`. Without the second
-file the guidance binds one supported tool and not the other.
+directory. It does not look for a nested `AGENTS.md`. Without the second file,
+the guidance reaches one supported tool and not the other.
 
-**A nested file carries only what is local.** That is the root file's own
-relationship to this document, one level down. A paragraph true of the whole
-repository belongs at the root. A paragraph true of another repository belongs
-here.
+**A nested file contains only what is local to its subtree.** The root file has
+the same relationship to this document, one level higher. A paragraph that is
+true of the whole repository belongs in the root file. A paragraph that is also
+true of another repository belongs in this document.
 
-**A rule reaching several sibling trees sits where its subject sits.** The root's
-table then records what else it governs. Three copies under three directories is
-the failure rule 1 exists to stop. The root file is read in every session, so one
-line there reaches an agent working in any of them.
+**A rule for several sibling subtrees is stored where its subject is.** A table
+in the root file records what else the rule governs. Three copies in three
+directories are the failure that rule 1 exists to prevent. An agent reads the
+root file in every session. One line there therefore reaches an agent that
+works in any of the subtrees.
 
-**Vendoring a dependency's source drops its agent guidance.** A copied
-`AGENTS.md` is another repository's instructions. The nearest-file rule hands
-them to an agent editing the copy. They name a work queue, a gate and an approval
-path that are not this repository's. The copy is not edited here at all: a
-correction moves the pin and re-copies. The tool that vendors the tree excludes
-those files the way it excludes git metadata.
+**When a dependency's source is vendored, its agent guidance is removed.** To
+*vendor* a dependency is to copy its source code into the repository. A copied
+`AGENTS.md` contains the instructions of another repository. The nearest file
+takes precedence, so an agent that edits the copied source follows those
+instructions. They name a work queue, a gate and an approval path that do not
+belong to the repository that holds the copy.
 
-*A tool-specific configuration file is not guidance and is out of scope: an MCP
-server list, a model selection, an editor setting. The rule governs prose that
-tells an agent how to work.*
+The copied source is never edited in the repository that holds it. A correction
+changes the pin, which is the recorded version of the dependency, and copies
+the source again. The tool that vendors the tree excludes the guidance files in
+the same way that it excludes git metadata.
 
-### 2. The named work queue is the only work queue
+*A tool-specific configuration file is not guidance, and this rule does not
+apply to it. Examples are an MCP server list, a model selection and an editor
+setting. The rule governs prose that tells an agent how to work.*
 
-Each repository names exactly one tracker in its **Work queue** section: GitHub
-Issues, or Linear, or whatever it is. It says explicitly which trackers are
-*not* in use. An issue filed in an unused tracker is invisible to everyone
-working from the real one. That is worse than an unfiled issue, because it
-looks handled.
+### 2. The Named Work Queue Is the Only Work Queue
+
+Each repository names exactly one tracker in its **Work Queue** section. A
+*tracker* is the tool that lists the work, such as GitHub Issues or Linear. The
+section also states explicitly which trackers are *not* in use. When an issue
+is filed in an unused tracker, nobody who works from the real one can see it.
+That is worse than an issue that nobody filed, because the problem appears to
+be handled.
 
 **Implement one issue at a time.** Do not derive parallel workstreams from a
-plan document. A plan says what order things happen in; the tracker says what is
-being worked on now.
+plan document. A plan states the order in which the work happens. The tracker
+states what is being worked on now.
 
-**One issue per pull request.** Branch names carry the issue reference. Link the
-issue in the pull request body. Use closing keywords only where the pull request
-actually completes the work.
+**One pull request covers one issue.** Each branch name contains the issue
+reference. Link the issue in the body of the pull request. A *closing keyword*
+makes GitHub close the issue when the pull request merges. Use one only when
+the pull request completes the work.
 
-### 3. The docs win, and a correction lands in the docs
+### 3. The Docs Win, and a Correction Lands in the Docs
 
-When code and the governing documents disagree, **the documents are right and
-the code is a defect**. That holds until someone changes the documents, in
-their own change, saying so.
+When the code and the governing documents disagree, **the documents are right
+and the code is a defect**. This remains true until somebody changes the
+documents. That change is made separately, and it states that it changes the
+documents.
 
-An agent that discovers a document is wrong updates the document. It does not
-encode the correction only in code, where the next agent will not find it. It
-does not leave the correction only in a chat transcript, a pull request
-comment, or an issue thread. **Operational procedures are the sharpest case.**
-A new or altered procedure a human has to run lands in the repository's
-operations documentation. It lands in the *same* change as the code that
-introduced it, or it does not exist.
+An agent that discovers an error in a document updates the document. It does
+not make the correction only in the code, because the next agent will not find
+it there. It does not leave the correction only in a chat transcript, a pull
+request comment or an issue thread.
 
-**A document carries no history of its own drafting.** It states the rule and
-the reason. Where an alternative was considered and not taken, it says so and
-why, under Decisions. It does not say what the text said before, when a
-sentence changed, or which incident taught the rule. The pull request and
-the commit message hold that. A correction replaces the wrong sentence; it
-does not annotate it. `tools/check-doc-style` flags the phrases history
-arrives in.
+**This rule matters most for operational procedures.** An operational procedure
+is one that a person has to run. A new or altered procedure is documented in
+the repository's operations documentation. That documentation is part of the
+*same* change as the code that introduced the procedure. Without it, the
+procedure does not exist.
 
-**A design that spans repositories is written here, under `designs/`.**
-Some shared functions are built once in each platform module and used by
-every product. A rate limiter is one. That needs one reference for how the
-fleet builds it, and no single module's doc comment can hold it. The platform
-modules implement the design, so the design sits beside the standards it
-serves. It cites the rule ids and the RFCs that justify each choice.
+**A document contains no history of its own drafting.** It states the rule and
+the reason. When an alternative was considered and not chosen, the document
+states the alternative and the reason under Decisions. It does not state what
+the text said before, when a sentence changed, or which incident led to the
+rule. The pull request and the commit message record that history. A correction
+replaces the wrong sentence and does not annotate it.
 
-**Before it is built, a design is the plan. Once built, it describes the
-code.** Its status line says which. An implementation that lands updates the
-design to match it. A pull request here carries that update, linked from the
-implementation's own pull request. A design that disagrees with shipped code
-is corrected the way any document is: the wrong sentence is replaced.
+`tools/check-doc-style` detects the phrases that usually introduce history.
 
-**A design names no repository and no release that implements it**. Each
-implementation names the design it implements. So the design knows nothing
-of who builds it, and adding or retiring an implementation changes nothing
-here. `tools/check-doc-style` flags a repository named in a design.
+**A design that several repositories implement is documented in this
+repository, under `designs/`.** Some functions are shared. A shared function is
+built once in each platform module, and every product uses it. A *platform
+module* is a library that contains the shared functions in one programming
+language. A rate limiter is one example of a shared function. Such a function
+needs one document that states how every repository builds it. The code
+comments of a single module cannot do that.
 
-**A design ranks below the standards and the contracts, and states no rule.**
-Delete a design and every rule still stands. Where built code departs from a
-design and keeps every standard, the design is the defect. Where it breaks a
-standard, the code is the defect, whatever the design says. A module's README
-and doc comments say what that module does, and any departure the language
-forces. They point to the design for the rest and never restate it.
+The platform modules implement the design, so the design is stored beside the
+standards that it serves. It cites the rule ids and the RFCs that justify each
+choice.
 
-### 4. Gates pass before commit, and hooks are never skipped
+**Before the function is built, its design is the plan. After it is built, the
+design describes the code.** The status line of the design states which of the
+two applies. When an implementation is merged, the design is updated to match
+it. A pull request in this repository makes that update, and the
+implementation's own pull request links to it. A design that disagrees with
+shipped code is corrected in the same way as any document: the wrong sentence
+is replaced.
 
-Every gate in the repository's **Quality gates** section passes before a commit,
-and again before a push. A failing gate is not deferred to CI to discover.
+**A design does not name a repository or a release that implements it.** Each
+implementation names the design that it implements. The design therefore
+contains no information about who builds it. When an implementation is added or
+retired, nothing changes in this repository. `tools/check-doc-style` detects
+the name of a repository in a design.
 
-**`--no-verify` is not available.** Neither is disabling a check, skipping a
-test, or narrowing a lint rule to make a change pass. If a gate is wrong, fix
-the gate in its own change and say why. Silencing a gate to land a change is the
-one act that makes every other rule here unenforceable.
+**A design ranks below the standards and the contracts, and it states no
+rule.** If a design were deleted, every rule would still apply. When built code
+departs from a design and complies with every standard, the design is the
+defect. When the code breaks a standard, the code is the defect, whatever the
+design says.
 
-The commands themselves live in the repository's **Commands** section, verbatim
-and runnable. An agent never has to reconstruct a command from a CI workflow
-file. Per the CI standard's Principle 2, a gate a developer cannot reproduce
-locally with one command is a defect in the gate.
+The README and the code comments of a module state what that module does. They
+also state any departure that the programming language forces. For everything
+else they refer to the design, and they never restate it.
 
-**A green that has gone stale is not a green**. Branch protection requires the
-branch to be up to date with the default branch before it can merge, org-wide.
-A pull request that passed and then fell behind is updated, and CI runs again.
-Then the tree that was proved is the tree that lands.
-[`standards/010-ci.md`](standards/010-ci.md) carries the throughput cost.
+### 4. Gates Pass Before Commit, and Hooks Are Never Skipped
 
-**Bring the branch up to date by rebasing onto the default branch. Merging it
-in is also acceptable.** Squash is the merge method, so the branch's history is
-discarded either way. A rebase leaves a series of commits that are the change and nothing else; merging leaves a merge commit per update. A rebase
-rewrites pushed history and needs a force-push, which costs nobody on a branch
-one person or one agent works. Where a branch is shared, merge instead. Never
-rewrite history on a branch belonging to someone else.
+A *gate* is a required CI check, and an agent runs the same check locally
+first. Every gate in the repository's **Quality Gates** section passes before a
+commit, and again before a push. Do not leave a failing gate for CI to
+discover.
 
-**Do not report a pull request as landed while required checks are failing, while
-GitHub reports merge conflicts, or while it is otherwise not mergeable.** The
-automated merge process updates each branch against the default branch so
-GitHub's up-to-date requirement is satisfied; the agent fixes failed checks and
-merge conflicts when they appear. With several pull requests open against one
-repository, each merge stales the rest. The automated process generally merges
-in creation order; the agent keeps its pull requests mergeable and does not
-choose merge order or click merge.
+**The `--no-verify` option is not permitted.** It makes git skip the *hooks*,
+which are the checks that run automatically before a commit or a push. It is
+also not permitted to disable a check, skip a test, or narrow a lint rule to
+make a change pass. If a gate is wrong, correct the gate in its own change and
+state the reason. Silencing a gate to merge a change is the one action that
+makes every other rule here unenforceable.
+
+The commands themselves are in the repository's **Commands** section. They are
+stated verbatim, and they can be run as written. An agent never has to
+reconstruct a command from a CI workflow file. Principle 2 of the CI standard
+applies here. When a developer cannot reproduce a gate locally with one
+command, the gate has a defect.
+
+**An out-of-date passing result is not a pass.** *Branch protection* is a
+GitHub setting. It requires a branch to be up to date with the default branch
+before the branch can merge. When a pull request passed and then fell behind
+the default branch, it is updated, and CI runs again. The code that was tested
+is then the same code that is merged.
+[`standards/010-ci.md`](standards/010-ci.md) states what this costs in
+throughput.
+
+**Bring the branch up to date by rebasing it onto the default branch. Merging
+the default branch into it is also acceptable.** Squash is the merge method. It
+turns a pull request into one commit on the default branch. The history of the
+branch is therefore discarded in both cases. A rebase leaves a series of
+commits that contain the change and nothing else. Merging adds a merge commit
+for each update.
+
+A rebase rewrites history that was already pushed, so it needs a force-push.
+That affects nobody else when one person or one agent works on the branch. When
+a branch is shared, merge instead. Never rewrite the history of a branch that
+belongs to somebody else.
+
+**Do not report a pull request as merged, or as ready to merge, while it cannot
+merge.** It cannot merge in three cases. Its required checks are failing,
+GitHub reports merge conflicts, or it is not mergeable for some other reason.
+
+The merge process, which is outside the agent, updates each branch from the
+default branch. That satisfies GitHub's requirement that each branch is up to
+date. The agent corrects failed checks and merge conflicts when they appear.
+
+When several pull requests are open in one repository, each merge leaves the
+others out of date. The agent keeps its pull requests mergeable. It does not
+choose the merge order, and it does not merge.
 
 ### 5. Approval
 
 **An agent does not merge, deploy, or close an issue on its own verification.**
 
-**Merging is automated outside the agent.** A separate process generally merges
-pull requests in creation order and keeps each branch current with the default
-branch so GitHub's up-to-date requirement holds. The agent never clicks merge,
-enables merge, or chooses merge order.
+**Merging happens outside the agent.** Keeping each branch up to date with the
+default branch, as GitHub requires, also happens outside the agent. The owner
+of the repository decides how both are done. The agent never merges a pull
+request, never enables merging, and never chooses the merge order.
 
-**While a pull request it opened or is actively working remains open, the agent
-monitors it until it merges or is closed, then stops.** On that pull request it
-fixes CI failures and merge conflicts only; merge happens outside the agent.
-Mergeable means required checks green and no merge conflicts; keeping it that
-way continues after the implementation handoff.
+**The agent monitors each open pull request that it opened or is actively
+working on.** It stops when the pull request merges or is closed. On that pull
+request, the agent corrects CI failures and merge conflicts only, because the
+merge happens outside the agent. A pull request is *mergeable* when its
+required checks pass and it has no merge conflicts. A *handoff* is the agent's
+report that the implementation is complete. The agent keeps the pull request
+mergeable after the handoff as well.
 
-**Push is not the gate.** Every change reaches the default branch through a
-pull request. An agent commits, pushes, and opens or updates a pull request as
-soon as the work is coherent; it does not wait to be told. Without explicit
-instruction it does not merge, deploy, or close the tracked issue.
+**The control is the pull request, and not the push.** Every change reaches the
+default branch through a pull request. As soon as the work is coherent, an
+agent commits, pushes, and opens or updates a pull request. It does not wait
+for an instruction to do so. Without explicit instruction, it does not merge,
+deploy, or close the tracked issue.
 
-Holding a push until someone asks for one buys no safety, because the pull
-request is the safety. What it costs is the earliest signal available. A branch
-nobody has built is a branch nobody knows is broken, and the failure surfaces
-in CI on the pull request rather than after merge.
+Holding a push until somebody asks for it adds no safety, because the pull
+request is the safety control. It also delays the earliest signal that is
+available. When nobody has built a branch, nobody knows whether it is broken.
+After an early push, a failure appears in CI on the pull request, and not after
+the merge.
 
-A repository is permitted to set an *additional* gate earlier, on a named class
-of change. Examples: workflow files that publish images, a plan that must be
-agreed before implementation. It says so in its own **Approval** section. That
-is a narrower hold on specific work, never a reason to sit on an ordinary
-change.
+A repository is permitted to set an *additional* gate earlier, for a named
+class of change. Examples are a change to workflow files that publish images,
+and a plan that must be agreed before implementation. The repository states the
+gate in its own **Approval** section. Such a gate holds specific work only. It
+is never a reason to delay an ordinary change.
 
-An agent posts a handoff when implementation is complete; monitoring for CI
-failures and merge conflicts on open pull requests continues until each one
-merges or is closed. The handoff carries three things, every time, without
-being asked:
+An agent posts a handoff when the implementation is complete. The agent
+continues to monitor its open pull requests for CI failures and merge conflicts
+until each one merges or is closed. The handoff contains three things, every
+time, and nobody has to ask for them:
 
-- **What changed**, in a sentence or two.
-- **The exact commands to run** to see it.
-- **What to look for**: the expected output, the log line, the field, the
-  screen — stated plainly, not left for the reader to infer.
+- **What changed**, in one or two sentences.
+- **The exact commands to run** to see the change.
+- **What to look for**: the expected output, the log line, the field or the
+  screen. The agent states this plainly and does not leave the reader to infer
+  it.
 
-An agent is permitted to comment on the tracked issue while working: progress,
-blockers, a link to the pull request. It never closes one on its own say-so.
+An agent is permitted to comment on the tracked issue while it works. A comment
+can report progress, report a blocker, or link to the pull request. The agent
+never closes an issue on its own decision.
 
-### 6. Scope discipline
+### 6. Scope Discipline
 
 **Change only what the task requires.** Adjacent improvements, tempting
-refactors, and cleanups that are obviously correct are still out of scope. They
-enlarge the diff and hide the change that was actually requested inside
+refactors and cleanups that are obviously correct are still out of scope. They
+make the diff larger. They also hide the change that was requested among
 changes that were not.
 
-Where an agent sees a real problem outside the task, it **says so and does not
-fix it**. The saying is a line in the handoff, or an issue in the named
-tracker.
+When an agent sees a real problem outside the task, it **reports the problem
+and does not correct it**. The report is a line in the handoff, or an issue in
+the named tracker.
 
-**Prefer extending what exists to adding something parallel.** A second helper
-that nearly duplicates the first gives a codebase two answers to one question.
-That is the same failure this whole standards repository exists to prevent, at
-a smaller scale.
+**Prefer extending what exists to adding something parallel.** When a second
+helper nearly duplicates the first, the codebase has two answers to one
+question. The standards in this repository exist to prevent that same failure
+on a larger scale.
 
-**An error another product would also raise belongs in the platform log
-package.** Add it in `platform-go`, `platform-ts` and `platform-php` together.
-One wire `type` lives in `contracts/platform/vocabulary.json`. Add that type
-the first time any product needs it. A type stays in one product only when a
-second product would not log that failure.
+**An error that another product would also raise belongs in the platform log
+package.** This package is shared. It is the library that products use to write
+their logs. Where that package exists in several programming languages, add the
+error in all of them together.
 
-A token refusal keeps its existing name. A denial reason keeps its existing
-name. A Keycloak code keeps its existing name.
+Each error has one wire `type`, which is the exact text that identifies the
+error in every language. It is listed in `contracts/platform/vocabulary.json`.
+Add the type the first time that any product needs it. A type stays in one
+product only when a second product would not log that failure.
 
-### 7. Agent guidance carries no mutable state
+Three kinds of name do not change. A token refusal keeps its existing name. A
+denial reason keeps its existing name. A code from Keycloak, which is an
+identity provider, keeps its existing name.
 
-`AGENTS.md` says how to work in a repository. It never says what that
-repository is currently failing. **No count of lint findings, test failures,
-open violations or coverage owed appears in agent guidance**, as a total or by
-directory, dated or not. The same holds for `CLAUDE.md` and for anything under
+### 7. Agent Guidance Carries No Mutable State
+
+*Mutable state* is a fact that changes while the document stays the same.
+`AGENTS.md` states how to work in a repository. It never states what that
+repository is currently failing.
+
+**No count of lint findings, test failures, open violations or missing coverage
+appears in agent guidance.**
+
+The rule applies to a total and to a count for each directory, with or without
+a date. It applies in the same way to `CLAUDE.md` and to anything under
 `.claude/rules/`.
 
-Three reasons:
+This rule has three reasons:
 
-- **The number is stale the moment it is written.** A gate re-measures on every
-  run. A document does not.
-- **Nothing makes it disagree loudly.** A wrong command fails the first person
-  who runs it. A wrong count is read, believed, and never tested.
-- **An agent reads a measurement as a fact.** Told a tree carries hundreds of
-  findings, it plans for hundreds of findings.
+- **The number is out of date as soon as it is written.** A gate measures again
+  on every run, and a document does not.
+- **Nothing shows that the number is wrong.** A wrong command fails for the
+  first person who runs it. A wrong count is read and believed, and nobody ever
+  tests it.
+- **An agent reads a measurement as a fact.** Guidance can say that a tree has
+  hundreds of findings. The agent then plans for hundreds of findings.
 
-State the standing rule instead, which does not expire. Introduce no new
-findings. Fix pre-existing ones in files you are already editing. Never silence
-one. **Run the gate to learn the number**.
+State the standing rule instead, because it does not expire. Introduce no new
+findings. Correct existing findings in the files that you are already editing.
+Never silence a finding. **Run the gate to learn the number.**
 
-Stating that a job carries `warn_only: true` is fine. That is a line in a
-file, and it changes only when someone changes it.
+A document is permitted to state that a job has `warn_only: true`. That is a
+line in a file, and it changes only when somebody changes it.
 
-### 8. These standards apply to agent-written code
+### 8. These Standards Apply to Agent-Written Code
 
-An agent working in an Aurum Alpha repository is bound by the same standards a
-person is. The CI standard in particular is not advisory background. It governs
-what a pipeline can look like, how versions are pinned, what can publish, and
-what a job can contain. Read [`standards/010-ci.md`](standards/010-ci.md)
-before changing anything under `.github/`. In a handed-over repository, read
-the vendored copy.
+An agent that works in a repository that adopts these standards must follow the
+same standards as a person. The CI standard in particular is binding, and it is
+not background advice. It governs what a pipeline can look like, how versions
+are pinned, what can publish, and what a job can contain. Read
+[`standards/010-ci.md`](standards/010-ci.md) before you change anything under
+`.github/`. In a repository that has changed owner, read the copy in that
+repository.
 
-### 9. Acceptance criteria and the definition of done are checked off on the issue
+### 9. Acceptance Criteria and the Definition of Done Are Checked Off on the Issue
 
-A tracked issue carries two lists. The acceptance criteria are that story's
-own: what this change must do. The definition of done is general and applies
+A tracked issue describes one *story*, which is one piece of work, and it has
+two lists. The *acceptance criteria* belong to that story alone, and they state
+what this change must do. The *definition of done* is general, and it applies
 to every story.
 
-**The agent working the issue checks off both, on the issue, as it goes.**
+**The agent that works on the issue checks off both lists, on the issue, as the
+work proceeds.**
 
-The ticked boxes are the proof the story is done, and the reviewer reads them.
+The ticked boxes are the proof that the story is done, and the reviewer reads
+them.
 
-- The acceptance criteria become a checklist when the story starts. The
-  agent rewrites them in the issue description before it writes code, one
-  checkbox per criterion. The rewrite changes the form and nothing else: no
-  criterion is dropped, merged, added or reworded.
-- An item is ticked when it is verified, and not before. The test ran, the
-  command passed, the behaviour was seen running. An item is never ticked from
-  the diff alone, and the list is never ticked in one pass at the end.
-- An item that fails is fixed, then ticked. It is not ticked, removed, or
-  reworded to fit what was built.
-- An item only a human can check stays unticked. The agent names each one in
-  a comment on the issue, with the reason it could not check it. The reviewer
-  does those in review.
+- The acceptance criteria become a checklist when the story starts. Before the
+  agent writes code, it rewrites them in the issue description, with one
+  checkbox for each criterion. The rewrite changes the form and nothing else.
+  No criterion is dropped, merged, added or reworded.
+- An item is ticked when it is verified, and not before. Verified means that
+  the test ran, the command passed, or the behaviour was seen in the running
+  software. An item is never ticked from the diff alone. The list is never
+  ticked in one pass at the end.
+- An item that fails is corrected and then ticked. It is not ticked, removed or
+  reworded to match what was built.
+- An item that only a person can check stays unticked. The agent names each
+  such item in a comment on the issue, and states why it could not check the
+  item. The reviewer checks those items during the review.
 
-Every item on both lists is ticked or named in that comment before the issue
-moves to review. The handoff of rule 5 waits for the same.
+Before the issue moves to review, every item on both lists is ticked or is
+named in that comment. The handoff in rule 5 waits for the same condition.
 
 ## Enforcement
 
-`tools/check-agent-docs` is the gate, running from `job-ci-conformance.yml`
-alongside the other checkers. It proves eight facts:
+`tools/check-agent-docs` is the gate. It is a *conformance checker*, which is a
+program that reads a repository and reports each violation that it finds. It
+runs from `job-ci-conformance.yml`, together with the other checkers. It proves
+eight facts:
 
-- `AGENTS.md` exists at the root.
-- The six sections are present.
-- The Aurum Alpha standard is referenced or vendored.
-- No unsupported rule tree exists, `.claude/rules/` included.
-- `CLAUDE.md` opens by importing `AGENTS.md`.
-- Every nested `AGENTS.md` has a `CLAUDE.md` beside it that imports it, so a
-  subtree's guidance reaches both supported tools.
-- No vendored tree carries agent guidance of its own.
-- No file in the guidance surface states a count of findings, errors,
-  warnings or failures. The check reads a number standing immediately before
-  a countable defect noun; a backlog described without a figure passes.
+- `AGENTS.md` exists at the root of the repository.
+- The six required sections are present.
+- The file refers to this standard, or the repository contains a copy of it.
+- No unsupported rule tree exists. This includes `.claude/rules/`.
+- `CLAUDE.md` begins by importing `AGENTS.md`.
+- Every nested `AGENTS.md` has a `CLAUDE.md` beside it that imports it. The
+  guidance for a subtree therefore reaches both supported tools.
+- No vendored tree contains agent guidance of its own.
+- No guidance file, which is an `AGENTS.md` or the `CLAUDE.md` beside it,
+  states a count of findings, errors, warnings or failures. The check looks for
+  a number immediately before a noun for a defect that can be counted. A
+  backlog that is described without a number passes.
 
-The import check is written against the act, *does this file import the
-source*, not against length.
+The import check tests the action itself: *does this file import the source*?
+It does not test the length of the file.
 
-What the checker cannot prove stays a review question. That is whether the
-work queue is honoured, the approval gate respected, and a correction landed
-in the docs. So is whether a built design was updated to match its code. The gate runs inside each repository's own CI, so calling the job is the
-adoption. A repository with standing debt says so through the job's `warn_only`
-input, in its own `ci.yml`.
+The checker cannot prove everything, so a reviewer has to answer the remaining
+questions. The reviewer asks whether the work queue is honoured, whether the
+approval gate is respected, and whether each correction was made in the
+documents. The reviewer also asks whether a built design was updated to match
+its code.
+
+The gate runs in each repository's own CI, so a repository adopts it by calling
+the job. A repository that still has violations states that through the job's
+`warn_only` input, in its own `ci.yml`.

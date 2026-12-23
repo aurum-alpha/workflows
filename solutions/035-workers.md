@@ -1,36 +1,40 @@
-# Acceptable solutions: workers
+# Acceptable Solutions: Workers
 
-Register for [`standards/035-workers.md`](../standards/035-workers.md).
+This is the acceptable solutions list for
+[`standards/035-workers.md`](../standards/035-workers.md).
 
-WK5 names seven verbs, with
-[`runner-contract.json`](../contracts/workers/runner-contract.json) as their
-machine-readable form; this page maps them onto components.
+WK5 names seven operations that a runner must perform, and it calls them
+*verbs*. The file
+[`runner-contract.json`](../contracts/workers/runner-contract.json) states them
+in a form that a program can read. This page shows which setting of each
+component performs each verb.
 
-## The mapping
+## How Each Component Performs the Verbs
 
 | WK5 verb | Orchestrator `batch/v1` | Init-system timer and oneshot unit | Container CLI, by a pipeline or an operator | Managed schedulers |
 |---|---|---|---|---|
-| 1. Run an image to completion, exit code exposed | `Job`, `restartPolicy: Never` | `Type=oneshot`, `ExecStart=` | `docker run` | ECS RunTask, Cloud Run Jobs, Nomad `batch` |
-| 2. `SIGTERM`, then the declared grace | `terminationGracePeriodSeconds` | `TimeoutStopSec=` | `docker stop -t` | Task stop timeout |
-| 3. Enforce the deadline | `activeDeadlineSeconds` | `RuntimeMaxSec=` | `timeout` around the run | Task timeout |
-| 4. Five-field cron in UTC, tick as `--at` | `schedule`, `timeZone: Etc/UTC` | `OnCalendar=`, translated from cron | **Not a scheduler** | EventBridge Scheduler, Cloud Scheduler, Nomad `periodic` |
-| 5. No second run of one schedule | `concurrencyPolicy: Forbid` | A timer never starts an active unit | **—** | `prohibit_overlap` and equivalents |
-| 6. No retry of a failed run | `backoffLimit: 0` | No `Restart=` | **—** | Retry count zero |
-| 7. Missed tick by the declared policy | `startingDeadlineSeconds` | `Persistent=` | **—** | Catch-up settings |
+| 1. Run an image until it finishes, and expose the exit code | `Job`, `restartPolicy: Never` | `Type=oneshot`, `ExecStart=` | `docker run` | ECS RunTask, Cloud Run Jobs, Nomad `batch` |
+| 2. Send `SIGTERM`, then wait for the declared grace period | `terminationGracePeriodSeconds` | `TimeoutStopSec=` | `docker stop -t` | The stop timeout of the task |
+| 3. Enforce the deadline | `activeDeadlineSeconds` | `RuntimeMaxSec=` | `timeout` around the run | The timeout of the task |
+| 4. Start a job on a five-field cron schedule in UTC, and pass the tick as `--at` | `schedule`, `timeZone: Etc/UTC` | `OnCalendar=`, translated from cron | **It is not a scheduler** | EventBridge Scheduler, Cloud Scheduler, Nomad `periodic` |
+| 5. Never start a second run of one schedule while one is running | `concurrencyPolicy: Forbid` | A timer never starts a unit that is active | **—** | `prohibit_overlap` and equivalents |
+| 6. Never retry a failed run | `backoffLimit: 0` | No `Restart=` | **—** | A retry count of zero |
+| 7. Handle a missed tick by the declared policy | `startingDeadlineSeconds` | `Persistent=` | **—** | Catch-up settings, for missed runs |
 
-The CLI column runs one-shots only (WK4); it is not a runner for a periodic
+The container CLI only runs one-shots (WK4). It is not a runner for a periodic
 job.
 
-## What to verify before adopting one
+## What to Verify Before Adopting One
 
-1. **All seven, or which four are missing.** A runtime satisfying three verbs
-   runs one-shots and does not run periodic jobs. A repository that puts a
-   periodic job on it has a schedule nothing enforces.
-2. **That the schedule is read in UTC.** Verb 4 is the one most often
-   satisfied *nearly*. A scheduler with a default local zone will fire the
-   right expression at the wrong instant. The failure is invisible until a
-   clock change.
-3. **That overlap is forbidden by the runner and not only by the job.** WK5
-   says the duplication with 057 JB6 is deliberate. A runtime whose overlap
-   setting is advisory leaves only the job's lock. That is the case the
-   standard chose not to rely on alone.
+1. **Whether the runtime performs all seven verbs, or which four it lacks.** A
+   runtime with three verbs runs one-shots and does not run periodic jobs. If a
+   repository puts a periodic job on it, nothing enforces the schedule of that
+   job.
+2. **That the runtime reads the schedule in UTC.** Verb 4 is the one that a
+   runtime most often performs only *nearly*. A scheduler whose default is a
+   local time zone starts the right expression at the wrong time. Nobody can
+   see the failure until the clocks change.
+3. **That the runner forbids overlapping runs, and not only the job.** WK5
+   deliberately repeats a guarantee that 057 JB6 also gives. When the overlap
+   setting of a runtime is only advisory, the lock in the job is the only
+   protection. The standard chose not to rely on that lock alone.

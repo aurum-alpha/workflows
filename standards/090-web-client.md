@@ -1,6 +1,6 @@
-# The web client: what a browser holds, fetches, sends and reports
+# The Web Client: What a Browser Holds, Fetches, Sends and Reports
 
-## Why this exists
+## Why This Exists
 
 Most of the other standards govern a process that runs on a server. A web
 client runs in a browser, so it cannot comply with rules that were written for
@@ -19,95 +19,114 @@ when that happens.
 This standard specifies the obligations of one web client, as
 [`030-service.md`](030-service.md) does for one service.
 
-## The rules
+## The Rules
 
-### WC1. The browser holds no tokens, and is not part of the authentication exchange
+### WC1. The Browser Holds No Tokens, and Is Not Part of the Authentication Exchange
 
 Kind: **requirement**
 
-A browser cannot keep a secret. Everything the bundle contains is readable by
-anyone who opens developer tools. Any script running in the page, including
-one that arrived through a compromised dependency, runs with the application's
-full authority. Every rule here follows from that one fact.
+A browser cannot keep a secret. The *bundle* is the set of files that a build
+produces for the browser. Anyone who opens the developer tools can read
+everything in it. Any script that runs in the page has the full authority of
+the application. This includes a script that arrived through a compromised
+dependency. Every part of this rule follows from the one fact that a browser
+cannot keep a secret.
 
-**The browser's only credential is a session cookie it cannot read**. No
-access token, no refresh token, no ID token is ever held by JavaScript, and
-the page never talks to the identity provider directly. Authentication happens
-entirely in front of the application. The browser's part in it is to be
-redirected and to come back holding a cookie.
+**The browser's only credential is a session cookie that JavaScript cannot
+read**. JavaScript never holds an access token, a refresh token or an ID token.
+The page never communicates directly with the identity provider, which is the
+system that verifies who a person is. Authentication happens entirely in front
+of the application. The browser's only part is to be redirected and to come
+back with a cookie.
 
-Three consequences, and they are the whole of this rule:
+This has three consequences, and they are the whole of this rule:
 
-- **Nothing is stored in `localStorage`, `sessionStorage` or IndexedDB**.
-  All three are readable by any script in the origin. So one cross-site
-  scripting flaw anywhere in the page, or in anything the page imports, is a
-  credential exfiltration. A short expiry does not redeem it: a stolen token
-  is used immediately.
-- **No credential that authenticates to the identity provider is compiled
-  into the bundle**. No client secret, no provider credential, nothing that
-  would let the page complete an exchange on its own. WC2 already forbids
-  environment values in the bundle for a different reason. This is the
-  security reason, and it is the harder of the two.
+- **Nothing is stored in `localStorage`, `sessionStorage` or IndexedDB**. Any
+  script in the same origin can read all three. An *origin* is the combination
+  of a scheme, a host and a port. A cross-site scripting flaw lets an attacker
+  run a script in the page. One such flaw in the page, or in anything that the
+  page imports, would therefore disclose a stored credential. A short expiry
+  does not remove this risk, because an attacker uses a stolen token
+  immediately.
+- **No credential that authenticates to the identity provider is compiled into
+  the bundle**. The bundle contains no client secret and no provider
+  credential. It contains nothing that would let the page complete an
+  authentication exchange on its own. WC2 already forbids environment values in
+  the bundle, for a different reason. The reason here is security, and it is
+  the stronger of the two.
 - **On a `401`, the client navigates to the login path from its runtime
-  configuration** (WC2) and does nothing else. It never attempts a token
-  exchange, never refreshes a token, never parses one. A client that finds
-  itself needing to do any of those has been given a token, which is the
-  thing this rule prevents.
+  configuration** (WC2), and it does nothing else. It never attempts a token
+  exchange, never refreshes a token and never parses one. If a client needs to
+  do any of these, somebody has given it a token, which is what this rule
+  prevents.
 
 **Everything else about authentication belongs to
-[`060-auth.md`](060-auth.md)**: which component is the identity provider's
-client, the cookie's attributes, refresh and revocation. A backend-for-frontend
-owning the session and rotating refresh tokens is not chosen here, because
-each of those holds for a server-rendered application with no JavaScript. Only what is true *because* the client is a browser belongs in
-this document.
+[`060-auth.md`](060-auth.md)**. That standard states which component is the
+identity provider's client, the attributes of the cookie, and how refresh and
+revocation work. That standard also decides whether a backend-for-frontend
+(BFF), a server component, owns the session and rotates the refresh tokens.
+None of this is decided here, because each of those points applies equally to a
+server-rendered application with no JavaScript. This document contains only
+what is true *because* the client is a browser.
 
-### WC2. Configuration is fetched at load, never baked into the bundle
+### WC2. Configuration Is Fetched at Load, Never Compiled Into the Bundle
 
 Kind: **convention**
 
-**The build produces one artifact, and that artifact is
-environment-agnostic**. No API URL, no tenant, no provider hostname, no
-feature toggle is compiled in. The bundle that was tested in staging is the
-bundle that reaches production, byte for byte.
+A value that is compiled into the bundle cannot change without a new build. A
+bundle that contains the values of one environment therefore cannot serve
+another environment.
 
-At load, the client fetches a small **bootstrap document** from the origin
-that served it, shaped by
-[`contracts/web-client/runtime-config.schema.json`](../contracts/web-client/runtime-config.schema.json).
-That origin renders it from *its own* environment.
+**The build produces one artifact, and that artifact is the same for every
+environment**. No API URL, no tenant, no provider hostname and no feature
+toggle is compiled into it. The bundle that was tested in staging is the bundle
+that reaches production, byte for byte.
 
-**The delivery is pinned, because the document is the one thing every surface
-fetches before it can do anything else**. It is served at `/config.json` on
-the origin that served the bundle, as `application/json` with `Cache-Control:
-no-store`. The bundle awaits it before first render. The path is fixed so that
-a front door on a static host, a product behind a proxy and an internal tool
-are bootstrapped identically. `no-store` is what lets a deployment change a
-value without a rebuild or a cache purge. How the origin renders it is the
-origin's business.
+When the page loads, the client fetches a small **bootstrap document** from the
+origin that served the page. The schema
+[`contracts/web-client/runtime-config.schema.json`](../contracts/web-client/runtime-config.schema.json)
+defines the shape of that document. That origin renders the document from *its
+own* environment.
 
-A serving process substitutes from its environment at request time. A static
-host's **deploy step writes the file into the artifact directory** from the
-deployment's environment. The build never touches it, so the artifact stays
-identical across environments.
+**The delivery of the document is fixed, because every surface fetches it
+before it can do anything else**. A *surface* is one website or web application
+that people open in a browser. The document is served at `/config.json` on the
+origin that served the bundle. It is served as `application/json` with
+`Cache-Control: no-store`. The bundle waits for it before the first render.
 
-The document carries, and carries only:
+The path is fixed so that every surface starts in the same way. A front door on
+a static host, a product behind a proxy and an internal tool all fetch the same
+path. The `no-store` directive lets a deployment change a value without a new
+build and without clearing a cache. The origin decides how it renders the
+document.
+
+A process that serves the page inserts the values from its environment when a
+request arrives. On a static host, the **deploy step writes the file into the
+artifact directory** from the deployment's environment. The build never writes
+to this file, so the artifact stays identical in every environment.
+
+The document carries these fields, and no others:
 
 | Field | What it is | Present for |
 |---|---|---|
-| `schema_version` | the shape's version, `3` | every surface |
+| `schema_version` | the version of the document's shape, `3` | every surface |
 | `environment` | `development` · `test` · `staging` · `production` | every surface |
-| `surface_class` | `front_door` · `product` · `internal`, per the [web estate standard](091-web-estate.md) WE1 | every surface |
-| `api_origin` | the origin the API client (WC3) calls: scheme, host, port | product and internal; absent on a front door |
-| `login_path` · `logout_path` | where a top-level navigation begins a session, and the path that ends it server-side | product and internal; absent on a front door |
-| `global_flags` | the anonymous, global subset of the evaluated flag set ([`038-feature-flags.md`](038-feature-flags.md) FF7) | optional |
-| `surface_settings` | per-surface, per-environment scalars (a booking link, a form endpoint) under keys **the repository declares** in a schema its CI validates the served document against | optional |
+| `surface_class` | `front_door` · `product` · `internal`, which are the three classes of the [web estate standard](091-web-estate.md) WE1 | every surface |
+| `api_origin` | the origin that the API client (WC3) calls: scheme, host and port | product and internal; absent on a front door |
+| `login_path` · `logout_path` | the path where a top-level navigation begins a session, and the path that ends the session on the server | product and internal; absent on a front door |
+| `global_flags` | the part of the evaluated flag set that is global and needs no known user ([`038-feature-flags.md`](038-feature-flags.md) FF7) | optional |
+| `surface_settings` | single values that differ by surface and by environment, such as a booking link or a form endpoint. **The repository declares** their keys in a schema, and its CI validates the served document against that schema | optional |
 
-Every field is named for what it is, with no wrapper object and no free-form
-bag. `surface_settings` is the one open map, open only to keys the repository
-declares, because a map with undeclared keys is where a secret arrives
-unnoticed.
+Every field has a name that states what it contains. The document has no
+wrapper object and no field that accepts arbitrary content. The one open map is
+`surface_settings`, and it accepts only the keys that the repository declares.
+If a map accepted undeclared keys, a secret could enter it and nobody would
+notice.
 
-**Three things are involved and only the middle one is this document**.
-Conflating them produces a config that cannot be correct in every topology:
+**The client uses three kinds of information, and the bootstrap document is
+only the second**. If they are combined, the result cannot be correct in every
+topology. A *topology* is the arrangement of the hosts that serve the page and
+the API.
 
 | | Where it comes from | Changes when |
 |---|---|---|
@@ -115,425 +134,503 @@ Conflating them produces a config that cannot be correct in every topology:
 | **Bootstrap** | the origin that served the bundle, from its environment | that host is deployed |
 | **Application config** | `GET /api/config` from the backend | the backend is deployed or reconfigured |
 
-The bootstrap exists because of an ordering problem that has no other answer:
+The bootstrap document solves a problem of order that has no other solution:
 **the client cannot ask the API where the API is**. The API origin cannot be
-compiled in. That is environment-specific, and the build-once violation this
-rule exists to stop. So it has to arrive from the host that served the page.
-Everything else the backend knows about itself belongs on `/api/config` and
-not here. That includes its own version and whatever the frontend needs to
-interact correctly with *that* deployment.
+compiled into the bundle, because it is specific to an environment. This rule
+exists to prevent exactly that. The API origin therefore has to arrive from the
+host that served the page.
 
-Where one origin serves both (the default topology) the two can be answered by
-one endpoint. Keeping them distinct is what makes the split-origin topology
-work without a special case.
+Everything else that the backend knows about itself belongs on `/api/config`,
+and not in the bootstrap document. This includes the backend's own version. It
+also includes whatever the frontend needs so that it can interact correctly
+with *that* deployment.
+
+In the default topology, one origin serves both the page and the API. One
+endpoint can then return both the bootstrap document and the application
+configuration. The two remain distinct. For that reason, a topology with
+separate origins for the page and the API needs no special case.
 
 **This is not a departure from [factor III](https://12factor.net/config)**.
-Factor III requires configuration to live in the environment rather than in
-the code, and here it does. It lives in the serving process's environment,
-where every other standard keeps it. What changes is only that the browser
-reads it one hop away, over HTTP, because a browser has no environment of its
-own to read. The naive translation, *put it in the bundle at build time*, is
-the violation. Config becomes code, and one artifact per environment breaks
-the build-once separation of [factor V](https://12factor.net/build-release-run).
+Factor III requires configuration to be stored in the environment and not in
+the code, and this rule complies with it. The configuration is in the
+environment of the serving process, where every other standard keeps it. The
+only difference is that the browser reads it from that process over HTTP. A
+browser has no environment of its own to read.
 
-**Build provenance is compiled in, and is not fetched at all**. The
-application version and the commit describe the *build* rather than the
-environment, so baking them breaks nothing. And no server can supply them,
-because under a split origin the backend has no idea which frontend build a
-given browser is running. The bundler writes them at build time (`define` in
-Vite and its equivalents, or a Vite plugin that exports
-`virtual:app-version-info`). The shared template is
+A direct translation of factor III is to *put the configuration in the bundle
+at build time*, and that translation breaks the factor. The configuration
+becomes code, and each environment needs its own artifact. [Factor
+V](https://12factor.net/build-release-run) separates the build stage from the
+release stage, so that one build can be released to every environment. One
+artifact for each environment breaks that separation.
+
+**Build provenance is compiled into the bundle, and it is never fetched**.
+*Build provenance* is the application version and the commit. These values
+describe the *build* and not the environment, so compiling them into the bundle
+breaks nothing. No server can supply them. When the page and the API have
+separate origins, the backend does not know which frontend build a given
+browser is running.
+
+The bundler writes these values at build time. It uses `define` in Vite or its
+equivalent in another bundler, or a Vite plugin that exports
+`virtual:app-version-info`. The shared template is
 [`tools/templates/client-build-version/`](../tools/templates/client-build-version/).
 
-Show the stamp on an existing admin or settings screen; add a route only when
-no suitable screen exists. That is the browser's half of the runtime
-provenance rule ([`030-service.md`](030-service.md) SC5), and WC5 requires it
-in error reports.
+Show the version and the commit on an existing admin or settings screen. Add a
+route only when no suitable screen exists. This is the browser's part of the
+runtime provenance rule ([`030-service.md`](030-service.md) SC5). WC5 requires
+the same values in error reports.
 
-**Nothing secret goes in either document**. Both are served to every visitor
-who loads the page, the bootstrap to anonymous ones, so both are public by
-construction. A value that must not be public belongs behind the server, where
-the browser can use its effect without ever seeing it.
+**Neither the bootstrap document nor the application configuration contains a
+secret**. Every visitor who loads the page receives both, and anonymous
+visitors receive the bootstrap document. Both are therefore public by design. A
+value that must not be public stays on the server. The browser can use the
+effect of that value without ever seeing the value.
 
-The authenticated application configuration's `flags` member is the evaluated
-set of [`038-feature-flags.md`](038-feature-flags.md) FF7, shaped by
-`contracts/feature-flags/evaluated-set.schema.json`. The browser renders from
-it and evaluates nothing. The bootstrap's `global_flags` is the anonymous
-subset of the same set: global scope, boolean, declared `served_to_client`.
-The bootstrap is served before anyone is known, and a tenant- or user-scoped
-value cannot exist yet.
+The `flags` member of the authenticated application configuration is the
+evaluated flag set of [`038-feature-flags.md`](038-feature-flags.md) FF7. Its
+shape is defined by `contracts/feature-flags/evaluated-set.schema.json`. The
+browser renders from that set and evaluates no flag itself.
 
-### WC3. One API client module, generated, owning the boundary rules
+The `global_flags` member of the bootstrap document is the anonymous subset of
+the same set. It contains only boolean flags with global scope that are
+declared `served_to_client`. The bootstrap document is served before the
+visitor is known. A value for a specific tenant or user therefore cannot exist
+yet.
+
+### WC3. One API Client Module, Generated, Owning the Boundary Rules
 
 Kind: **convention**
 
-Calls to an Aurum Alpha service go through **one client module**, not `fetch`
-scattered across components. The rule is not tidiness. Every cross-cutting
-obligation the service interfaces standard places on a consumer needs exactly
-one home. A codebase with forty call sites has forty places for one of them to
-be missing:
+The service interfaces standard places several obligations on every program
+that calls an API. When forty places in a codebase call the API directly, any
+one of them can omit an obligation.
+
+Calls to a service that follows these standards therefore go through **one
+client module**. Components do not each call `fetch`. The purpose of the rule
+is more than a tidy codebase. Each of the following obligations needs exactly
+one place that implements it:
 
 - **Types are generated from the committed OpenAPI document**
-  ([`050-http.md`](050-http.md) HA2), never hand-written. A hand-maintained
-  interface mirroring an API is a copy that drifts. It drifts silently
-  because nothing compares them.
-- **Errors are parsed as problem+json** (HA3). The client branches on
-  `type`, which is the contract, and shows `detail` to a human, which is the
-  courtesy. It never branches on `detail`'s prose. WC8 states the whole
-  rule.
-- **Mutating requests carry an `Idempotency-Key`** (HA6), generated by the
-  client as a UUIDv4 from `crypto.randomUUID()`
-  ([`020-identifiers.md`](020-identifiers.md) IP7). It is sent as HA6's
-  quoted String, and **the same key is reused on retry**. A fresh key on the retry
-  defeats the entire mechanism and duplicates the charge.
-- **Retries are bounded, jittered, and only for requests that are safe**
-  (HA7): idempotent by method, or carrying the key above. `Retry-After`,
-  when present, wins over the client's own backoff.
-- **Collections are read in the form the endpoint serves** (HA4). A cursor
-  collection is paged by the returned `next_cursor` until it is null. Code that
-  needs every row never walks page numbers to get them.
+  ([`050-http.md`](050-http.md) HA2), and are never written by hand. A type
+  that a person maintains as a copy of an API gradually stops matching the API.
+  Nothing reports the difference, because nothing compares the two.
+- **Errors are parsed as problem+json** (HA3). The client branches on `type`,
+  which is the contract. It shows `detail` to a person, as an explanation. It
+  never branches on the wording of `detail`. WC8 states the whole rule.
+- **Mutating requests carry an `Idempotency-Key`** (HA6). A *mutating* request
+  is one that changes data. The client generates the key as a UUIDv4 with
+  `crypto.randomUUID()` ([`020-identifiers.md`](020-identifiers.md) IP7), and
+  it sends the key as HA6's quoted String. **It uses the same key again when it
+  retries the request**. A new key on the retry defeats the whole mechanism,
+  and a charge is then made twice.
+- **Retries are bounded and jittered, and are only for requests that are safe
+  to repeat** (HA7). *Jitter* is a random variation in the delay before each
+  retry. A request is safe when its method is idempotent, or when it carries
+  the key above. When the response has a `Retry-After`, the client obeys it
+  instead of its own calculated delay.
+- **Collections are read in the form that the endpoint serves** (HA4). When a
+  collection uses a cursor, the client requests each next page with the
+  returned `next_cursor`, until that value is null. Code that needs every row
+  never steps through page numbers to get them.
 - **The client sends the session cookie and attaches no `Authorization`
-  header**. Under WC1 it has nothing to put in one. That means requests go
-  to an origin the cookie is scoped to, so the client never needs
-  cross-origin credential handling.
+  header**. Under WC1, it has no token to put in that header. Requests
+  therefore go to an origin to which the cookie is scoped. The client never
+  needs to handle credentials across origins.
 
-A repository can generate this module, hand-write it, or wrap a generated
-core. What it is not permitted to do is spread these six obligations across a
-component tree.
+A repository can generate this module, write it by hand, or wrap a generated
+core. It is not permitted to spread these six obligations across its
+components.
 
 A file download is a request to the service's own API by object id
-([`026-blob-storage.md`](026-blob-storage.md) BS5), through this module like
-every other request. The client never holds a URL to a store.
+([`026-blob-storage.md`](026-blob-storage.md) BS5). It goes through this
+module, as every other request does. The client never holds a URL to an object
+store.
 
-### WC4. Presentation is the client's job, and it is done with `Intl`
-
-Kind: **convention**
-
-The [identifiers standard](020-identifiers.md) rules that the server speaks
-base representations and that presentation is the UI's job; this rule is the
-UI's half.
-
-**The viewer's locale and time zone come from the viewer**. An explicit user
-preference wins where the product has one. Otherwise the browser's own
-resolution (`Intl.DateTimeFormat().resolvedOptions()`) is authoritative.
-Neither is ever inferred server-side from an IP address. That is a guess about
-geography answering a question about preference. It is wrong for every
-traveller, every VPN user, and everyone whose language does not match their
-country.
-
-**Formatting uses the platform's `Intl` API**, not a bundled formatting
-library carrying its own copy of the locale data. The browser's data is
-maintained, complete, and already downloaded. A bundled copy of CLDR is a
-large download that ages, for a consistency the platform's data already gives.
-
-Three specifics. The first two are got wrong in the same way: by assuming
-the developer's own locale is the general case. The third is got wrong by
-showing the wire form to a person.
-
-- **Money is not divided by 100**. The server sends minor units and a
-  currency code (IP5). The exponent belongs to the currency, and JPY has
-  zero of them while several currencies have three. `Intl.NumberFormat`
-  with `style: "currency"` knows this. Hardcoding two decimal places is a
-  bug that will not surface until the product is sold abroad.
-- **An instant is not a date**. The server sends UTC. The calendar day a
-  given instant falls on depends on the viewer's zone. So a timestamp
-  rendered as a bare date without converting first is off by one for a
-  predictable fraction of users every day.
-- **A duration is words and units, never the ISO form**. The server sends
-  an ISO 8601 duration (IP6). A person reads it in words, through
-  `Intl.DurationFormat` where the browser has it. A person enters it as a
-  whole number and a unit, through the design system's duration field. The
-  field is locked to the units the product means, and translates to the
-  wire form. A stored value those units cannot say is shown as custom and
-  left unchanged until the person replaces it.
-
-**The server never sends a pre-formatted string**, and a client never asks for
-one. That would push one viewer's locale into a shared response, and turn
-every other consumer's correct rendering into a parsing job.
-
-### WC5. The browser does not originate the server's trace, and reports errors with the request id
+### WC4. Presentation Is the Client's Job, and It Is Done With `Intl`
 
 Kind: **convention**
 
-A browser is not a service. The observability standard's propagation rule
-([`040-observability.md`](040-observability.md) OC1) already answers this case
-without naming it. An inbound request without a valid `traceparent` starts a
-new trace at the receiving service's edge. That is the correct default here.
-The trace begins at the edge, not in the page.
+The [identifiers standard](020-identifiers.md) states that the server sends
+base representations. These are plain values in one standard form, such as a
+UTC timestamp. The same standard makes presentation the job of the user
+interface. This rule states how the user interface does that job.
 
-**The client's correlation handle is the request id the server returns**. It
-is already required in every error envelope (HA3 `request_id`), which is the
-moment correlation is actually needed. It costs the client nothing to capture.
-A support report quoting a request id turns a screenshot into a log query.
+**The viewer's locale and time zone come from the viewer**. A *locale* is a
+language together with its regional formats. When the product has an explicit
+user preference, that preference is used. Otherwise, the values that the
+browser reports (`Intl.DateTimeFormat().resolvedOptions()`) are authoritative.
 
-A **client error report** takes the shape
+The server never infers either value from an IP address. An IP address suggests
+where a person is, and not what the person prefers. The guess is wrong for
+every traveller, for every VPN user, and for everyone whose language does not
+match their country.
+
+**Formatting uses the browser's own `Intl` API**. It does not use a formatting
+library that puts its own copy of the locale data in the bundle. The browser's
+data is maintained and complete, and the viewer already has it. A bundled copy
+of CLDR, the public database of locale data, is a large download that becomes
+outdated. It adds only a consistency that the browser's data already gives.
+
+Three cases need particular care. Developers get the first two wrong for the
+same reason: they assume that their own locale is the general case. They get
+the third wrong when they show a person the wire form, which is the form that
+the server sends.
+
+- **Money is not divided by 100**. The server sends an amount in minor units,
+  such as cents, together with a currency code (IP5). The number of decimal
+  places, called the *exponent*, belongs to the currency. JPY has zero decimal
+  places, and several currencies have three. `Intl.NumberFormat` with `style:
+  "currency"` applies the correct number. A fixed number of two decimal places
+  is a defect that does not appear until the product is sold abroad.
+- **An instant is not a date**. The server sends an instant in UTC. The
+  calendar day on which that instant falls depends on the viewer's time zone.
+  When a client shows a timestamp as a date without converting it first, the
+  date is wrong by one day for some users. The proportion of users is
+  predictable, and the error occurs every day.
+- **A duration is shown as words and units, never in the ISO form**. The server
+  sends an ISO 8601 duration (IP6). A person reads it in words, which
+  `Intl.DurationFormat` produces where the browser has it. A person enters it
+  as a whole number and a unit, in the design system's duration field. That
+  field offers only the units that the product intends, and it converts the
+  entry to the wire form. When those units cannot express a stored value, the
+  field shows it as custom and leaves it unchanged until the person replaces
+  it.
+
+**The server never sends a pre-formatted string, and a client never asks for
+one**. Such a string would put one viewer's locale into a shared response.
+Every other consumer would have to parse the string before it could show the
+value correctly.
+
+### WC5. The Browser Does Not Originate the Server's Trace, and Reports Errors With the Request Id
+
+Kind: **convention**
+
+When something fails in a browser, an engineer has to find the server's record
+of the same request. Services do this with a *trace*, which links the work that
+every service did for one request. The `traceparent` header carries the
+identity of the trace from one service to the next.
+
+A browser is not a service. The propagation rule of the observability standard
+([`040-observability.md`](040-observability.md) OC1) already covers this case,
+although it does not name it. When an inbound request has no valid
+`traceparent`, the service that receives it starts a new trace at its edge.
+That default is correct for a browser. The trace begins at the edge, and not in
+the page.
+
+**The client identifies a failed request by the request id that the server
+returns**. Every error response is already required to contain it (HA3
+`request_id`), and an error is the moment when somebody needs it. Capturing the
+id costs the client nothing. An engineer cannot search the logs with a
+screenshot. When a support report quotes a request id, the engineer can search
+the logs for that request.
+
+A **client error report** has the shape that
 [`contracts/web-client/error-report.schema.json`](../contracts/web-client/error-report.schema.json)
-defines. What it must and must not carry follows the same reasoning the
-service standard applies to log lines:
+defines. The rules for its content follow the same reasoning that the service
+standard applies to log lines:
 
-- **It states a specific reason**: which operation, against which endpoint,
-  with which request id. A report saying only that an error occurred is the
-  [`030-service.md`](030-service.md) SC2 failure on a new surface. It is a
-  class of problem with no occurrence in it.
-- **It carries the application version and commit** from WC2. A stack trace
-  against unknown source is unreadable, and browsers hold stale bundles
-  longer than servers hold stale builds.
-- **It never carries the session cookie, an access token, or personal
-  data**. An error reporter is a pipe to a third party, and a report is
-  written from the one context that holds everything the user typed.
+- **It states a specific reason**. The reason names the operation, the endpoint
+  and the request id. A report that says only that an error occurred names a
+  class of problem and says nothing about this occurrence. That is the failure
+  that [`030-service.md`](030-service.md) SC2 describes, repeated in the
+  browser.
+- **It carries the application version and commit** from WC2. Nobody can
+  interpret a stack trace without knowing which source code produced it.
+  Browsers also keep old bundles for longer than servers keep old builds.
+- **It never carries the session cookie, an access token, or personal data**.
+  An error reporter sends data to a third party. The report is also written in
+  the one context that holds everything that the user typed.
 
-**The intake is pinned.** The client posts the report to
-`POST /api/client-errors` on the origin that served the bundle. The path is
-fixed so a login page and a signed-in product post to the same place. The
-route takes no credential. A crash on the login page has no session. The
-report must still arrive.
+**The address that receives a report is fixed.** The client posts the report to
+`POST /api/client-errors` on the origin that served the bundle. This route is
+called the *intake*. The path is fixed so that a login page and a signed-in
+product post to the same place. The route requires no credential, because a
+crash on the login page happens when no session exists. The report must still
+arrive.
 
-**The process that answers the route applies four guards.** A gateway that
-hands the path straight through applies none. SB5 puts the limit at the edge
-where the edge can do it, and in the server otherwise. This path is the
-otherwise.
+**The process that answers the route applies four guards.** A gateway that only
+forwards the path applies none of them. SB5 places a rate limit at the edge
+when the edge can apply it, and in the server otherwise. For this path, the
+server applies the limit.
 
-- **One request per second per client address.** SB5's unauthenticated floor
-  is 60 requests per minute. This route keeps that average and a burst of
-  one. A crash loop would otherwise spend the minute's budget in one burst.
-- **The body is at most 16 KiB.** SB6's default JSON bound is 1 MiB. An
-  error report is a short document. A 1 MiB post on an unauthenticated write
-  is the attack this bound stops.
-- **A body that is not the WC5 shape is refused.** The schema is closed. An
-  unknown field is the leak WC5 exists to stop. A report that does not
-  validate is not stored. A report is telemetry, and it is never an audit
-  event ([`080-audit.md`](080-audit.md) AE9).
-- **A limit refusal is HA7's `429` with `Retry-After`.** The body is the RFC
-  9457 envelope of 050 HA3.
+- **One request per second for each client address.** SB5 sets a default limit
+  of 60 requests per minute for unauthenticated routes. This route keeps the
+  same average, but it permits a burst of only one request. In a *crash loop*,
+  a page fails again and again. Without this limit, the loop would use the
+  whole minute's allowance in one burst.
+- **The body is at most 16 KiB.** SB6 sets a default limit of 1 MiB for a JSON
+  body. An error report is a short document. On a route that accepts writes
+  without authentication, a body of 1 MiB is the attack that this limit stops.
+- **A body that does not have the WC5 shape is refused.** The schema is closed,
+  which means that it accepts no unknown field. An unknown field is the kind of
+  leak that WC5 exists to stop. A report that does not validate is not stored.
+  A report is telemetry, and it is never an audit event
+  ([`080-audit.md`](080-audit.md) AE9).
+- **A refusal because of a limit is HA7's `429` with `Retry-After`.** The body
+  has the RFC 9457 error format of 050 HA3.
 
-Whether a client emits telemetry beyond error reports is a repository's
-choice, stated in its **Conventions**. Where one runs full browser RUM and
-wants a single trace across the page and the backend, it is permitted to send
-`traceparent`. The server then continues it **as telemetry only**. Nothing
-derived from a browser-supplied trace is ever a trusted input. The reason is
-the one the observability standard gives about `tenant_id`: it arrives from a
-caller who can put anything in it.
+A repository chooses whether its client sends telemetry beyond error reports,
+and states the choice in its **Conventions**. Some repositories run full
+browser RUM (*real user monitoring*), which measures the page in each visitor's
+browser. When such a repository wants one trace across the page and the
+backend, its client is permitted to send `traceparent`.
 
-### WC6. A person sees words, never an identifier, and finds themselves in one menu
+The server then continues that trace **as telemetry only**. Nothing that is
+derived from a trace supplied by a browser is ever a trusted input. The
+observability standard gives the same reason for `tenant_id`: the value arrives
+from a caller who can put anything in it.
 
-Kind: **convention**
-
-**No raw identifier reaches the interface.** Role names, permissions,
-scopes, enum values and database ids are the system's vocabulary, not the
-reader's. The interface shows a label in words, in Title Case for a role:
-"Platform Admin", never `platform_admin`.
-
-**An error is told in words, with its code beside them.** The message says
-what went wrong and what to do next. The error's code and the request id can
-follow it, set apart as a reference for support. The code is the slug of the
-problem `type` ([`050-http.md`](050-http.md) HA9). "This request is already
-closed, so it can't be changed. Reference: `invalid-state`" passes. A code in
-place of the sentence is forbidden; a code beside it is not.
-
-**Who is signed in is shown as the person.** The header or account menu names
-them by `user.name`, falling back to `user.email`. Where it shows a role, the
-role sits beside the person ("Jared Gisin · Platform Admin"), never alone.
-
-**The person and sign-out live in one account menu.** Its trigger in the
-header shows who is signed in, by avatar or initials and name.
-Opening it shows the person and their role, a link to the profile page where
-the product has one, and sign-out last. Sign-out is never a bare link in the
-header. Each product builds the menu from its own components, so it matches
-the rest of that product.
-
-The platform's client package carries the one implementation: `personName`,
-`roleLabel` and `identityLabel`. A product passes its own role labels where it
-defines them; the package's default turns an identifier into Title Case words.
-A product does not write a second one.
-
-**The product names a grant's place.** The grants view carries its
-`scope_name` where the product supplies one (060 AU8). The package's grant
-label writes that name first. A product's own scope labels come next. The
-scope type in Title Case is the last default, and the id after the colon is
-never shown.
-
-### WC7. Every colour the client draws comes from its design system's tokens
+### WC6. A Person Sees Words, Never an Identifier, and Finds Themselves in One Menu
 
 Kind: **convention**
 
-**A client styles with its design system's tokens alone.** Each colour it
-draws is a custom property the design system defines. The design system
-gives each role a value for every theme. A client that follows the reader's
-light or dark preference stays legible only if every colour follows it too.
+**No raw identifier appears in the interface**. Role names, permissions,
+scopes, enum values and database ids are the vocabulary of the system, and not
+of the reader. The interface shows a label in words instead. The label of a
+role is in Title Case. For example, the interface shows "Platform Admin", and
+never `platform_admin`.
 
-**Three mistakes break that unseen.** An undefined custom property resolves
-to nothing, or to its fallback. A fallback such as `var(--surface, #fff)`
-hides that mistake and pins one theme's colour. A literal in hex, `rgb()` or
-`hsl()` ignores the theme entirely. None of the three fails a build, or a
-review done in light mode.
+**An error is explained in words, with its code beside them.** The message
+states what went wrong and what to do next. The error's code and the request id
+can follow the message, set apart as a reference for support. The code is the
+slug of the problem `type`, which is the last segment of that URI
+([`050-http.md`](050-http.md) HA9).
 
-**So a client writes none of the three.** A role the design system lacks is
-added there first. Artwork that keeps one look in every theme, such as a
-logo, keeps its own colours. The client names those files as
-theme-constant.
+For example, "This request is already closed, so it cannot be changed.
+Reference: `invalid-state`" complies with this rule. A code in place of the
+sentence is forbidden. A code beside the sentence is not.
 
-**The check reads what the browser receives.** Every `var()` in the built
-bundle resolves to a property the bundle declares. None carries a fallback.
-A colour literal appears only as a custom property's value, where the design
-system defines its tokens. That holds whatever framework built the bundle.
+**The signed-in user is shown as a person.** The header or the account menu
+shows `user.name`, or `user.email` when the name is absent. When it shows a
+role, the role is beside the person and never alone. An example is "Maria Lopez
+· Platform Admin".
 
-### WC8. The client reads an error's code, never its words
+**One account menu contains the person and the sign-out action.** The control
+in the header that opens the menu shows who is signed in. It shows the person's
+name, and an avatar or initials. The open menu shows the person and their role,
+then a link to the profile page where the product has one, and sign-out last.
+Sign-out is never a separate link in the header. Each product builds the menu
+from its own components, so that the menu matches the rest of that product.
+
+One shared client package contains the only implementation of these labels:
+`personName`, `roleLabel` and `identityLabel`. When a product defines its own
+role labels, it passes them to the package. Otherwise, the default in the
+package converts an identifier to words in Title Case. A product does not write
+a second implementation.
+
+**The product supplies the name of the place that a grant applies to**. A
+*grant* gives a person a role in one place, such as one tenant. The grants view
+lists a person's grants, and each one carries a `scope_name` where the product
+supplies it (060 AU8).
+
+The package's label for a grant uses that name first. When no name exists, it
+uses the product's own label for the scope. When that is also absent, it uses
+the scope type in Title Case. A scope is written as a type, a colon and an id,
+and the id after the colon is never shown.
+
+### WC7. Every Colour the Client Draws Comes From Its Design System's Tokens
+
+Kind: **convention**
+
+A client that follows the reader's light or dark preference stays legible only
+if every colour follows that preference too.
+
+**A client therefore takes its styles only from the tokens of its design
+system**. Each colour that the client draws is a custom CSS property that the
+design system defines. Such a property is called a *token*. A token belongs to
+a role, which is the purpose of the colour, such as the surface of a page. The
+design system gives each role a value for every theme.
+
+**Three mistakes break this, and nothing reports them.** An undefined custom
+property resolves to nothing, or to its fallback. A fallback such as
+`var(--surface, #fff)` hides that mistake, and it fixes the colour of one theme
+for all of them. A literal colour in hex, `rgb()` or `hsl()` ignores the theme
+entirely. None of the three makes a build fail, and a review in light mode does
+not find them.
+
+**A client therefore contains none of the three.** When the design system lacks
+a role, the role is added there first. Artwork that keeps one appearance in
+every theme, such as a logo, keeps its own colours. The client names those
+files as theme-constant.
+
+**The check reads what the browser receives**. Every `var()` in the built
+bundle resolves to a property that the bundle declares, and none has a
+fallback. A literal colour appears only as the value of a custom property,
+where the design system defines its tokens. This applies whichever framework
+built the bundle.
+
+### WC8. The Client Reads an Error's Code, Never Its Words
 
 Kind: **requirement**
 
 **Client code never parses an error string.** It does not compare, search,
-match or split one, or take a value out of one. The rule covers every string
-that says why something failed:
+match or split one, and it takes no value out of one. The rule covers every
+string that says why something failed:
 
 - `title`, `detail` and `errors[].message` in a problem document
   ([`050-http.md`](050-http.md) HA9);
-- the `message` of a JavaScript exception, a rejected `fetch` included.
+- the `message` of a JavaScript exception, which includes a rejected `fetch`.
 
-RFC 9457 section 3.1.4 says a consumer does not parse `detail`. This rule
-holds every string in the list to that.
+RFC 9457 section 3.1.4 says that a consumer does not parse `detail`. This rule
+applies the same restriction to every string in the list.
 
-**Words change, and nothing fails when they do.** A service rewords its
-prose, translates it and redacts it, and each change is correct. Browser
-engines word one network failure three ways. A client that matched the old
-words takes the wrong branch. Its own tests still pass, because the fixture
-holds the old words too.
+**The words change, and nothing fails when they do**. A service rewords its
+prose, translates it and redacts it, and each of these changes is correct.
+Browser engines describe the same network failure in three different ways. A
+client that matched the old words then takes the wrong branch. Its own tests
+still pass, because their test data contains the old words too.
 
-**The client reads what is fixed.**
+**The client reads the values that do not change.**
 
 | To learn | The client reads |
 |---|---|
 | which failure this is | the problem `type` |
-| which input was refused, and by which constraint | `errors[].field` and `errors[].rule` |
-| a value the handling needs | a member the type carries |
-| what to do with a type it does not know | `status` |
-| how a request failed before any answer | the exception's `name` |
+| which input was refused, and which constraint refused it | `errors[].field` and `errors[].rule` |
+| a value that the client needs to handle the failure | a member that the type carries |
+| what to do with a type that the client does not know | `status` |
+| how a request failed before any answer arrived | the exception's `name` |
 
-**The API client module hands a caller the code.** WC3's module turns every
-failure into one typed value. That value holds the status, the type, the
-field errors, the carried members, the request id and the prose to show. The
-module never reduces a failure to a string. A module that throws `detail`
-alone has thrown the code away, and every caller after it can only read
-words.
+**The API client module gives the code to its caller.** The module of WC3 turns
+every failure into one typed value. That value contains the status, the type,
+the field errors, the carried members, the request id and the prose to show.
+The module never reduces a failure to a string. If the module throws `detail`
+alone, the code is lost. Every caller after it can then read only words.
 
-**The client takes its codes from the service's declaration.** HA9 has each
-service declare its problem types. The client's set of codes comes from that
-file and the pinned register, as its API types come from the OpenAPI
-document (WC3). A code typed by hand is a copy that drifts.
+**The client takes its codes from the service's declaration.** HA9 requires
+each service to declare its problem types. The client's set of codes comes from
+that file, and from the problem type register, which lists the types that the
+standards pin. The client's API types come from the OpenAPI document in the
+same way (WC3). A code that a person types by hand is a copy, and the copy can
+stop matching the original.
 
-**A type the client does not know is handled by its status.** A service adds
-types, and a client released before them meets them. It handles such a
-failure by `status`, and shows `detail` with the code and the request id
-(WC6). It does not stop on it. A client that stops on an unknown type has
-turned every new type into a breaking change.
+**A type that the client does not know is handled by its status**. A service
+adds types, and a client that was released before them then receives them. The
+client handles such a failure by `status`. It shows `detail` with the code and
+the request id (WC6), and it continues to run. If a client stopped on an
+unknown type, every new type would be a breaking change.
 
-**The client shows the service's prose whole, or not at all.** For a type it
-knows, the client can show a sentence of its own. For any other, it shows
-`detail` as it arrived. It does not trim a prefix, cut a clause or rewrite a
-word. Each of those depends on how the sentence was built.
+**The client shows the service's prose whole, or not at all**. For a type that
+it knows, the client can show a sentence of its own. For any other type, it
+shows `detail` as it arrived. It does not remove a prefix, cut a clause or
+change a word. Each of those changes depends on how the sentence was built.
 
-**A missing code is repaired in the service.** A client can need a
-distinction or a value that no code carries. The repair is a type or a
-member in the service (HA9), and the client change waits for it. No string
-match stands in meanwhile.
+**A missing code is repaired in the service.** A client can need a distinction
+or a value that no code carries. The repair is a type or a member in the
+service (HA9), and the change to the client waits for it. The client does not
+match a string in the meantime.
 
-**A third party the page calls directly is read by the codes it documents.**
-Where it documents none, the call moves behind the service. The service's
-adapter then classifies the text once (HA9).
+**When the page calls a third party directly, the client reads the codes that
+the third party documents**. If the third party documents none, the call moves
+behind the service. The service's adapter, which is the code that calls the
+third party, then classifies the text once (HA9).
 
-**The test is a swap.** Answer one failure twice. The second time, replace
-`title`, `detail`, every `errors[].message` and every exception `message`
-with other text. The client takes the same branch, marks the same fields and
-sends the same next request. Only the text it shows differs.
+**The test is to replace the words.** Answer the same failure twice. The second
+time, replace `title`, `detail`, every `errors[].message` and every exception
+`message` with other text. The client takes the same branch, marks the same
+fields and sends the same next request. Only the text that it shows differs.
 
-### WC9. The client says what a record lacks when its form opens
+### WC9. The Client Says What a Record Lacks When Its Form Opens
 
 Kind: **convention**
 
-A saved record can lack a value the product now requires. The person learns
-that when the form opens. A refused save is the fallback, and never how the
-person first hears of it.
+A saved record can lack a value that the product now requires. The person
+learns this when the form opens. The refusal of a save is only the fallback,
+and it is never how the person first learns that a value is missing.
 
-**The client reads the list from the record.** It is `_meta.missing`
-([`050-http.md`](050-http.md) HA10). The client does not work it out from an
-empty value, because an optional field is empty too. It does not keep a list
-of its own, and it does not send a trial save to learn one.
+**The client reads the list of missing values from the record.** The list is
+`_meta.missing` ([`050-http.md`](050-http.md) HA10). The client does not derive
+it from empty values, because an optional field is empty too. The client keeps
+no list of its own, and it does not send a trial save to discover one.
 
-**The form names each missing value before the person edits.** It says so in
-one place at its start, and again at each field. It uses the field's label,
-never its key (WC6). A field that is not yet refused is not shown as an error.
+**The form names each missing value before the person edits**. It does so in
+one place at the start of the form, and again at each field. It uses the
+field's label, and never the field's key (WC6). A field that has not yet been
+refused is not shown as an error.
 
-**The form names the act that waits for the value.** That act is the save. For
-a record saved in parts, it is the sending (HA10).
+**The form names the action that needs the value.** That action is the save.
+When a record is saved in parts, the action is the sending of the whole record
+(HA10).
 
-**The form stops naming a value once the person fills it in.** It says
-nothing when none is left.
+**The form stops naming a value when the person fills it in.** When no value is
+missing, the form says nothing.
 
-**Every form that saves the record does this.** Each one has every field the
-list can name. A form that lacks one sends the person elsewhere to finish a
-save they started here.
+**Every form that saves the record does this.** Each of these forms has every
+field that the list can name. If a form lacks one, the person has to go
+elsewhere to finish a save that they started here.
 
-**A field the client does not know means the client is old.** The server
-asks for a value this copy of the page cannot show. The form says to reload
-the page.
+**A field that the client does not know means that the client is out of date**.
+The server asks for a value that this copy of the page cannot show. The form
+tells the person to reload the page.
 
-**A form for a new record names nothing.** Nothing changed for that person,
-and the form's own required marks are enough.
+**A form for a new record names nothing.** Nothing has changed for that person,
+and the form's own marks for required fields are enough.
 
-**A part nobody has filled in yet names nothing either.** That holds while the
-record has never been sent. The person has still to reach that part, so it is
-new to them.
+**A part that nobody has filled in yet also names nothing.** This applies while
+the record has never been sent. The person has not reached that part yet, so it
+is new to them.
 
-How the message looks and reads belongs to the product's design system. The
-server still refuses an incomplete save, and WC8 says how the client reads
-that refusal.
+The product's design system decides how the message looks and reads. The server
+still refuses an incomplete save, and WC8 states how the client reads that
+refusal.
 
-## The artifacts
+## The Artifacts
 
-Per PC3, under [`contracts/web-client/`](../contracts/web-client/):
+PC3 requires the contract to be stated in files. These are under
+[`contracts/web-client/`](../contracts/web-client/):
 
-- **`runtime-config.schema.json`**: WC2's bootstrap document at schema
-  version 3, with the surface class, the environment, and the fields only a
+- **`runtime-config.schema.json`**: WC2's bootstrap document at schema version
+  3. It contains the surface class, the environment, and the fields that only a
   product or internal surface carries.
-- **`error-report.schema.json`**: WC5's client error report, with `$ref`s to
-  the identifiers contract for its timestamp and the observability contract
-  for the request id.
-- **`corpus.json`**: validity cases for both shapes, plus behavioural cases
-  a live client and its server must satisfy. The intake cases are the
-  unauthenticated POST, the 16 KiB bound, the closed-schema refusal, and
-  HA7's `429` with `Retry-After`. WC8's cases are the prose swap, the
-  exception swap, the unknown type, and what the API client module hands a
-  caller.
+- **`error-report.schema.json`**: WC5's client error report. Its `$ref`s take
+  the timestamp from the identifiers contract and the request id from the
+  observability contract.
+- **`corpus.json`**: the conformance test cases. Some are validity cases for
+  both shapes. The others are behavioural cases that a running client and its
+  server must satisfy.
 
-WC9's cases are in [`contracts/records/corpus.json`](../contracts/records/),
-beside the shape they read.
+The behavioural cases for the intake are the unauthenticated POST, the 16 KiB
+limit, the refusal under the closed schema, and HA7's `429` with `Retry-After`.
+The cases for WC8 are the replaced prose, the replaced exception message, the
+unknown type, and what the API client module gives to a caller.
+
+The cases for WC9 are in
+[`contracts/records/corpus.json`](../contracts/records/), beside the shape that
+they read.
 
 ## Decisions
 
-- **Keeping error codes off the screen entirely.** A screenshot is often all
-  support receives, and the code names the failure exactly. A meaningful
-  sentence serves the person; the reference beside it serves whoever helps
-  them. Hiding it would cost the second for nothing the first needs.
-- **Authenticating the error-report intake.** A session would stop a
-  login-page crash from reporting. The route stays unauthenticated. The four
-  guards bound it.
-- **The unauthenticated SB5 floor of 60 requests per minute, as-is.** Sixty
-  per minute is the same average as one per second. A crash loop spends the
-  minute in one burst. One request per second is the burst this write needs.
-- **A rate limit on the gateway for this path.** SB5 prefers the edge where
-  the edge can. A path handed straight through carries no limit at the
-  gateway. The route already lives in the process that answers it. A prefix
-  limit on the gateway would also bind health probes.
-- **A lint rule that bans string methods on an error.** It reads the source,
-  which PC4 forbids. It misses a string that passed through a variable, and
-  it stops display code that does no harm. WC8's swap reads what the client
-  does.
-- **A string match admitted until the service adds a code.** Such a match
-  has no owner and no end. Nothing fails when the words change, so nothing
-  prompts its removal. A type or a member is a small change to the service.
-- **The missing value told by the refused save alone.** The person fills in the
-  form and presses save. Only then does the form ask for more. The server
-  knew when it answered the record.
-- **A gate that reads the client's source.** It would test what the source
-  looks like, which PC4 forbids. It would also break whenever the framework
-  or the file layout changed. The built bundle is what the browser receives,
-  the artifact WC2's proposed gate also reads.
+Each entry names an alternative that was rejected, and states the reason.
+
+- **Keeping error codes off the screen entirely.** Often, a screenshot is all
+  that support receives, and the code names the failure exactly. A meaningful
+  sentence helps the person, and the reference beside it helps whoever supports
+  them. Hiding the code would harm support, and the person would gain nothing
+  that they need.
+- **Authenticating the error-report intake.** If the route required a session,
+  a crash on the login page could not be reported. The route stays
+  unauthenticated, and the four guards limit it.
+- **Using SB5's unauthenticated limit of 60 requests per minute unchanged.**
+  Sixty requests per minute is the same average as one per second. However, a
+  crash loop uses the whole minute's allowance in one burst. A limit of one
+  request per second gives the burst that this route needs.
+- **A rate limit on the gateway for this path.** SB5 prefers the edge where the
+  edge can apply the limit. When the gateway only forwards a path, it applies
+  no limit there. The route is already part of the process that answers it, so
+  the limit can be there too. A limit on a path prefix at the gateway would
+  also apply to health probes.
+- **A lint rule that bans string methods on an error.** Such a rule reads the
+  source code, which PC4 forbids. It misses a string that passed through a
+  variable, and it stops display code that does no harm. WC8's test reads what
+  the client does.
+- **A string match that is permitted until the service adds a code.** Such a
+  match has no owner and no end date. Nothing fails when the words change, so
+  nothing prompts anybody to remove the match. Adding a type or a member is a
+  small change to the service.
+- **Naming the missing value only when the save is refused.** The person fills
+  in the form and saves it. Only then does the form ask for more. The server
+  already knew about the missing value when it returned the record.
+- **A gate that reads the client's source code.** It would test what the source
+  looks like, which PC4 forbids. It would also break whenever the framework or
+  the file layout changed. The built bundle is what the browser receives. WC2's
+  proposed gate reads that same artifact.

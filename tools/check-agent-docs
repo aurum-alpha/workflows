@@ -24,8 +24,8 @@ Rules, each naming what it can actually prove:
 
   A1  AGENTS.md exists at the repo root
   A2  it answers all six required sections
-  A3  it references the Aurum Alpha standard, or vendors a copy (client repos cannot
-      reach aurum-alpha/workflows after handover, so a link is not always right)
+  A3  it references the agent standard, or vendors a copy (a repository that changed
+      owner keeps the version it was built to, so a link is not always right)
   A4  no unsupported rule tree exists, .claude/rules/ included
   A5  CLAUDE.md opens by importing AGENTS.md
   A6  no file in the guidance surface states a count of findings or failures
@@ -64,9 +64,9 @@ SECTIONS = [
     "conventions",
 ]
 
-# A3. Either form satisfies the rule. A repo inside the portfolio links the
-# standard; one built for a client vendors it, because after handover a link to
-# a private repo is worse than nothing — it reads like guidance that exists.
+# A3. Either form satisfies the rule. A repo links the standard while one
+# owner keeps both. A repo that changed owner vendors a copy, because its new
+# owner does not control the original, which continues to change.
 STANDARD_URL = "aurum-alpha/workflows"
 VENDORED = ("docs/agent-standard.md", "docs/AGENT_STANDARD.md")
 

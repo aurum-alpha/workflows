@@ -10,12 +10,12 @@ const github = `${githubBase()}/blob/${model.commit}`;
 const ci = pageFor(model, "standards/010-ci.md", base);
 const jobs = [...model.jobs].sort((a, b) => a.name.localeCompare(b.name));
 ---
-<Page title="CI jobs" wide>
-  <h1>CI jobs</h1>
+<Page title="CI Jobs" wide>
+  <h1>CI Jobs</h1>
   <p>
-    Every shared job, read from the <code>aurum-job</code> line each one
-    carries. The <a href={ci}>CI standard</a> says what each role costs the
-    job that carries it. A required input is in bold.
+    Every shared CI job, read from the <code>aurum-job</code> line in its
+    file. The <a href={ci}>CI standard</a> states what each role requires of
+    a job. A required input is in bold.
   </p>
   <table class="catalog">
     <thead>

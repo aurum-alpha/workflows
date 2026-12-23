@@ -240,19 +240,40 @@ Decisions. A Decisions entry that restates the rule is not a decision; a
 Decisions entry that narrates the drafting is history. `tools/check-doc-style`
 flags the phrases history arrives in.
 
-**A document has no preamble.** It opens with what it governs and its rules.
-It cites another document only where a rule leans on it for justification or
-defers a part to it. A list of related standards, a prose table of contents,
-and a pointer to the ledger are not content.
+**A document has no preamble.** It opens with the problem it addresses, what it
+governs and its rules. It cites another document only where a rule leans on it
+for justification or defers a part to it. A list of related standards, a prose
+table of contents, and a pointer to the ledger are not content.
+
+**A document is written in clear technical prose.** Its readers are engineers,
+agents, and people who do not write software. It is precise enough to implement
+and clear enough to understand on the first reading.
+
+- **Use the established technical term.** *Authentication*, *audit trail* and
+  *observability* are exact, and a reader can look them up. A casual substitute
+  is less exact and cannot be looked up.
+- **Define an uncommon term where it first appears.** A term that these documents
+  invent, or use in a special sense, is also defined there. A rule id does not
+  replace the explanation.
+- **Choose the exact verb.** A service *records* an event. It does not *write it
+  down*.
+- **Write complete sentences.** A fragment leaves the reader to supply the
+  missing part.
+- **State the cause and the effect.** *If orders are numbered in sequence, a
+  customer can guess the next one* is clear. *Enumerable ids follow* is not.
+- **State the point directly.** *This standard keeps the density of opinion* does
+  not tell a reader what the standard does.
+- **Open with the problem.** The first section of a standard states what goes
+  wrong without it.
 
 **A document is written in Simplified Technical English.** The writing rules
 of [ASD-STE100](https://www.asd-ste100.org/) are the standard for every
 document in this repository. They were made for maintenance manuals, where a
 sentence that is misread costs an aircraft. A rule that is misread here costs
-a product the same way, one release later. The readers include engineers
-whose first language is not English, and agents that turn a sentence into
-code. Both read a short sentence correctly. Neither reads a long one the same
-way twice.
+a product the same way, one release later. The readers include people who
+do not write software, engineers whose first language is not English, and
+agents that turn a sentence into code. Each of them reads a short sentence
+correctly. None of them reads a long one the same way twice.
 
 The rules we hold to, stated in our words:
 

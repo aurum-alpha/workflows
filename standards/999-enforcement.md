@@ -312,6 +312,7 @@ entirely from here.
 | D12 | Every rule states its kind, and the ledger agrees | convention | `tools/check-rule-kinds`, in this repository's CI: a numbered rule with no kind, a ledger row with none, a rule with no row, and a row that disagrees with its rule. Whether the kind is the right one is the review question, and so is whether a trade-off says when each option fits | gated |
 | D13 | Every ledger row carries an id unique in the ledger, and its Status cell names one of four tiers | convention | `tools/check-rule-kinds` K5 to K7, in this repository's CI: a row with no id or a repeated one, a clause id with no row for its rule, a prefix id whose prefix no standard carries, and a status outside the four | gated |
 | D13b | A review-only row marks its proposed gate `(proposed)`, or states that it `resists` | convention | `tools/check-rule-kinds` K8, in this repository's CI: a review-only row whose Enforced by cell carries neither | gated |
+| D14 | A document is written in clear technical prose: the established technical term, an uncommon term defined where it first appears, the exact verb, complete sentences, cause stated with effect, the problem first | convention | — resists honestly: no tool can tell whether a reader understands a sentence on the first reading. `tools/check-doc-style` measures length, not clarity (D10). The review question on every diff is whether a reader who does not know this repository can follow it | **review only** |
 
 ## Service standard
 

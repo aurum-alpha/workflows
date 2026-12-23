@@ -15,10 +15,10 @@ and tests already measure.
 
 | Source | What the site takes from it |
 |---|---|
-| Charter, "The law" | An unenforced rule must be visibly unenforced. The site shows every rule's tier. |
+| Charter, "The law" | An unenforced rule must be visibly unenforced. The site shows every rule's enforcement level. |
 | Charter, "Three kinds" | A requirement that is review only is the first candidate for a gate. The site lists those rules on one page. |
 | Charter, "Non-compliance is tracked where the code is" | This repository holds no list of who complies. Each implementation publishes its own report. |
-| [`999-enforcement.md`](../standards/999-enforcement.md) | The register: one row per rule, with its kind, its mechanism and its tier. |
+| [`999-enforcement.md`](../standards/999-enforcement.md) | The register: one row per rule, with its kind, its mechanism and its enforcement level. |
 | Charter D2 | A relative link resolves. The site build fails on one that does not. |
 | Charter D12 | Every rule states its kind. The site reads the kind where `tools/check-rule-kinds` reads it. |
 | [`000-platform.md`](../standards/000-platform.md) PC3 | A contract is stated in artifacts. The site shows the schemas and the corpora beside the prose. |
@@ -129,11 +129,11 @@ distribution as a bar and a table. It does not reduce a standard to one word.
 
 | Page | Shows |
 |---|---|
-| Introduction | The site root. Why the site exists, in plain words, for a reader who is not an engineer, what each tab holds, and a key to the four tiers. |
+| Introduction | The site root. Why the site exists, in plain words, for a reader who is not an engineer, what each tab holds, and a key to the four enforcement levels. |
 | Standards | The definition and enforcement state of every standard in one table, then the charter. A link to the charter lands on its text, below the table. |
-| A standard | The document, rendered. Each rule heading carries its kind, its tier and its mechanism from the ledger. |
+| A standard | The document, rendered. Each rule heading carries its kind, its enforcement level and its mechanism from the ledger. |
 | A rule | A stable address for a citation. `060 AU5` resolves to a URL, and the URL lands on the rule. |
-| Enforcement | Every row of the ledger, filtered by standard, kind and tier. The filter lists a standard by its number, then its title. Each row has its own address. One preset lists each requirement that is review only. |
+| Enforcement | Every row of the ledger, filtered by standard, kind and enforcement level. The filter lists a standard by its number, then its title. Each row has its own address. One preset lists each requirement that is review only. |
 | What is next | Every rule with a proposed gate, grouped by the gate it names. |
 | A contract | The schemas, the corpus parts and each case, with the RFC sections it asserts. |
 | RFC index | Every RFC a case labels, by section, with the cases that assert it. |
@@ -202,9 +202,9 @@ publishes under the `@aurum-alpha/*` scope. No brand file is committed here.
   `Callout`, `Breadcrumbs`. Astro renders them to HTML, and none is
   hydrated. The rules plugin renders the same `Callout` and `Badge` to
   markup for each rule's state.
-- **The tiers keep the brand's signal meanings.** Gated is good, mixed is
-  data, audit only is risk, and review only is a problem. A kind takes the
-  strategy family, which no tier uses. Each mark meets 4.5:1 contrast.
+- **The enforcement levels keep the brand's signal meanings.** Gated is good,
+  mixed is data, audit only is risk, and review only is a problem. A kind takes
+  the strategy family, which no level uses. Each mark meets 4.5:1 contrast.
 - **The files a page loads.** The build copies brand files from the
   installed package into its output. They are the logo lockups, the
   favicons, the social image and the fonts' licence texts. Every page links

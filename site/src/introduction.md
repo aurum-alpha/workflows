@@ -22,7 +22,7 @@ Aurum Alpha writes the settled decisions down as rules, each with its reason and
 
 - **Introduction:** this page. Why the site exists, and how to read it.
 - **Standards:** the rule books. Each standard covers one area, such as logins or how code ships, and gives every rule with its reason. The table counts how many of each standard's rules a machine checks. Start here to see what's covered.
-- **Enforcement:** every rule from every standard in one list, with what checks it. Filter it by standard or tier. Open it to find the rules nobody checks by machine yet.
+- **Enforcement:** every rule from every standard in one list, with what checks it. Filter it by standard or enforcement level. Open it to find the rules nobody checks by machine yet.
 - **Contracts:** the test cases behind a standard. Each case is a concrete example: this input is right, that one is wrong. Software built to the standard runs these cases to prove it complies. Engineers open this tab.
 - **RFCs:** the public standards the rules rest on. Each RFC section listed here links to the test cases that hold software to it. Open it to see where a rule comes from.
 - **CI jobs:** shared steps for testing, building and shipping code. A project reuses these steps instead of writing its own. Engineers open this tab.

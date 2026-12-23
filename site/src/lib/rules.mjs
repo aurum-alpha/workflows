@@ -54,7 +54,7 @@ function ruleState({ kind, rows, registers, ledgerPage, solutionsPage }) {
         h("p", { key: register.document, className: "rule-register" }, [
           "Acceptable solutions: ",
           h("a", { key: "link", href: `${solutionsPage}${slugOf(register.document)}/` },
-            register.title.replace(/^Acceptable solutions: /, "")),
+            register.title.replace(/^Acceptable solutions: /i, "")),
         ]),
       ),
     ]),

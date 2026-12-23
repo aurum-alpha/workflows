@@ -2,25 +2,30 @@
 
 ## Why this exists
 
-Every product has work that does not belong inside a request. A cleanup
-runs after the response, a webhook arrives from a payment provider, another
-service needs to know about an event. A synchronous call
-between services is the cheapest integration, and it makes each product's
-availability the product of its dependencies'. An event the consumer picks
-up when it is ready is the shape that does not. This document answers once
-what a message is and what identifies it, how many times a consumer sees
-it, and what a producer owes it.
+Some work does not belong inside a request. A cleanup runs after the response
+is sent, or another service needs to know that an event occurred. A payment
+provider can also send a *webhook*, which is an HTTP request that one system
+sends to another to report an event.
 
-**CloudEvents 1.0 is adopted as the envelope (AM1)**. Its identity,
-`source + id`, is required unique by the specification, which is exactly the
-deduplication key a consumer needs. Its distributed-tracing extension
-carries `traceparent` as [`040-observability.md`](040-observability.md) OC1
-requires, and its HTTP binding is what a webhook needs. What it leaves
-uncovered is delivery, and this document invents only there.
-**Standard Webhooks** is adopted for signing at the edge (AM7): three
-headers, HMAC-SHA256 over id, timestamp and body, and a replay window. That
-is what this document would otherwise have specified under a header name no
-receiver already knows.
+The simplest way to connect two services is a direct call. The calling service
+then works only when the service that it calls is available. A message removes
+that dependency, because the receiver processes the message when it is ready.
+This standard specifies what a message is, what identifies it, how many times a
+receiver can see it, and what the sender must do.
+
+**CloudEvents 1.0 is adopted as the envelope (AM1).** An *envelope* is the set
+of standard fields around the content of a message. The specification requires
+the combination of `source` and `id` to be unique, so a receiver can use it to
+detect a duplicate. The distributed tracing extension carries `traceparent`, as
+[`040-observability.md`](040-observability.md) OC1 requires. The HTTP binding
+supports webhooks. CloudEvents does not cover delivery, so this document
+defines it.
+
+**Standard Webhooks is adopted for signing webhooks (AM7).** It defines three
+headers and an HMAC-SHA256 signature over the id, the timestamp and the body.
+It also defines a replay window, which limits how long a signed message is
+accepted. A signature format defined here would need a header that no receiver
+recognises.
 
 ## The rules
 

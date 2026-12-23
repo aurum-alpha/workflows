@@ -2,16 +2,26 @@
 
 ## Why this exists
 
-Three questions in a product each produce a yes or a no, which is the whole
-reason they get confused. They are *is this code path live*, *did this
-tenant's plan buy this*, and *is this person permitted to do this here*. They
-differ on every axis that matters. A codebase that answers the second with the
-machinery of the first or the third acquires a defect. No test written against
-one tenant will show it.
+A product asks three questions that each have a yes or no answer, and the
+similarity causes confusion:
 
-**The test is to ask who flips it**. An engineer flips a flag. A payment flips
-an entitlement. A tenant administrator flips a permission, for one person, by
-granting a role.
+- Is this code path live?
+- Did this tenant's plan buy this?
+- Is this person permitted to do this here?
+
+The answers have different owners, different lifetimes and different places of
+declaration. A product has a defect when it answers the second question with a
+feature flag or a permission. A test that uses one tenant does not detect that
+defect.
+
+**To identify the question, ask who changes the answer.** An engineer changes a
+feature flag. A payment changes an *entitlement*, which is a capability that a
+tenant's plan includes. A tenant administrator changes a permission for one
+person by granting a role.
+
+This standard specifies entitlements: the catalog of what a product sells, the
+ledger of each tenant's subscription, and the check that reads them. The table
+compares the three answers.
 
 | | Feature flag ([`038-feature-flags.md`](038-feature-flags.md)) | Capability entitlement (this document) | Permission ([`070-rbac.md`](070-rbac.md)) |
 |---|---|---|---|

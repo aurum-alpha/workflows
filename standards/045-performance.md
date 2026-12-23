@@ -2,22 +2,25 @@
 
 ## Why this exists
 
-A product gets slower one change at a time. No single change looks like the
-cause, and nobody notices until a user does. The question this standard
-answers is how a product notices first: in a pull request, between releases,
+A product usually becomes slower one change at a time. No single change appears
+to be the cause, and nobody notices until a user does. This standard specifies
+how a product detects the problem first: in a pull request, between releases
 and in production.
 
-Each layer does the job it can do reliably, and nothing else. Production
-traffic is the only load that matches users, so production telemetry is the
-record (PF1). A benchmark measures a named code path under controlled
-conditions, so benchmarks guard the paths a product cannot let regress (PF2 to
-PF4). A full stack in CI is too noisy for small drifts but catches a gross
-regression cheaply (PF5). A profiler explains one slow request and tracks
-nothing (PF6).
+Each method is used only for what it measures reliably:
 
-**A shared CI runner gives no measurement.** Its neighbouring jobs move a
-timing by more than most code changes do. A trend built from those timings is
-a trend in the runner's load.
+- **Production telemetry is the record (PF1).** Only production traffic matches
+  the load that users create.
+- **Benchmarks protect the critical code paths (PF2 to PF4).** A benchmark
+  measures one named code path under controlled conditions.
+- **End-to-end tests detect large regressions (PF5).** Timings from a full
+  stack in CI vary too much to reveal a small one.
+- **A profiler explains one slow request (PF6).** It does not track performance
+  over time.
+
+**A shared CI runner does not produce a usable measurement.** Other jobs on its
+machine affect a timing more than most code changes do. A trend built from
+those timings shows the load on the runner.
 
 ## The rules
 

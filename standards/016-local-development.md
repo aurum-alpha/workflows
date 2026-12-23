@@ -2,14 +2,20 @@
 
 ## Why this exists
 
-A listen port is a number that four files each believe they own. They are the
-client's build config, the server's fallback constant, the development script
-and the compose file. Every one is internally consistent and nothing compares
-them. So the stack starts cleanly, with a published host port that no process
-inside the container is listening on. The container is up, its logs say it is
-serving, and the probe aimed at the published port looks broken. The rules
-below leave one number in one place, in the file whose job is
-deployment-varying values.
+A listen port is the number at which a server accepts connections. Four files
+often state it separately: the client's build configuration, the server's
+default value, the development script and the compose file. Each file can be
+valid on its own while the four disagree, and no tool compares them.
+
+The result is a development stack that appears to start correctly. The
+container runs and its logs report that it is serving, but no process listens
+on the published port. A request to that port fails, and nothing identifies the
+configuration as the cause.
+
+This standard requires each port number to be stated in one place, in the file
+that holds the values that vary by deployment. It also specifies how ports are
+assigned, how the development image is built, and how a new clone reaches a
+working stack.
 
 ## The rules
 

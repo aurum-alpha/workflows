@@ -2,19 +2,24 @@
 
 ## Why this exists
 
-A JSON document store is the second persistence engine a product reaches
-for, and it is reached for early. Its first week is easier than the
-relational store's. Every advantage of that week is a decision deferred, and
-the deferred decisions arrive together. They are what a document *is*, which
-fields every one must carry, and what happens to last year's documents when
-the shape changes. The last is whether the store is the truth or a copy of
-it.
+A JSON document database stores each record as one document instead of as rows
+in related tables. It is easier to start with than a relational database,
+because it postpones four decisions:
 
-The relational engine's own JSON column already answers most of what a
-document store is asked to do. It does so inside the owning row's
-transaction, isolation predicate and backup. So this document makes that
-column the default and the document database the exception that states its
-reason. That is the hybrid model.
+- What a document represents.
+- Which fields every document must carry.
+- What happens to existing documents when the structure changes.
+- Whether the database holds the original data or a copy of it.
+
+The product must still make those decisions later, and it must then make all of
+them together.
+
+A relational database can also store JSON in a column. That column meets most
+of the needs for which a document database is chosen. It also shares the owning
+row's transaction, tenant isolation and backup. This standard therefore makes
+the JSON column the default. A document database is an exception, and the
+product must state the reason for it. This combination is called the *hybrid
+model*.
 
 ## The rules
 

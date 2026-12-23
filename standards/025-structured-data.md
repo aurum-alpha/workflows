@@ -2,17 +2,23 @@
 
 ## Why this exists
 
-Every product talks to a relational database. Without a standard each decides
-alone what a migration is, what a query is, and what a tenant boundary means
-at the row. A product answers those structurally in its first week, by
-whatever its tooling defaults to, and tooling defaults differ. This document
-answers them once, from the properties the answers must have, so the next
-product inherits the answers rather than the questions.
+Most products store their data in a relational database. Without a standard,
+each product accepts the defaults of its tools for three decisions:
 
-There is no wire standard to adopt here: SQL itself is the standard, adopted
-whole, and the rules bind the artifact on disk. A migration is an ordered
-`.sql` file and a query is authored text. Any tool that produces those is
-admitted, and a tool that replaces the artifact with itself is not.
+- What a *migration* is. A migration is a change to the structure of the
+  database.
+- How a query is written.
+- How the rows of one *tenant* are kept separate from the rows of another. A
+  tenant is one customer organisation.
+
+A product makes these decisions in its first week, and different tools have
+different defaults. This standard makes the decisions once, so that the next
+product does not have to.
+
+SQL is already a standard, so it is adopted in full, and the rules govern the
+files that a repository contains. A migration is an ordered `.sql` file, and a
+query runs exactly as it was written. A tool that produces those files is
+permitted. A tool that replaces them with its own format is not.
 
 ## The rules
 

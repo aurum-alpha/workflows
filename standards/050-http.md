@@ -2,12 +2,15 @@
 
 ## Why this exists
 
-Every product exposes an interface, and without a standard each decides
-alone its protocol, its error shape, its pagination scheme and its
-versioning habit. Whoever writes the second client pays: one error shape per
-service, and a retry that is safe against one service and duplicates charges
-against another. RFC 9457 is profiled for the error envelope and OpenAPI for
-the description; this document pins the choices those standards leave open.
+Most products expose an interface to other programs. Without a standard, each
+product chooses its own protocol, error format, pagination method and
+versioning practice. The cost falls on the developer who writes the second
+client. That developer must handle a different error format for each service. A
+retry that is safe with one service can charge a customer twice with another.
+
+This standard makes those choices once. It adopts RFC 9457 for the format of an
+error and OpenAPI for the description of an interface. It also pins the choices
+that both of them leave open.
 
 ## The rules
 

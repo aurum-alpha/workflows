@@ -2,15 +2,19 @@
 
 ## Why this exists
 
-Every service holding data about people will be asked two questions, whatever
-regime grants them: *give me everything you hold about me*, and *remove it*.
-Every answer a repository improvises, a script written when the request comes
-or a delete left to cascade, shares one omission. None can say *where the
-personal data is*. That is the stores holding data about a person, the column
-tying each row to them, and each row's fate at departure. With that
-declaration, export and erasure are a job walking it in dependency order. So
-this standard makes the declaration a schema, and fixes the routes, statuses,
-treatments, grace and proof around it.
+A person can ask a service for a copy of the data that it holds about them.
+They can also ask the service to erase it. A service that improvises its
+response cannot state where all of the personal data is. Examples are a script
+that is written when the request arrives, and a delete that cascades through
+the database.
+
+This standard requires each service to declare that information first. The
+declaration lists each store that holds personal data and the column that
+connects each row to a person. It also states the treatment of each row when
+the person leaves. An export or an erasure is then a job that processes the
+declaration in dependency order. The standard also specifies the routes, the
+statuses, the grace period before an erasure, and the proof that an erasure was
+completed.
 
 ## The rules
 

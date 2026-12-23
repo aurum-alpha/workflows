@@ -2,13 +2,18 @@
 
 ## Why this exists
 
-Every product accumulates work that is not a request. The cheap answers
-to it share one omission: none says what a unit of that work *is*. So none
-can say what happens when it runs twice, how anyone knows it failed, or how
-anyone knows it did not run at all. This standard answers what a job is, how
-it is keyed, which duplicate policy it declares, what it leaves behind, and
-how absence is noticed. What remains for a repository is the body of the
-job, which is the only part that is its domain.
+Products accumulate work that does not run inside a request, such as imports,
+reports and cleanups. A simple implementation runs that work without defining
+what one unit of it is. Three questions then have no answer:
+
+- What happens when the work runs twice.
+- How a failure is reported.
+- How anyone learns that the work did not run.
+
+This standard defines a *job* as one unit of that work. It specifies how a job
+is identified, how it handles a duplicate, what record it leaves, and how a
+missing run is detected. Each repository supplies only the code that the job
+runs.
 
 ## The rules
 

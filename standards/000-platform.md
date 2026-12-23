@@ -4,14 +4,18 @@
 
 Every product needs authentication, authorization, background jobs, audit
 trails, observability and admin surfaces, and none of them differentiates a
-product. A full-stack meta-framework has the right diagnosis: answer each once
-and hand every product the answer. Its vehicle is wrong for us, because a
-runtime library, a CLI and a deploy tool bind one language and one vendor.
+product. A full-stack framework solves each of these once and gives every
+product the same solution. That goal is correct, but the product then depends
+on the framework for as long as it runs. The framework also determines the
+product's programming language and its vendor.
 
-This standard keeps the density of opinion and fixes the form. A platform
-capability is answered by a contract stated in artifacts and checked at the
-boundary. That form binds a Go service and a PHP service equally, after
-handover as before. A specification with a conformance test *is* the opinion.
+This standard keeps the goal and removes the dependency. For each capability, a
+standard specifies how a product must behave at its boundary, which is the
+point where other systems interact with it. A set of conformance tests then
+verifies that behaviour. For example, every service returns errors in one
+specified format. The same test cases apply to a service written in Go and to a
+service written in PHP. A client who takes over a product can maintain it
+without depending on us.
 
 ## The rules
 

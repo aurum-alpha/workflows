@@ -2,15 +2,16 @@
 
 ## Why this exists
 
-Every product authenticates people, and without a standard each decides
-alone how. The answers on offer are a session library inside the
-application, a hosted provider wired into the code, or a bespoke token
-scheme. Authentication is the one subsystem where a wrong answer is a
-breach, and every further implementation is one more thing to audit. The
-governing idea is one
-sentence: **the identity provider authenticates and the application
-authorizes**. This document states it, generalises it, and states what
-follows.
+Most products authenticate people, which means that they confirm who a person
+is. Without a standard, each product chooses its own method. The usual choices
+are a session library inside the application, a hosted provider built into the
+code, or a custom token scheme. An error in authentication is a security
+breach, and each additional implementation must be audited separately.
+
+This standard rests on one principle: **the identity provider authenticates and
+the application authorizes**. An *identity provider* is a separate service that
+signs people in. The application then decides what each person is permitted to
+do. The rules state what follows from that division.
 
 ## The rules
 

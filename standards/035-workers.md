@@ -2,23 +2,32 @@
 
 ## Why this exists
 
-Work that is not a request has to run somewhere, and the somewhere is a
-packaging decision. Made by default, it produces a timer nobody knew was
-there, or a credential in an image that had no business holding it. Or it
-produces a queue that cannot scale without also scaling the server. This standard makes the
-decision once. A worker takes one of two shapes, each its own deployable,
-built with the service and versioned as the repository. What starts a
-one-shot is a contract the platform states and off-the-shelf runners
-satisfy, not a component the platform builds.
+Some work does not run inside a request, such as a nightly cleanup or a large
+import. That work must run somewhere, and where it runs is a packaging
+decision. When nobody makes that decision deliberately, one of three problems
+follows:
 
-Nothing in the runner is invented. **OCI image and run semantics** give the
-one-shot its whole interface: image, arguments, environment, exit code, and
-`SIGTERM` then `SIGKILL` after a grace period. **POSIX
-cron** gives the schedule its form, and the **Kubernetes `batch/v1`** Job
-and CronJob supply the vocabulary of WK5's seven verbs.
-**[Factor XII](https://12factor.net/admin-processes)** names the one-shot:
-an admin process run as a one-off from the same release as the long-running
-processes.
+- A timer runs inside a service, and nobody knows that it exists.
+- A container image holds a credential that it does not need.
+- A queue cannot be scaled without scaling the server as well.
+
+This standard makes the decision once. A worker takes one of two forms: a pool
+that runs continuously, or a one-shot that runs once and exits. Each form is
+deployed separately, built with the service, and given the version of the
+repository. The platform specifies how a one-shot is started, and existing
+runners satisfy that specification.
+
+The runner's behaviour comes from published standards:
+
+- **OCI image and run semantics** define the interface of a one-shot: its
+  image, arguments, environment and exit code. A one-shot is stopped with
+  `SIGTERM`, then with `SIGKILL` after a grace period.
+- **POSIX cron** defines the format of a schedule.
+- **Kubernetes `batch/v1`** Job and CronJob define the vocabulary for the seven
+  verbs in WK5.
+- **[Factor XII](https://12factor.net/admin-processes)** defines the one-shot
+  itself. It is an administrative process that runs once, from the same release
+  as the long-running processes.
 
 ## The rules
 

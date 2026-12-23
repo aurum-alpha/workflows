@@ -2,14 +2,15 @@
 
 ## Why this exists
 
-Every service ships with a security posture whether or not anyone chose one.
-The base image is whatever tag the first Dockerfile named, and the headers are
-whatever the framework's middleware emits. None of these is a domain decision,
-so each is decided by default, per repository, differently. The differences
-are invisible until one of them is the incident. Each property here is stated
-once as a contract at a boundary a checker can watch. That is a line in a
-Dockerfile, a response header, a file at a fixed path, or an artifact attached
-to a release.
+Every service has security properties, whether or not anyone chose them. When
+nobody chooses, the base image is the one that the first Dockerfile named, and
+the response headers are the ones that the framework sends. These defaults
+differ between repositories, and nobody notices the difference until it causes
+an incident.
+
+This standard states each property once, in a place where a checker can verify
+it. That place is a line in a Dockerfile, a response header, a file at a fixed
+path, or an artifact attached to a release.
 
 ## The rules
 

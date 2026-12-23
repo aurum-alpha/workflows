@@ -2,12 +2,18 @@
 
 ## Why this exists
 
-These standards say how a service is built, tested, packaged and shipped.
-This one says what the running thing must **expose**, so that an operator
-meets one service shape rather than one per product. The rules pin what
-twelve-factor leaves open: the paths, the field names and the response
-shapes. Error shape is [`050-http.md`](050-http.md) HA3's; rate limits and
-response headers are [`085-security-baseline.md`](085-security-baseline.md)'s.
+An operator who runs several services needs all of them to behave in the same
+way. Without a standard, each product chooses its own health check paths, log
+fields and response shapes. The operator must then learn each service
+separately.
+
+The other standards specify how a service is built, tested, packaged and
+shipped. This standard specifies what a running service must **expose**. It
+defines the paths, field names and response shapes that the [twelve-factor
+app](https://12factor.net/) leaves open. Two related subjects are specified
+elsewhere. The shape of an error is in [`050-http.md`](050-http.md) HA3, and
+rate limits and response headers are in
+[`085-security-baseline.md`](085-security-baseline.md).
 
 ## The rules
 

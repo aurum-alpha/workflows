@@ -2,16 +2,21 @@
 
 ## Why this exists
 
-A product business runs three kinds of web surface: a public site anyone can
-open, the product customers authenticate into, and the tools staff use. They
-differ on who arrives, what identity is held, whether a process
-exists, and how often they change. A surface that is a little of two of them
-is where the credentials of one leak into the exposure of the other. **A
-marketing page that can set a session cookie is a product surface with none
-of the product's controls**. A staff tool under the product's domain is one
-cookie attribute away from receiving a customer's session. The front door's
-rules only make sense against the other two classes, so this is one document,
-the estate.
+A product business operates three kinds of web surface. Anyone can open the
+public site, customers sign in to the product, and staff use internal tools.
+The surfaces differ in who visits them, what identity they hold, whether a
+server process runs, and how often they change.
+
+A surface that combines two of these kinds can expose the credentials of one to
+the visitors of the other. **A marketing page that can set a session cookie is
+a product surface with none of the product's controls**. A staff tool under the
+product's domain can receive a customer's session because of one incorrect
+cookie attribute.
+
+This standard assigns every surface to one of three classes, and it specifies
+how the classes are permitted to connect. The public site is called the *front
+door*, and its rules depend on the other two classes. One document therefore
+covers all three, which together are called the *web estate*.
 
 ## The rules
 

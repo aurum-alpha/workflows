@@ -246,14 +246,14 @@ Rules from [`000-platform.md`](000-platform.md).
 
 | # | Rule | Kind | Enforced by | Status |
 |---|---|---|---|---|
-| PC1 | An opinion is a contract, never a tool | convention | — resists honestly | **review only** |
-| PC2 | Standard protocol first, profile second, internal contract last | convention | — resists honestly | **review only** |
-| PC3 | A contract is stated in artifacts, not prose alone | convention | `check-contract-artifacts` (proposed) | **review only** |
-| PC3b | A corpus names the standard it serves | convention | `check-contract-conformance`, from `job-contract-conformance`: every file holding a case carries `standard` as three digits, and in this repository the number names a file under `standards/` | gated |
-| PC4 | Gates check the boundary, never the implementation | convention | `job-contract-conformance` is the shape: it validates instances against schemas and loads fixtures, and reads no implementation's source; the behaviour half of every corpus runs in the product's own suite. Whether a new gate reads an implementation resists a checker, and is the review question on each new gate | **review only** |
-| PC5 | A package conforms to the spec, never the reverse | convention | corpus run + manifest check in package CI (proposed) | **review only** |
-| PC6 | Contracts evolve additively | requirement | `check-contract-evolution` (proposed) | **review only** |
-| PC7 | A declaration a repository carries has one name and one home | convention | every file named by an `x-repository-file` annotation validates against its schema under `job-contract-conformance`, in the repository under test; that every declaration a standard requires carries the annotation, and that the file sits at its stated home, are review questions until `check-contract-artifacts` (proposed) reads the table, as PC3's row says | **review only** |
+| PC1 | A Standard Specifies a Contract, Never a Tool | convention | — resists honestly | **review only** |
+| PC2 | Published Standard First, Profile Second, Internal Contract Last | convention | — resists honestly | **review only** |
+| PC3 | A Contract Is Stated in Files, Not Only in Prose | convention | `check-contract-artifacts` (proposed) | **review only** |
+| PC3b | A file of test cases names its standard | convention | `check-contract-conformance`, from `job-contract-conformance`: every file holding a case carries `standard` as three digits, and in this repository the number names a file under `standards/` | gated |
+| PC4 | A Gate Checks the Boundary, Never the Implementation | convention | `job-contract-conformance` is the shape: it validates instances against schemas and loads fixtures, and reads no implementation's source; the test cases that verify behaviour run in the product's own suite. Whether a new gate reads an implementation resists a checker, and is the review question on each new gate | **review only** |
+| PC5 | A Package Follows the Specification, Never the Reverse | convention | the package's CI runs the conformance test cases and checks the manifest (proposed) | **review only** |
+| PC6 | A Contract Changes by Addition | requirement | `check-contract-evolution` (proposed) | **review only** |
+| PC7 | A Declaration in a Repository Has One Name and One Location | convention | every file named by an `x-repository-file` annotation validates against its schema under `job-contract-conformance`, in the repository under test; that every declaration a standard requires carries the annotation, and that the file sits at its stated home, are review questions until `check-contract-artifacts` (proposed) reads the table, as PC3's row says | **review only** |
 ## Identifiers standard
 
 Rules from [`020-identifiers.md`](020-identifiers.md).

@@ -1,6 +1,6 @@
-# The platform contract
+# The Platform Contract
 
-## Why this exists
+## Why This Exists
 
 Every product needs authentication, authorization, background jobs, audit
 trails, observability and admin surfaces, and none of them differentiates a
@@ -14,162 +14,204 @@ standard specifies how a product must behave at its boundary, which is the
 point where other systems interact with it. A set of conformance tests then
 verifies that behaviour. For example, every service returns errors in one
 specified format. The same test cases apply to a service written in Go and to a
-service written in PHP. A client who takes over a product can maintain it
-without depending on us.
+service written in PHP. A new owner can maintain the product without depending
+on the team that built it.
 
-## The rules
+## The Rules
 
-### PC1. An opinion is a contract, never a tool
-
-Kind: **convention**
-
-The answer to a platform capability is a **protocol** or an **interface
-specification**. A protocol is behaviour stated at a boundary: an endpoint, a
-message, a log line, an environment variable. An interface specification is a
-data model and operations with defined semantics, implementable in any
-language, of which the authorization contract is the worked example. The
-answer is never a CLI an application's lifecycle depends on, never a framework,
-never a deploy tool. It is never a shared runtime library an application must
-import.
-
-A framework delivers its answers as a CLI, a runtime library and a deploy
-tool, and each fails at this scale:
-
-- **The library is a dependency the application can never leave.** Every
-  generated app imports the framework's auth, jobs and observability at
-  runtime. The framework's upgrade schedule becomes every product's upgrade
-  schedule, and its abandonment becomes every product's problem.
-- **One-shot generation locks in and drifts at the same time.** Scaffolded
-  code is owned by the app and starts diverging from the framework at once.
-  It still depends on that framework's runtime. Locked in *and* diverged, so
-  upgrades become archaeology.
-- **The framework's language decides ours.** We build in Go, TypeScript, PHP
-  and embedded C++. A library was never available as the single answer to
-  anything.
-
-The corollary for what this repository can ship: **shared tooling verifies, or
-copies once**. Allowed: a checker that fails a build, a conformance suite that
-runs a corpus. Also allowed: a template that is copied at a repository's birth
-and never consulted again. Not allowed, whoever writes it: a generator that
-stays attached to the application, a tool that owns deploy, a runtime every
-application imports. Building the framework in-house does not fix the
-framework problem. It relocates it to a vendor we have to staff.
-
-### PC2. Standard protocol first, profile second, internal contract last
+### PC1. A Standard Specifies a Contract, Never a Tool
 
 Kind: **convention**
 
-Where an industry standard suffices, the standard adopts it as a **written
-profile**. Examples: OIDC for identity, OTLP for telemetry, W3C trace context
-for propagation, RFC 9457 for HTTP errors, CloudEvents for messages. The
-document pins the choices the standard leaves open, because "we use OIDC"
-unpinned is four implementations waiting to happen.
+A *capability* is a function that every product needs, such as authentication.
+For each capability, a standard specifies a **protocol** or an **interface
+specification**:
 
-The [twelve-factor app](https://12factor.net/) is the foundation under most of
-this roster. A rule restating a factor cites it and pins what the factor
-leaves open.
+- **A protocol states behaviour at a boundary.** The boundary can be an
+  endpoint, a message, a log line or an environment variable.
+- **An interface specification states a data model and its operations.** Each
+  operation has a defined meaning, and any programming language can implement
+  it. The authorization standard is the main example.
 
-An **internal contract** is invented only where no standard suffices, and the
-capability's standard says why. It names the candidate that was evaluated and
-the reason it fell short. An internal contract invented where a standard
-existed is a second answer to a solved question.
+A standard never specifies any of these:
 
-### PC3. A contract is stated in artifacts, not prose alone
+- A command-line tool that an application's lifecycle depends on.
+- A framework.
+- A deployment tool.
+- A shared runtime library that an application must import.
+
+A framework delivers its answers as a command-line tool, a runtime library and
+a deployment tool. Each of these causes a problem when many products use the
+framework:
+
+- **A product cannot remove the library.** Every generated application imports
+  the framework's authentication, jobs and observability code at run time.
+  Every product must then follow the framework's upgrade schedule. If its
+  maintainers abandon the framework, every product has that problem too.
+- **Generated code is difficult to upgrade.** The application owns the
+  generated code, and the code starts to differ from the framework immediately.
+  It still depends on the framework's runtime library. An upgrade must then
+  account for every difference.
+- **The framework determines the programming language.** Products are built in
+  Go, TypeScript, PHP and embedded C++, so one library cannot serve all of
+  them.
+
+The same reasoning limits what this repository can publish. **Shared tooling
+verifies an application, or is copied into it once.** These are permitted:
+
+- A conformance checker that fails a build.
+- A test suite that runs the conformance test cases.
+- A template that is copied when a repository is created and is never used
+  again.
+
+These are not permitted, whoever writes them:
+
+- A generator that stays connected to the application.
+- A tool that controls deployment.
+- A runtime that every application imports.
+
+A framework that an organisation builds for itself would cause the same
+problems. The organisation would also have to maintain it.
+
+### PC2. Published Standard First, Profile Second, Internal Contract Last
 
 Kind: **convention**
 
-Each agreed capability contract carries, under `contracts/<capability>/` in
+When a published industry standard is sufficient, the capability's standard
+adopts it as a written **profile**. A profile names the published standard and
+makes the choices that it leaves open. Examples are OIDC for identity, OTLP for
+telemetry, W3C trace context for propagation, RFC 9457 for HTTP errors, and
+CloudEvents for messages. Without a profile, products that all "use OIDC" can
+still implement it in incompatible ways.
+
+The [twelve-factor app](https://12factor.net/) is the foundation of most of the
+capabilities below. A rule that restates a factor cites it and makes the
+choices that the factor leaves open.
+
+An **internal contract** is one that these standards define themselves. It is
+permitted only when no published standard is sufficient, and the capability's
+standard states why. It names the published standard that was evaluated and the
+reason that it was not sufficient. An internal contract that duplicates a
+published standard gives a second answer to a question that is already
+answered.
+
+### PC3. A Contract Is Stated in Files, Not Only in Prose
+
+Kind: **convention**
+
+Each agreed capability contract has files under `contracts/<capability>/` in
 this repository:
 
-- **The model**: schemas for its data shapes (JSON Schema for messages,
-  events and log lines; OpenAPI fragments for endpoints).
-- **The operations**: where the contract is interface-level, signatures with
-  defined semantics, stated language-neutrally.
-- **The conformance corpus**: test cases *as data*. Given-this-then-that
-  files any implementation in any language must pass.
+- **The model**: a schema for each data shape. JSON Schema describes messages,
+  events and log lines. OpenAPI fragments describe endpoints.
+- **The operations**: the signature and the defined meaning of each operation,
+  when the contract is an interface specification. They do not depend on a
+  programming language.
+- **The conformance test cases**: the input and the expected result of each
+  case, stored as data. An implementation in any language must pass them.
 
-The corpus is the piece that makes a polyglot standard enforceable from one
-source. Prose drifts from N implementations silently; a corpus fails the one
-that drifted, by name. A capability standard without its artifacts is agreed
-in principle and unenforceable in fact. The ledger row says which state each
-is in.
+The test cases let one source enforce a standard in every language. When an
+implementation stops matching the prose, nothing reports it. When an
+implementation stops matching a test case, the test fails and names the case.
+Without these files, a standard can be agreed in principle but not enforced.
+Its rows in the enforcement table state which of the two applies.
 
-**A case names the RFC requirement it asserts.** It carries an `rfc` member,
-a list of labels such as `RFC 9457 §3.1.3`. A case written for one RFC starts
-its id with `rfc<number>-`. Each implementation names a case by its id, so its test names
-the RFC too. `check-contract-conformance --rfc` lists the labelled cases by
-RFC and section. That list is the measure of how much of an adopted RFC is
-gated, under PC2.
+**A test case names the RFC requirement that it verifies.** The case has an
+`rfc` member, which is a list of labels such as `RFC 9457 §3.1.3`. When a case
+was written for one RFC, its id starts with `rfc<number>-`. Each implementation
+identifies a case by its id, so the name of its test also names the RFC.
+`check-contract-conformance --rfc` lists the labelled cases by RFC and section.
+For an RFC that is adopted under PC2, that list measures how much of it is
+enforced.
 
-**A corpus names the standard it serves.** Beside `contract`, it carries
-`standard`, the standard's three-digit number. Most contract directories share
-a slug with their standard. One that shares none still names it: the tenancy
-corpus names `060`. `check-contract-conformance` holds the form, and in this
-repository it holds that the number names a standard.
+**A file of test cases names its standard.** Beside its `contract` member, it
+has a `standard` member, which contains the standard's three-digit number. Most
+contract directories have the same short name as their standard. A directory
+with a different name still names its standard. For example, the tenancy test
+cases name `060`.
 
-### PC4. Gates check the boundary, never the implementation
+`check-contract-conformance` verifies the form of that number. In this
+repository, it also verifies that the number names a standard.
 
-Kind: **convention**
-
-A conformance gate runs the corpus against the implementation, hits the
-endpoint, validates the emitted line. It never checks which package is
-imported, which framework handled the route, or what the source looks like.
-The moment a gate tests an implementation choice, the choice has become a
-dependency. PC1 is then broken by the enforcement mechanism itself. Any
-implementation that passes the corpus is conformant, including one written
-from scratch in an afternoon. That escape hatch existing is the point.
-
-### PC5. A package conforms to the spec, never the reverse
+### PC4. A Gate Checks the Boundary, Never the Implementation
 
 Kind: **convention**
 
-First-party convenience implementations of a contract are allowed: a Go
-module, a PHP package, an npm package. They exist so each product does not
-hand-roll the same envelope parser. The spec and its corpus are normative and
-the package is downstream. A behaviour change lands in the spec first, in its
-own change, and the package follows. Three guard rails hold:
+A conformance gate runs the test cases against an implementation, calls its
+endpoint, or validates a line that it writes. The gate never checks which
+package is imported, which framework handled the route, or what the source code
+looks like.
 
-- **One package per capability contract.** No `aurum-common`. A grab-bag
-  package is the framework re-forming by accretion.
-- **No shared package depends on another shared package.** The moment they
-  stack, importing one means importing the pile, and the pile is a framework.
-- **Every package release passes the contract's own corpus.** That is the
-  same gate a bespoke implementation faces. Per PC4 the gate cannot tell them
-  apart, and per this rule it must not.
+If a gate tested an implementation choice, every product would have to make
+that choice. The choice would become a dependency, and the gate itself would
+break PC1. Any implementation that passes the test cases conforms, including
+one that somebody writes from the beginning in an afternoon. A product can
+therefore always replace a shared implementation with its own.
 
-A repository is permitted to substitute its own implementation of any contract
-and stay green. At handover, a client repository that uses a shared package
-vendors it, exactly as it vendors the standards documents. These packages
-survive that because each is small, single-capability, and corpus-defined.
+### PC5. A Package Follows the Specification, Never the Reverse
 
-### PC6. Contracts evolve additively
+Kind: **convention**
+
+The platform is permitted to publish its own implementation of a contract, as a
+Go module, a PHP package or an npm package. With such a package, each product
+does not have to write the same code. The specification and its test cases
+remain the authority, and the package follows them. A change in behaviour is
+made first in the specification, in a change of its own, and the package
+follows. Three limits apply:
+
+- **One package per capability contract.** Do not create a general package such
+  as `common`. A package that collects unrelated functions gradually becomes a
+  framework.
+- **No shared package depends on another shared package.** If they depended on
+  one another, a product that imported one would import all of them. Together
+  they would be a framework.
+- **Every release of a package passes the contract's own test cases.** A
+  product's own implementation passes the same gate. The gate cannot
+  distinguish the two (PC4), and it must not.
+
+A repository is permitted to use its own implementation of any contract. Its
+gates pass when that implementation passes the test cases. At handover, the
+repository copies each shared package that it uses, as it copies the standards.
+This is practical because each package is small, implements one capability, and
+is defined by its test cases.
+
+### PC6. A Contract Changes by Addition
 
 Kind: **requirement**
 
-Every versioned shape (envelopes, events, log lines) carries a schema-version
-field. Changes are additive: new optional fields, never a removed or
-repurposed one. A breaking change is a new version. The contract states its
-deprecation window: how long implementations must accept the old version
-while emitting the new. A body of specifications without a change discipline
-re-creates the drift problem one level up.
+Every versioned data shape has a field that contains its schema version.
+Envelopes, events and log lines are examples. An *envelope* is the set of
+standard fields around the content of a message, an error or a document. A
+change adds an optional field. It never removes a field or gives an existing
+field a new meaning. A breaking change is a new version.
 
-### PC7. A declaration a repository carries has one name and one home
+The contract states its *deprecation window*. This is the period during which
+an implementation sends the new version and must still accept the old one.
+Without this rule, products would follow different versions of a contract. They
+would then differ from one another again, which is the problem that the
+standards exist to solve.
+
+### PC7. A Declaration in a Repository Has One Name and One Location
 
 Kind: **convention**
 
-Several standards require a repository to carry a declaration, validated
-against a schema under `contracts/`. Each such declaration has one file name,
-fixed by the standard that owns it, and one home. The home is the root of the
-directory that holds the service. In a repository holding one service, that
-root is the repository root. A standard that places a declaration elsewhere
-says so in its rule, and its schema says so too.
+A *declaration* is a file in which a repository states facts about itself, such
+as the secrets that its service needs. Several standards require one, and a
+schema under `contracts/` validates it. The standard that requires a
+declaration also decides its file name.
 
-The schema that judges the declaration states both in an `x-repository-file`
-annotation. The annotation names the file, its home, and whether the file is
-one instance or an array of them. `job-contract-conformance` reads that annotation to find and
-validate the file in a repository. A file with no fixed name is a file no
-gate can find. A reader cannot tell a repository that lacks one from a
-repository that keeps it elsewhere.
+The declaration is stored at the root of the directory that contains the
+service. When a repository contains one service, that directory is the root of
+the repository. A standard that uses another location states it in the rule,
+and the schema states it too.
+
+The schema of a declaration contains an `x-repository-file` annotation. The
+annotation states the file's name and its location. It also states whether the
+file contains one instance or an array of them. `job-contract-conformance`
+reads the annotation to find the file in a repository and validate it.
+
+If a file had no fixed name, no gate could find it. A reader could not tell
+whether a repository had no declaration or stored it somewhere else.
 
 | Declaration | File | Owning rule |
 |---|---|---|
@@ -183,201 +225,243 @@ repository that keeps it elsewhere.
 | Category declaration | `category-declaration.json` | [`058-notifications.md`](058-notifications.md) NF5 |
 | Data inventory | `data-inventory.json` | [`082-data-subject-rights.md`](082-data-subject-rights.md) DR1 |
 
-A declaration is named for what it is, and it pairs with the schema that
-judges it. So a reader and a scanner do not take it for a file of values.
-Where a schema's own name is too generic to stand alone, the file carries the
-noun its standard uses. `SECURITY.md`, `security.txt` and `devkit.json` keep
-the names their own conventions fix.
+The name of a declaration states what the file is, and it matches the name of
+its schema. A reader or a scanner then does not mistake it for a file of
+values. When the schema's own name is too general, the file name adds the noun
+that its standard uses. `SECURITY.md`, `security.txt` and `devkit.json` keep
+the names that their own conventions require.
 
 ## Terms
 
-The words the standards share, defined once. A standard uses these words in
-these senses and defines only the words that are its own. Where a term's rules
-live in a standard, the entry points there.
+The standards share the terms below, and each term is defined once. A standard
+uses these terms with these meanings. It defines only the terms that are its
+own. When a standard states the rules for a term, the entry links to it.
 
 ### Structure
 
-- **Platform.** The body of standards, contracts and shared workflows in this
-  repository, together with the tools that enforce them. Not a runtime and not
-  a library (PC1).
-- **Portfolio.** The set of repositories the platform's standards apply to,
-  present and future. A standard is written for the portfolio and never for any
-  member of it (the charter's D4).
-- **Repository.** The unit of versioning and of building. One repository has
-  one version, and one build run produces every artifact it ships at that
-  version ([`010-ci.md`](010-ci.md), Principles 7 and 15). A repository can
-  hold one service or many.
-- **Service.** A collection, never a process. It is the servers and workers
-  that together supply one capability under one name and one ownership, plus
-  the backing services they attach. It owns its state exclusively and lives in
-  exactly one repository. Services integrate only through a server's interface
-  or through messages, never through one another's state
+- **Platform.** The standards, contracts and shared CI jobs in this repository,
+  together with the tools that enforce them. The platform is neither a runtime
+  nor a library (PC1).
+- **Portfolio.** The set of repositories in which one organisation adopts the
+  standards. A standard is written for any portfolio, and never for one
+  repository ([the charter](../README.md), D4).
+- **Repository.** The unit of versioning and of building. A repository has one
+  version. One build run produces every artifact that the repository ships at
+  that version ([`010-ci.md`](010-ci.md), Principles 7 and 15). A repository
+  can contain one service or many.
+- **Service.** The servers and workers that together supply one capability,
+  under one name and one owner. A service also includes the backing services
+  that it attaches. The word never means a single process. A service has
+  exclusive ownership of its state, and it is stored in exactly one repository.
+  One service interacts with another only through a server's interface or
+  through messages. It never reads or writes another service's state directly
   ([`025-structured-data.md`](025-structured-data.md) SD13).
-- **Process.** An operating-system process, in exactly that sense: one running
-  program with its own process id, address space, environment, standard
-  streams, signals, and exit code. A container runs one process, of exactly
-  one type, server or worker; several of one type are replicas
+- **Process.** An operating-system process: one running program. It has its own
+  process id, address space, environment, standard streams, signals and exit
+  code. A container runs one process of exactly one type, a server or a worker.
+  Several processes of one type are called replicas
   ([`030-service.md`](030-service.md)).
-- **Server.** A long-running process that handles network requests on demand,
-  synchronously, and runs no jobs. A server is **stateless** when nothing it
-  holds needs to survive its restart; every server we write is stateless. A
-  server is **stateful** when it is itself where state lives. Every persistence
-  engine is a stateful server, attached as a backing service rather than
-  written.
-- **Worker.** A process, long-running or short-running, that executes jobs
-  outside any request, in response to a trigger. The long-running form, the
-  **pool**, consumes a queue and is scaled by replicas against its backlog. The
-  short-running form, the **one-shot**, runs one job and exits with the outcome
-  as its exit code. Workers are [`035-workers.md`](035-workers.md)'s.
-- **Client.** Anything that initiates a request to a server. Examples: a
-  browser running the web client ([`090-web-client.md`](090-web-client.md)),
-  another service's process, a command-line tool, a third party. A client
-  carries an identity ([`060-auth.md`](060-auth.md)) and is authorized
-  ([`070-rbac.md`](070-rbac.md)). It never holds a credential to any
-  service's state.
-- **Backing service.** A service a process consumes over the network, attached
-  by configuration and never by code ([`030-service.md`](030-service.md) SC3;
-  [factor IV](https://12factor.net/backing-services)). Ours or a vendor's: one
-  stateful server or a cluster of them, a broker, a mail relay, a third-party
-  API. What a process has that is not a backing service is local and
-  ephemeral: its image, its environment, its scratch disk.
+- **Server.** A long-running process that handles network requests
+  synchronously, when they arrive. It runs no jobs. A server is **stateless**
+  when nothing that it holds has to survive a restart, and every server that a
+  product team writes is stateless. A server is **stateful** when it is the
+  place where state is stored. Every persistence engine is a stateful server,
+  such as a database or an object store. It is attached as a backing service,
+  and a product team does not write one.
+- **Worker.** A process that runs jobs outside any request, in response to a
+  trigger. A worker has two forms. The **pool** runs continuously and takes
+  work from a queue, and it is scaled by adding replicas when the queue grows.
+  The **one-shot** runs one job and exits, and its exit code states the
+  outcome. [`035-workers.md`](035-workers.md) states the rules for workers.
+- **Client.** A program that sends a request to a server. The word never means
+  a customer. Examples are a browser that runs the web client
+  ([`090-web-client.md`](090-web-client.md)), a process of another service, a
+  command-line tool and a third party's program. A client has an identity
+  ([`060-auth.md`](060-auth.md)) and is authorized
+  ([`070-rbac.md`](070-rbac.md)). It never holds a credential for the state of
+  a service.
+- **Backing service.** A service that a process uses over the network. It is
+  attached through configuration and never in code
+  ([`030-service.md`](030-service.md) SC3; [factor
+  IV](https://12factor.net/backing-services)). It can be the owner's or a
+  vendor's. Examples are a stateful server, a cluster of them, a message
+  broker, a mail relay and a third-party API. Everything else that a process
+  has is local and temporary: its image, its environment and its scratch disk.
 
 ### Delivery
 
-- **Artifact.** Any output of a build run: an image, a browser bundle, a
-  package, a rendered manifest. Every artifact carries the repository's
-  version.
-- **Image.** An OCI container image, the unit of packaging and deployment. An
-  image does one thing: it is a server, or a worker, or the migrate step. The
-  migrate step is also admitted as a subcommand of the server image
+- **Artifact.** Any output of a build run, such as an image, a browser bundle,
+  a package or a rendered manifest. Every artifact has the version of its
+  repository.
+- **Image.** An OCI container image, which is the unit of packaging and
+  deployment. An image does one thing. It is a server, a worker or the migrate
+  step. The migrate step can also be a subcommand of the server image
   ([`010-ci.md`](010-ci.md), Principle 15;
   [`025-structured-data.md`](025-structured-data.md) SD3).
-- **Build run.** One execution of a repository's CI on one commit, producing
-  every artifact the repository ships and testing them together. The artifacts
-  of one run share a provenance and assert compatibility with one another by
-  that fact ([`010-ci.md`](010-ci.md), Principle 7).
-- **Version.** The repository's, in `.version`, SemVer, moved by a release pull
-  request that touches nothing else ([`010-ci.md`](010-ci.md), Principle 15).
-- **Release.** The published, versioned artifacts of one build run, tagged
-  with the repository's version and suitable for deployment
+- **Build run.** One execution of a repository's CI on one commit. It produces
+  every artifact that the repository ships, and it tests them together. The
+  artifacts of one run have the same origin, and that fact asserts that they
+  are compatible with one another ([`010-ci.md`](010-ci.md), Principle 7).
+- **Version.** The version of the repository, stored in `.version` in SemVer
+  form. A release pull request changes the version and nothing else
+  ([`010-ci.md`](010-ci.md), Principle 15).
+- **Release.** The published, versioned artifacts of one build run. They have
+  the repository's version as their tag, and they are ready to deploy
   ([`010-ci.md`](010-ci.md)).
-- **Deployment.** Taking a release's artifacts and running them in one
-  environment, the migrate step first, then the servers and workers. Also the
-  name of that trigger.
-- **Environment.** A deployment target, such as development, staging or
-  production, differing from every other only in configuration
+- **Deployment.** The action of running a release's artifacts in one
+  environment. The migrate step runs first, then the servers and workers start.
+  *Deployment* is also the name of the trigger that this action creates.
+- **Environment.** A place where a release is deployed, such as development,
+  staging or production. Environments differ only in their configuration
   ([factor X](https://12factor.net/dev-prod-parity)).
-- **Configuration.** The values a process reads from its environment at start
-  ([factor III](https://12factor.net/config);
-  [`030-service.md`](030-service.md) SC3). A process's configuration surface is
-  the set it reads.
-- **Credential.** A secret that grants a process access to a backing service
-  ([`032-secrets.md`](032-secrets.md) SE6).
-- **Runner.** The platform component that starts a one-shot worker on a tick,
-  at a deployment step, or by an operator's hand. The platform states what a
-  runner must do and builds none; every runtime it could sit on supplies one.
-- **Secret.** A configuration value whose disclosure grants access or lets
-  someone forge something a service trusts. Examples: a credential, a signing
-  or encryption key, a webhook secret. Every credential is a secret; not every
-  secret is a credential. Delivered, declared, named, redacted and rotated per
-  [`032-secrets.md`](032-secrets.md).
-- **Finding.** What a checker or a scan reports when a rule is broken at a
-  boundary it can see. It is a named slug, attributable to a rule, that a gate
-  turns red on and an audit prints. An acceptance
-  ([`085-security-baseline.md`](085-security-baseline.md) SB2) is a finding a
-  repository has recorded a dated reason to tolerate.
+- **Configuration.** The values that a process reads from its environment when
+  it starts ([factor III](https://12factor.net/config);
+  [`030-service.md`](030-service.md) SC3). The *configuration surface* of a
+  process is the set of values that it reads.
+- **Secret.** A configuration value that must not be disclosed. Its disclosure
+  gives access, or lets somebody forge something that a service trusts.
+  Examples are a credential, a signing key, an encryption key and a webhook
+  secret. [`032-secrets.md`](032-secrets.md) states how a secret is delivered,
+  declared, named, redacted and rotated.
+- **Credential.** A secret that gives a process access to a backing service
+  ([`032-secrets.md`](032-secrets.md) SE6). Every credential is a secret, but
+  not every secret is a credential.
+- **Runner.** The component that starts a one-shot worker. It does so when a
+  schedule is due, at a deployment step, or when an operator requests it. The
+  platform states what a runner must do and does not build one, because every
+  suitable runtime already includes one.
 
 ### Work
 
-- **Job.** The definition of a bounded task: named, with an input, a key, a
-  declared class, and an outcome. A job is never a process; it is packaged only
-  by being inside a worker. Jobs are [`057-jobs.md`](057-jobs.md)'s.
-- **Run.** One execution of a job by a worker, with a run id, a trigger, a key,
-  and an outcome. A record of all four lands in the service's database.
-- **Trigger.** What causes a run. There are four: a **message** arriving, a
-  **tick** of a schedule, a **deployment** step, and an **operator**. A stream of
-  triggers, which is only ever messages, goes to a pool; a single invocation
-  goes to a one-shot.
-- **Event.** An occurrence a service reports as a fact: past tense, about one
-  entity. **Message.** An event in its envelope, on a transport, with an
-  identity: a CloudEvent under the profile of
-  [`055-messaging.md`](055-messaging.md) AM1. The two words name the fact and
-  its carriage; 055 says "message" wherever the envelope is meant.
-- **Transport.** The mechanism that carries messages: a broker, a cloud queue,
-  a stream, a table in the service's own database, an HTTP push. The transport
-  is not the contract ([`055-messaging.md`](055-messaging.md) AM2).
-- **Queue.** The buffer, on a transport, from which a pool consumes, delivering
-  each message at least once. A queue belongs to one service.
-- **Outbox.** The table in a service's database where a message is written in
-  the same transaction as the change that caused it
-  ([`055-messaging.md`](055-messaging.md) AM4). **Inbox.** The table where a
-  consumer records each `(source, id)` it has processed, in the same
-  transaction as the effect (AM3).
-- **Schedule.** A five-field cron expression in UTC, declared beside a job in
-  the repository and rendered to the runner at deployment. **Tick.** One firing
-  of a schedule at one scheduled instant, identified by the job's name and
-  that instant. Two firings of one tick are therefore one piece of work.
-- **Operator.** A person with the standing to run a job by hand, deploy a
-  release, or intervene in a running system. The fourth trigger.
-- **Migration.** One ordered `.sql` file that moves a database's schema forward
-  and converges if run again. **The migrate step** is the deployment-triggered
-  job that applies the pending ones
-  ([`025-structured-data.md`](025-structured-data.md) SD2, SD3).
-- **Backfill.** A job that populates data after an expand migration, never
-  inside the migration.
-- **Notification.** A message to a person with an identity record, through a
-  channel, about an event ([`058-notifications.md`](058-notifications.md)). An
-  alert to an operator is not one.
-- **Flag.** A named, typed value a process asks for at a decision point. Its
-  answer can differ by environment, tenant or user without a new release
-  ([`038-feature-flags.md`](038-feature-flags.md)).
+- **Job.** The definition of a task that ends. A job has a name, an input, a
+  key, a declared class and an outcome. A job is never a process, and it is
+  packaged only as part of a worker. [`057-jobs.md`](057-jobs.md) states the
+  rules for jobs.
+- **Run.** One execution of a job by a worker. A run has an id, a trigger, a
+  key and an outcome, and the service's database records all four.
+- **Trigger.** The cause of a run. There are four: a **message** that arrives,
+  a **tick** of a schedule, a **deployment** step, and an **operator**.
+  Messages arrive as a stream, and a pool processes them. Each of the other
+  triggers starts a one-shot.
+- **Event.** A fact that a service reports about one entity, stated in the past
+  tense.
+- **Message.** An event in its envelope, with an identity, sent over a
+  transport. It is a CloudEvent under the profile in
+  [`055-messaging.md`](055-messaging.md) AM1. *Event* names the fact, and
+  *message* names the form in which it is sent.
+- **Transport.** The mechanism that delivers messages. Examples are a broker, a
+  cloud queue, a stream, a table in the service's own database and an HTTP
+  push. The transport is not part of the contract
+  ([`055-messaging.md`](055-messaging.md) AM2).
+- **Queue.** The place on a transport where messages wait for a pool. It
+  delivers each message at least once. A queue belongs to one service.
+- **Outbox.** A table in a service's database that holds messages to send. The
+  service writes a message in the same transaction as the change that caused it
+  ([`055-messaging.md`](055-messaging.md) AM4).
+- **Inbox.** A table in which a consumer records the `(source, id)` of each
+  message that it has processed. It writes the row in the same transaction as
+  the effect ([`055-messaging.md`](055-messaging.md) AM3).
+- **Schedule.** A cron expression with five fields, in UTC. It is declared
+  beside a job in the repository and is given to the runner at deployment.
+- **Tick.** One scheduled time of a schedule. The job's name and that time
+  identify it. If a scheduler starts a job twice for one tick, the two runs are
+  the same piece of work.
+- **Operator.** A person who is permitted to run a job manually, deploy a
+  release, or intervene in a running system.
+- **Migration.** One ordered `.sql` file that moves a database's schema
+  forward. Running it again gives the same result
+  ([`025-structured-data.md`](025-structured-data.md) SD2).
+- **Migrate step.** The job that a deployment starts to apply the pending
+  migrations ([`025-structured-data.md`](025-structured-data.md) SD3).
+- **Backfill.** A job that fills in data after an *expand* migration, which is
+  one that adds new structure. A backfill never runs inside a migration.
+- **Notification.** A message about an event, sent through a channel to a
+  person who has an identity record
+  ([`058-notifications.md`](058-notifications.md)). An alert to an operator is
+  not a notification.
+- **Flag.** A named value with a type, which a process requests when it makes a
+  decision. The answer can differ by environment, tenant or user, without a new
+  release ([`038-feature-flags.md`](038-feature-flags.md)).
 
 ### Data
 
-- **System of record.** The store whose rows are the authority for an entity:
-  the relational store ([`027-json-document-storage.md`](027-json-document-storage.md)
-  DS1). Every other store holding a copy of that entity is *derived* from it
-  and rebuildable by a job. A store that is not rebuildable is *primary* and
-  is a database in every sense.
-- **Object.** Bytes under a key in an object store, owned by exactly one row
-  of one service's database, which holds its reference. The store is a
-  stateful server attached as a backing service
-  ([`026-blob-storage.md`](026-blob-storage.md)).
-- **Document.** A JSON document: a record a JSON document store reads and
-  writes whole, under one id, carrying its own `schema_version`
-  ([`027-json-document-storage.md`](027-json-document-storage.md)). Never a
-  file, since a PDF or a spreadsheet is an object.
-- **Backup.** A copy of a stateful server's state taken by the engine's own
-  mechanism. It is kept in a different failure domain and proven restorable
-  by a drill ([`028-backup-and-recovery.md`](028-backup-and-recovery.md)).
-  Not a replica.
-- **Erasure ledger.** The record, per erased subject per request, of what an
-  erasure removed, transformed or redacted
+- **System of record.** The store whose rows are the authority for an entity.
+  It is the relational store
+  ([`027-json-document-storage.md`](027-json-document-storage.md) DS1). Any
+  other store that holds a copy of the entity is *derived* from it, and a job
+  can rebuild that copy. A store that cannot be rebuilt is *primary*, and it is
+  treated as a database in every way.
+- **Object.** A sequence of bytes stored under a key in an object store.
+  Exactly one row, in one service's database, owns the object and holds its
+  reference. The object store is a stateful server, attached as a backing
+  service ([`026-blob-storage.md`](026-blob-storage.md)).
+- **Document.** A JSON document: a record that a JSON document store reads and
+  writes as a whole, under one id. It contains its own `schema_version`
+  ([`027-json-document-storage.md`](027-json-document-storage.md)). The word
+  never means a file. A PDF or a spreadsheet is an object.
+- **Backup.** A copy of the state of a stateful server, made by the engine's
+  own mechanism. It is stored where a failure of the original cannot affect it,
+  and a test restore proves that it works
+  ([`028-backup-and-recovery.md`](028-backup-and-recovery.md)). A replica is
+  not a backup.
+- **Erasure ledger.** A record of what each erasure removed, transformed or
+  redacted. It has an entry for each person and each request
   ([`028-backup-and-recovery.md`](028-backup-and-recovery.md) BR6).
-- **Subject.** A person about whom a service holds data, identified inside the
-  service by the application's own user public id
-  ([`060-auth.md`](060-auth.md) AU3). What a service owes one is
-  [`082-data-subject-rights.md`](082-data-subject-rights.md)'s.
+- **Subject.** A person about whom a service holds data. The service identifies
+  the person by the application's own public user id
+  ([`060-auth.md`](060-auth.md) AU3).
+  [`082-data-subject-rights.md`](082-data-subject-rights.md) states the
+  obligations of a service to a subject.
 
 ### Governance
 
-The charter ([`../README.md`](../README.md)) defines **standard**, **rule**,
-**contract**, **corpus**, **gate**, and the enforcement **tiers**.
-**Capability**, in this document's sense, is one of the concerns in the roster
-below. It is something every product needs, nothing in any product's domain
-has an opinion about, and the platform therefore decides once.
+- **Owner.** The team or organisation that is responsible for a product, a
+  repository or a service.
+- **Handover.** The point at which a repository changes owner ([the
+  charter](../README.md)).
+- **Standard.** A numbered document under `standards/` that states the rules
+  for one subject and the reason for each rule.
+- **Rule.** One binding statement of how software is built, with an id, a kind
+  and an enforcement level. Most rules are numbered sections of a standard.
+  [The charter](../README.md) and `AGENTS.md` also contain rules. The charter
+  defines the kinds and the enforcement levels.
+- **Contract.** The specification of a capability at its boundary. A standard
+  states it, and files under `contracts/` make it testable (PC3). One standard
+  can state several contracts.
+- **Conformance test cases.** The input and the expected result of each case,
+  stored as data files that any language can read (PC3). Some file and tool
+  names use the word *corpus* for a set of these cases.
+- **Gate.** A required CI check. When it fails, the change cannot merge. A
+  conformance checker, a test, a linter or a build can be a gate.
+- **Conformance checker.** A program that reads a repository and reports each
+  violation that it finds. A shared CI job runs it.
+- **Shared CI job.** A reusable GitHub Actions workflow in this repository that
+  performs one task. Other repositories call it ([`010-ci.md`](010-ci.md)).
+- **Finding.** One violation that a conformance checker or a scan reports, at a
+  boundary that it can see. It has a name and belongs to a rule. A finding
+  fails a gate, and an audit only prints it. An *acceptance* is the exception:
+  a finding that a repository tolerates, for a recorded reason and until a
+  stated date ([`085-security-baseline.md`](085-security-baseline.md) SB2).
+- **Enforcement table.** The document that lists every rule, what enforces it,
+  and its enforcement level ([`999-enforcement.md`](999-enforcement.md)).
+- **Acceptable solutions list.** A document under `solutions/` that names the
+  solutions known to satisfy one standard.
+- **Capability.** In this document, one of the functions in the roster below.
+  Every product needs it, and it does not depend on any product's domain. The
+  platform therefore decides it once.
 
-## The capability roster
+## The Capability Roster
 
-Every platform capability these standards have an opinion on, or have decided
-to have one. **A capability's absence from this table is a claim that we have
-considered it and declined**. A row without a document is not yet written; a
-capability missing from the table is a defect in this document.
+The table lists every capability that the standards cover or have decided to
+cover. **A capability that is not in the table is one that was considered and
+declined.** A row can have no document. The standard is then not yet written.
+If nobody has considered a capability, its absence is a defect in this
+document.
 
 | Capability | The standard takes the form of | Document |
 |---|---|---|
 | Authentication | OIDC profile | [`060-auth.md`](060-auth.md) |
-| Authorization | Interface specification: model, operations, corpus | [`070-rbac.md`](070-rbac.md) |
+| Authorization | Interface specification: model, operations, conformance test cases | [`070-rbac.md`](070-rbac.md) |
 | Identity provisioning | SCIM or admin API profile | [`060-auth.md`](060-auth.md) AU4 |
 | Session lifecycle | Internal contract | [`060-auth.md`](060-auth.md) AU5, AU8 |
 | Configuration | [Factor III](https://12factor.net/config) profile | [`030-service.md`](030-service.md) SC3 |

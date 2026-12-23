@@ -1,6 +1,6 @@
-# The service contract
+# The Service Contract
 
-## Why this exists
+## Why This Exists
 
 An operator who runs several services needs all of them to behave in the same
 way. Without a standard, each product chooses its own health check paths, log
@@ -15,304 +15,374 @@ elsewhere. The shape of an error is in [`050-http.md`](050-http.md) HA3, and
 rate limits and response headers are in
 [`085-security-baseline.md`](085-security-baseline.md).
 
-## The rules
+## The Rules
 
-### SC1. Two endpoints, fixed paths, fixed shapes
+### SC1. Two Endpoints, Fixed Paths, Fixed Shapes
 
 Kind: **requirement**
 
-Every service exposes both, and they answer different questions:
+Every service exposes the two endpoints below. Each one answers a different
+question:
 
 | Path | Question | Checks dependencies | Failure means |
 |---|---|---|---|
-| `/healthz` | Is this process alive? | **No** | Restart me |
-| `/readyz` | Can this process serve traffic? | **Yes** | Stop routing to me |
+| `/healthz` | Is this process alive? | **No** | Restart the process. |
+| `/readyz` | Can this process serve traffic? | **Yes** | Stop sending traffic to the process. |
 
-Conflating them is the classic operational error. A readiness check wired to
-the restart probe turns one slow database into an infinite restart loop of
-otherwise healthy processes. A liveness check that talks to a database
-reports the database's health as the process's.
+The first question is called *liveness*, and the second is called *readiness*.
+A common operational error is to use one check for both. The *orchestrator* is
+the system that starts, stops and restarts processes. If it restarts a process
+when the readiness check fails, one slow database makes it restart healthy
+processes repeatedly. If the liveness check calls a database, it reports the
+health of the database as the health of the process.
 
-Both are **unauthenticated, never cached** (`Cache-Control: no-store`), and
-respond `application/json` in the shape
+Both endpoints are **unauthenticated and never cached**
+(`Cache-Control: no-store`). They respond with `application/json` in the shape
+that
 [`contracts/service/health.schema.json`](../contracts/service/health.schema.json)
 defines. `/healthz` returns `200` whenever the process is alive.
 
-Both paths are process probes. The orchestrator, the load balancer and
-`job-image-starts` hit them on the process listener. They stay
-unauthenticated so a probe can reach them with no session. Leaving the
-probe unauthenticated is not publication on the public product hostname.
+Both paths are *probes*, which are requests that a machine sends to check a
+process. The orchestrator, the load balancer and the shared CI job
+`job-image-starts` send them directly to the port on which the process listens.
+A probe has no session, so the endpoints require no authentication. An
+unauthenticated probe does not mean that the endpoint is published on the
+product's public hostname.
 
-The public product hostname does not forward either path. The JSON names
-the build and each dependency, and that body is not an internet-public
-response. [`085-security-baseline.md`](085-security-baseline.md) governs
-what a public origin exposes. `GET /config.json`,
-`GET /.well-known/security.txt` and `POST /api/client-errors` are the
-paths that origin answers before anyone is known.
+The public hostname of the product does not forward either path. The JSON body
+names the build and each dependency, and that information is not for the public
+internet. [`085-security-baseline.md`](085-security-baseline.md) states what a
+public origin exposes. The public origin answers these paths before it knows
+who the user is: `GET /config.json`, `GET /.well-known/security.txt` and
+`POST /api/client-errors`.
 
-**Every readiness check declares whether the service can serve without it**.
-That declaration is what makes `/readyz` answer its own question instead of
-an easier one:
+**Every readiness check declares whether the service can serve traffic without
+its dependency.** Without this declaration, `/readyz` can report only whether
+every dependency works. With it, `/readyz` reports whether the service can
+serve traffic:
 
 | Body `status` | Code | Means |
 |---|---|---|
-| `ok` | `200` | every check passes |
-| `degraded` | `200` | a check the service can serve without is failing. **Route to me anyway**. |
-| `fail` | `503` | a check the service cannot serve without is failing. Stop routing to me. |
+| `ok` | `200` | Every check passes. |
+| `degraded` | `200` | A check fails, but the service can serve traffic without that dependency. **Continue to send traffic to the process.** |
+| `fail` | `503` | A check fails, and the service cannot serve traffic without that dependency. Stop sending traffic to the process. |
 
-**The status code is the routing contract and stays binary**, because a load
-balancer has exactly two behaviours. `degraded` is the body telling a human
-and a dashboard that something is wrong while the correct answer is still
-"send me traffic". A service that returns `503` because its optional cache
-is cold has removed itself from rotation over a condition it was built to
-tolerate. That is a self-inflicted outage.
+**The status code tells the load balancer whether to send traffic, and it has
+only two values.** A load balancer has exactly two behaviours. It sends
+traffic, or it stops. The body gives more detail. With `degraded`, it tells a
+person and a dashboard that something is wrong, while the service can still
+accept traffic.
 
-Each readiness check names the dependency it probed, whether it is required,
-its own outcome, and how long it took. A readiness endpoint that returns
-`{"status":"ok"}` while checking nothing is worse than no endpoint, because
-it converts an unknown into a wrong answer.
+For example, a service has an optional cache, and the cache is empty. The
+service was built to work in that condition. If it returns `503`, the load
+balancer stops sending traffic to it. The service has then caused its own
+outage.
 
-### SC2. One structured log line, to stdout
+Each readiness check states four things: the dependency that it tested, whether
+that dependency is required, the result, and the time that the check took. A
+readiness endpoint that returns `{"status":"ok"}` and checks nothing is worse
+than no endpoint. Without an endpoint, the operator knows that the state is
+unknown. With this one, the operator receives a wrong answer.
+
+### SC2. One Structured Log Line, to Stdout
 
 Kind: **convention**; redaction: **requirement**
 
-Logs go to stdout as an event stream, per
-[factor XI](https://12factor.net/logs). The application never routes,
-rotates, or stores its own logs, because that is the execution
-environment's job. This rule is inherited, not invented.
+A service writes its logs to stdout as a stream of events, as [factor
+XI](https://12factor.net/logs) requires. The application never routes, rotates
+or stores its own logs, because the execution environment does that work. This
+part of the rule comes from the factor and is not original to this standard.
 
-What this standard pins is the line itself: **one JSON object per line**.
-It carries `ts` (an instant per [`020-identifiers.md`](020-identifiers.md)
-IP4), `level`, `msg` and `service`. Whenever request context exists, it also
-carries the context block from [`040-observability.md`](040-observability.md)
-OC2 and OC4. Schema:
+This standard adds the format of the line: **one JSON object on each line**.
+The object contains `ts`, `level`, `msg` and `service`. The value of `ts` is an
+instant in the format of [`020-identifiers.md`](020-identifiers.md) IP4. When a
+request context exists, the object also contains the context block that
+[`040-observability.md`](040-observability.md) OC2 and OC4 define. The schema
+is
 [`contracts/service/logline.schema.json`](../contracts/service/logline.schema.json).
 
-Levels are the five of `debug`, `info`, `warn`, `error`, `fatal`. The
-threshold comes from configuration (SC3), never from code that detects its
-environment. Multi-line output (a stack trace, a pretty-printed object) is a
-field within the one JSON object, never a second line. A log pipeline splits
-on newlines, so a stack trace printed raw becomes forty unattributed lines
-that no query will ever join back together.
+The five levels are `debug`, `info`, `warn`, `error` and `fatal`. The
+*threshold* is the lowest level that the service writes. It comes from
+configuration (SC3), and never from code that detects its environment.
 
-A human-readable renderer for local development is fine, and is a rendering
-of the same records, chosen by configuration.
+Some output has several lines, such as a stack trace or a formatted object.
+That output is a field inside the one JSON object, and never a second line. A
+log pipeline treats each new line as a separate record. A stack trace that is
+printed directly can therefore become forty separate records that do not name
+their source. No query can join them again.
 
-**A failure line states the reason, never the fact of failure**. Every
-`error` and `fatal` line answers three questions. A line that answers fewer
-is not a log entry; it is a notification that logging happened:
+A repository can show the logs in a form that is easier for a person to read
+during local development. That form shows the same records, and configuration
+selects it.
 
-- **What operation** was attempted, specifically. Not "request failed" but
-  the operation the code was performing.
-- **On what**, identified. Name the connection string's host and port, the
-  configuration key, the record's public id, the endpoint called, the file
-  path, or the queue name. Whatever a person needs to go and look at the
-  thing.
-- **Why it failed**: the underlying cause, as received. That is the errno,
-  the upstream status code and body, or the constraint violated. Or it is
-  the validation rule that rejected, or the timeout that elapsed and its
-  limit. Where the
-  failure wraps another failure, preserve the chain rather than replace it.
+**A line that reports a failure states the reason, and never only the fact that
+something failed.** Every `error` and `fatal` line answers three questions. A
+line that answers fewer tells the reader that a failure happened, but it does
+not help the reader to find the cause:
 
-`error occurred`, `operation failed`, `invalid input`, `something went
-wrong`, `internal error`, `unexpected error`: these are **failure
-classes, and a class is not a diagnosis**. They are good as the opening of
-a message and useless as the whole of one. So the rule is not that the
-words are forbidden but that they must be followed through:
+- **Which operation was attempted?** The line names the specific operation that
+  the code was performing. "Request failed" is not sufficient.
+- **What was the operation performed on?** The line identifies the object, so
+  that a person can go and examine it. Examples are the host and port of a
+  connection string, a configuration key, and a record's public id. Other
+  examples are the endpoint that was called, a file path and a queue name.
+- **Why did the operation fail?** The line gives the underlying cause as the
+  service received it. Examples are the errno, the status code and body from
+  the upstream service, and the constraint that was violated. Other examples
+  are the validation rule that rejected the input, and the timeout that elapsed
+  with its limit. When one failure wraps another, the line preserves the whole
+  chain and does not replace it.
+
+The phrases `error occurred`, `operation failed`, `invalid input`,
+`something went wrong`, `internal error` and `unexpected error` name **a class
+of failure, and a class is not a diagnosis**. Such a phrase is suitable as the
+beginning of a message, but it is not useful as the whole message. The rule
+therefore does not forbid the phrases. It requires that the specific details
+follow them:
 
 | Not this, alone | This |
 |---|---|
 | `invalid input` | `invalid input: expiry_date must be RFC 3339 full-date, got "31/08/2026"` |
 | `operation failed` | `charge authorisation failed: acquirer returned 402 insufficient_funds` |
 
-The test is a question, not a word list: **what kind of error, on which
-operation, with which input, and what exactly went wrong**?
+To test a line, ask one question instead of searching for forbidden words.
+**Which kind of error occurred, in which operation, with which input, and what
+exactly went wrong?**
 
-The specifics live in **fields**, so they can be queried. `msg` names the
-failure mode precisely enough to be useful on its own while staying stable
-enough to group. That is `mysql connect timeout`, not `db error` and not
-`mysql connect timeout after 5000ms to db-primary:3306`. The one exception
-is a terminal `fatal` that precedes an exit (SC6). Nothing downstream will
-ever query it, and a human is reading raw stdout, so `msg` carries the whole
+The specific values are stored in **fields**, so that a query can use them. The
+`msg` field names the type of failure. It is precise enough to be useful on its
+own, and it stays the same each time, so that similar failures can be grouped.
+For example, the correct message is `mysql connect timeout`. The message
+`db error` is too general. The message
+`mysql connect timeout after 5000ms to db-primary:3306` contains values that
+belong in fields.
+
+One exception applies: a `fatal` line that is written immediately before the
+process exits (SC6). No later system will query that line, and a person is
+reading the output of stdout directly. Its `msg` therefore contains the whole
 diagnosis in plain words.
 
-Where the runtime recorded the frame that constructed the error, the `error`
-object also carries `file` and `line` as a pair. That is the frame of the
-error, not the line that logged it. A runtime that did not record a frame
-omits both. A path is relative to the module root when the emitter was given
-that prefix. A home directory does not become part of the line.
+Some runtimes record the *frame*, which is the place in the code where the
+error was created. The `error` object then also contains `file` and `line`,
+always together. They identify the place where the error was created, and not
+the line of code that wrote the log. When the runtime did not record a frame,
+the object omits both fields. The path is relative to the root of the module
+when the logging code was given that prefix. The path of a person's home
+directory does not appear in the line.
 
-**Specific is never an excuse to leak**. Name the configuration key, never
-its value. Reference a record by its public id, never its contents. Name the
-field that failed validation, not the personal data. Redaction is
-[`032-secrets.md`](032-secrets.md) SE5's.
+**The need for specific details never justifies the disclosure of secret or
+personal data.** Name the configuration key, and never its value. Refer to a
+record by its public id, and never by its contents. Name the field that failed
+validation, and not the personal data that it contained.
+[`032-secrets.md`](032-secrets.md) SE5 states the rules for redaction.
 
-### SC3. Configuration comes from the environment, and absence blocks serving
+### SC3. Configuration Comes From the Environment, and Absence Blocks Serving
 
 Kind: **convention**; absence blocks serving: **requirement**
 
-Config lives in environment variables, per
-[factor III](https://12factor.net/config). This standard's additions:
+A service reads its configuration from environment variables, as [factor
+III](https://12factor.net/config) requires. This standard adds four rules:
 
-- **Names are `SCREAMING_SNAKE_CASE`**, and describe the thing rather than
-  its consumer: `DATABASE_URL`, `OTEL_EXPORTER_OTLP_ENDPOINT`.
-- **A required variable has no default**. A service missing one, or holding
-  an invalid one, **does not serve traffic**. Per SC6 it still starts its
-  endpoints and says so rather than dying. Its message names **every**
-  missing or invalid variable at once, not the first one. Discovering a
-  broken configuration one restart at a time is how a ten-minute deploy
-  becomes an hour.
-- **An optional variable's default is the safe value**. The service logs
-  the value at startup, so the running configuration is knowable from the
-  logs.
-- **No environment detection in code**. Nothing branches on `NODE_ENV`,
-  a hostname, the presence of a Docker socket, or whether a path exists.
-  Differences between deploys are *values*, not code paths. That is what
-  makes [factor X](https://12factor.net/dev-prod-parity) parity real. The
-  code that ran in staging is byte-identical to the code in production, and
-  only its inputs differed. A service that behaves differently because it
-  guessed where it was running has an untestable branch in it.
+- **A name is written in `SCREAMING_SNAKE_CASE`.** It describes the thing that
+  is configured, and not the component that reads it. Examples are
+  `DATABASE_URL` and `OTEL_EXPORTER_OTLP_ENDPOINT`.
+- **A required variable has no default.** When a required variable is missing
+  or invalid, the service **does not serve traffic**. Under SC6, it still
+  starts its endpoints and reports the problem, and it does not exit. Its
+  message names **every** missing or invalid variable at once, and not only the
+  first one. Otherwise an operator finds one error for each restart, and a
+  deployment of ten minutes takes an hour.
+- **The default of an optional variable is the safe value.** The service logs
+  the value when it starts. An operator can then learn the running
+  configuration from the logs.
+- **Code does not detect its environment.** No code path depends on `NODE_ENV`,
+  a hostname, the presence of a Docker socket, or whether a path exists. Two
+  deployments differ in their *values*, and not in the code that runs.
 
-Secrets arrive the same way, and [`032-secrets.md`](032-secrets.md) governs
-them; nothing here permits logging one.
+The last rule is what makes the environments equivalent, which [factor
+X](https://12factor.net/dev-prod-parity) requires. The code that ran in staging
+is identical, byte for byte, to the code in production. Only its inputs differ.
+When a service guesses where it is running and changes its behaviour, it
+contains a code path that nobody can test.
 
-### SC4. SIGTERM means drain
+Secrets are delivered in the same way, and [`032-secrets.md`](032-secrets.md)
+states the rules for them. Nothing in this standard permits a service to log a
+secret.
+
+### SC4. SIGTERM Means Drain
 
 Kind: **requirement**
 
-On `SIGTERM`, in order: **flip readiness to failing**, stop accepting new
-work, let in-flight work finish, close pools and connections, exit `0`.
-Per [factor IX](https://12factor.net/disposability), a process that dies
-badly is a process that cannot be deployed safely.
+`SIGTERM` is the signal that asks a process to stop. To *drain* is to finish
+the current work before stopping. When a process receives `SIGTERM`, it
+performs these steps in this order:
 
-The order is the rule. Flipping readiness *first* is what makes a rolling
-deploy non-lossy. The load balancer stops sending new requests while the
-process is still able to finish the ones it has. Exiting immediately on
-`SIGTERM`, the default in most runtimes, drops every in-flight request,
-and does so silently.
+1. **It makes the readiness check fail.**
+2. It stops accepting new work.
+3. It lets the work that is in progress finish.
+4. It closes its pools and connections.
+5. It exits with code `0`.
 
-The drain deadline is configuration with a stated default, and it is shorter
-than the orchestrator's kill timeout. A service that has not finished
-draining by its deadline exits anyway and **logs what it abandoned**: work
-lost quietly is work nobody reconciles.
+[Factor IX](https://12factor.net/disposability) states the reason. A process
+that does not stop correctly cannot be deployed safely.
 
-### SC5. The running service says which build it is
+The order is part of the rule. Because the readiness check fails *first*, a
+rolling deployment loses no requests. The load balancer stops sending new
+requests while the process can still finish the ones that it has. In most
+runtimes, the default is to exit immediately on `SIGTERM`. A process that does
+so loses every request in progress, and nothing reports the loss.
 
-Kind: **convention**
+The time limit for draining is a configuration value with a stated default. It
+is shorter than the time after which the orchestrator ends the process by
+force. When a service has not finished draining at its limit, it exits anyway
+and **logs the work that it abandoned**. If the work were lost without a
+record, nobody would know that it has to be reconciled.
 
-[`010-ci.md`](010-ci.md) Principle 13 bakes the commit and build timestamp
-into every artifact. This rule makes the running service report them, so
-that *is the fix deployed* is answered by reading rather than by inference.
-
-Every service, at startup, emits **one log line carrying its service name,
-version, commit SHA and build timestamp**. It reports the same values in
-the `/healthz` body. Two places on purpose. The log line is unconditional
-and is what CI reads, so the assertion does not depend on how a repository
-exposes an endpoint. An operator reads that body on the process listener.
-
-The commit on an unauthenticated probe names the build that is running.
-A probe or an operator on the process network reads it. The public
-product hostname does not serve the body.
-[`085-security-baseline.md`](085-security-baseline.md) governs exposure,
-and the startup log line still satisfies this rule.
-
-### SC6. Start fast, degrade rather than block, and never crashloop
+### SC5. The Running Service Says Which Build It Is
 
 Kind: **convention**
 
-**The listener and both endpoints come up as early as the process can bring
-them up**. Everything else happens after, and concurrently: connection
-pools, cache warming, dependency probes, first token fetches. A service
-that spends thirty seconds proving its world is intact before it answers
-`/healthz` is a service nobody can diagnose for thirty seconds.
+An operator often has to know whether a correction is deployed.
+[`010-ci.md`](010-ci.md) Principle 13 puts the commit and the build timestamp
+into every artifact. This rule makes the running service report them, so the
+operator can read the answer and does not have to infer it.
 
-**A dependency is not a startup gate**. The test is simple: *if this
-dependency vanished an hour after startup, would the service have to cope*?
-It would. Dependencies fail at runtime, and code that handles that already
-exists or must exist. A dependency the service must handle gracefully at
-3pm is not a dependency worth dying over at boot.
+When it starts, every service writes **one log line that contains its service
+name, version, commit SHA and build timestamp**. It reports the same values in
+the body of `/healthz`. The values deliberately appear in two places. The log
+line is always written, and CI reads it. The CI check therefore does not depend
+on how a repository exposes an endpoint. An operator reads the body of
+`/healthz` on the port where the process listens.
 
-So the service **assumes its dependencies are up**, starts, and reports
-their real state on `/readyz`. It handles failures at request time through
-the same paths it uses in steady state. Probing at startup only to refuse
-to start reimplements the runtime error path badly. It does so in a place
-with no request to fail and nobody to tell.
+The commit in the response to an unauthenticated probe identifies the build
+that is running. A probe or an operator on the network of the process reads it.
+The public hostname of the product does not serve the body.
+[`085-security-baseline.md`](085-security-baseline.md) states what can be
+exposed, and the log line at startup still satisfies this rule.
 
-Two consequences:
+### SC6. Start Fast, Degrade Rather Than Block, and Never Crashloop
 
-- A missing **optional** dependency means the service starts `degraded`
-  and serves. That is the mode existing gracefully-degrading code was
-  written for; refusing to start instead throws it away.
-- A missing **required** dependency means the service starts, reports
-  `fail` on `/readyz`, and takes no traffic. That is the same outcome as
-  refusing to start, except it is observable, curl-able, and does not
-  restart in a loop.
+Kind: **convention**
 
-**Misconfiguration is the one thing that blocks serving** (SC3), and it
-still does not stop the endpoints. A misconfigured service binds its port
-and serves `/healthz` and `/readyz`. It reports `fail` with a check named
-for the configuration and a detail naming every broken variable. It logs
-the same at `fatal`, and **stays up in that state**. It never serves
-application traffic.
+A *crashloop* is a cycle in which a process exits soon after it starts and the
+orchestrator restarts it repeatedly.
 
-Readiness that never passes is how an orchestrator fails a rollout and
-rolls back. It is strictly more debuggable than the alternative.
+**The process starts to listen on its port, and answers both endpoints, as
+early as it can.** All other startup work happens afterwards and concurrently.
+Examples are opening connection pools, filling caches, testing dependencies and
+requesting the first tokens. If a service spends thirty seconds checking its
+dependencies before it answers `/healthz`, nobody can diagnose it during those
+thirty seconds.
 
-**Exiting is for one situation: the process cannot serve its own health
-endpoints**. It could not bind its port, or the runtime itself is failing.
-Everything else is a state to *report*, at length, on an endpoint that
-answers. That includes bad config, an unreachable database, an expired
-credential, and a missing optional service.
+**A dependency does not prevent the service from starting.** One question tests
+this. *If this dependency became unavailable an hour after startup, would the
+service have to continue to work?* The answer is yes. Dependencies fail while a
+service runs, and the code that handles such a failure already exists or must
+exist. A service that must handle the failure during the day has no reason to
+exit because of it at startup.
 
-**A failure to bind exits immediately and non-zero, and that is correct
-even though it crashloops**. The two crashloops are not the same failure
-wearing one name. The difference is what makes one acceptable:
+The service therefore **assumes that its dependencies are available**, starts,
+and reports their real state on `/readyz`. It handles a failure when a request
+needs the dependency, through the same code that it uses during normal
+operation. A service that tests its dependencies at startup, only to refuse to
+start, handles the same error a second time and less well. At startup, no
+request exists that can fail, and no caller exists that can receive the error.
 
-- **Deterministic and immediate**. A port that is taken is taken on every
-  restart, at the same instant, with the same message. Restarting hides
-  nothing and races nobody; the loop is just the same true statement
-  repeated. This is fail-early, fail-often working as intended, and it is
-  the *only* honest option. A process that cannot bind cannot report
-  anything on an endpoint, because there is no endpoint.
-- **Conditional and slow**. A process that exits because a database was
-  unreachable restarts into a world that might have changed. It flaps, and
-  produces a scrolling restart counter racing whoever is trying to read
-  the logs. It converts a five-second diagnosis into archaeology, and
-  everything above bans it.
+This has two consequences:
 
-A bind failure's `fatal` line carries the whole diagnosis in `msg`, per SC2:
-the address and port it tried, the underlying cause, and the service.
+- **When an optional dependency is missing, the service starts as `degraded`
+  and serves traffic.** The code that handles its absence was written for this
+  situation. A service that refuses to start does not use that code.
+- **When a required dependency is missing, the service starts, reports `fail`
+  on `/readyz`, and receives no traffic.** The result matches a refusal to
+  start. However, an operator can observe the state and can request the
+  endpoint with a tool such as curl. The service also does not restart in a
+  loop.
 
-## The artifacts
+**Incorrect configuration is the only thing that blocks serving** (SC3), and it
+still does not stop the endpoints. A service with incorrect configuration does
+all of the following:
 
-Per PC3, under [`contracts/service/`](../contracts/service/):
+- It binds its port and serves `/healthz` and `/readyz`.
+- It reports `fail`, with a check that is named for the configuration and a
+  detail that names every incorrect variable.
+- It logs the same information at the level `fatal`.
+- It **continues to run in that state**, and it never serves application
+  traffic.
 
-- **`health.schema.json`**: the `/healthz` and `/readyz` response shapes,
-  including the check record and the provenance block.
-- **`logline.schema.json`**: the one log line, `$ref`-ing the identifiers
-  contract for its timestamp and the observability contract for its context
-  block.
-- **`corpus.json`**: validity cases for both schemas, plus lifecycle cases
-  a live implementation must satisfy. Readiness `503`s when a dependency
-  fails; startup fails naming every missing variable; `SIGTERM` flips
-  readiness before draining.
+When readiness never passes, the orchestrator treats the rollout as failed and
+returns to the previous release. This state is easier to diagnose than a
+process that has exited.
+
+**A process exits only when it cannot serve its own health endpoints.** This
+has two possible causes. The process could not bind its port, or the runtime
+itself is failing. Every other problem is a state that the service *reports* in
+detail, on an endpoint that answers. Examples are incorrect configuration, a
+database that cannot be reached, an expired credential and a missing optional
+service.
+
+**When a process cannot bind its port, it exits immediately with a non-zero
+code.** This is correct even though it causes a crashloop. That crashloop
+differs from the one that this rule forbids, and the difference explains why
+one is acceptable:
+
+- **The failure to bind is certain and immediate.** When a port is in use,
+  every restart produces the same failure. It occurs at the same moment and
+  with the same message. A restart hides no information, because the loop only
+  repeats the same correct statement. The process cannot report the
+  problem on an endpoint, because it has no endpoint. An exit is therefore the
+  only correct option, and an early and repeated failure is intended here.
+- **The failure of a dependency is conditional and slow.** When a process exits
+  because a database cannot be reached, its restart can find different
+  conditions. It then alternates between running and failing, and its restart
+  count increases while a person tries to read the logs. A diagnosis that takes
+  five seconds becomes a long investigation. This rule forbids that behaviour.
+
+When a process cannot bind its port, the `msg` of its `fatal` line contains the
+whole diagnosis, as SC2 states. It names the address and port that the process
+tried, the underlying cause, and the service.
+
+## The Artifacts
+
+These files are under [`contracts/service/`](../contracts/service/), as PC3
+requires:
+
+- **`health.schema.json`** defines the shapes of the `/healthz` and `/readyz`
+  responses. They include the record of each check and the block that
+  identifies the build.
+- **`logline.schema.json`** defines the one log line. Through `$ref`, it takes
+  the timestamp from the identifiers contract and the context block from the
+  observability contract.
+- **`corpus.json`** contains the conformance test cases. Some of them test
+  whether a document is valid under each schema. The others are lifecycle cases
+  that a running implementation must satisfy. Readiness returns `503` when a
+  dependency fails. When variables are missing, startup fails and names every
+  one of them. `SIGTERM` makes the readiness check fail before the process
+  drains.
 
 ## Decisions
 
-- **Publishing `/healthz` and `/readyz` on the public product hostname.**
-  The body names the commit and each dependency. An internet client learns
-  which build to attack and which checks the process runs. The probes stay
-  on the process listener (SC1, SC5). They are for operators, orchestrators
-  and CI — not part of the commercial website a visitor uses. Platform
-  libraries may register the same paths on an application router for local
-  convenience; products still **omit** them from the public product origin
-  ([`085-security-baseline.md`](085-security-baseline.md)) and hit the process
-  listener or direct port for monitoring.
-- **A public page that only says the process is up.** `github.com/healthz`
-  is 58 bytes and reads "Service ready". GitHub publishes no kube-style
-  `/readyz`. A public page answers a different question from the process
-  probe. This standard requires no such page.
-- **Provenance only in the startup log.** The log line is what CI reads.
-  An operator on the process listener still needs the body. Dropping it
-  from `/healthz` hides the build from the request a probe already makes
+Each entry names an alternative that was considered and states why this
+standard does not adopt it.
+
+- **Publishing `/healthz` and `/readyz` on the public product hostname.** The
+  body names the commit and each dependency. A client on the internet could
+  learn which build to attack and which checks the process runs. The probes
+  therefore stay on the port where the process listens (SC1, SC5). They are for
+  operators, orchestrators and CI, and they are not part of the website that a
+  visitor uses.
+
+  A platform library is permitted to register the same paths on an
+  application's router, for convenience in local development. A product still
+  **omits** them from its public origin
+  ([`085-security-baseline.md`](085-security-baseline.md)). For monitoring, it
+  uses the port of the process directly.
+- **A public page that only says the process is up.** `github.com/healthz` is
+  an example. It is 58 bytes long and contains the text "Service ready". GitHub
+  publishes no `/readyz` in the style of Kubernetes. A public page answers a
+  different question from a probe of the process. This standard does not
+  require such a page.
+- **Build information only in the startup log.** CI reads the log line, but an
+  operator who queries the process still needs the body. If `/healthz` omitted
+  the build, a probe would make the request and not learn which build answered
   (SC5).

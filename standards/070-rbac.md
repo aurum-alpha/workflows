@@ -1,6 +1,6 @@
-# Authorization: the RBAC model, its operations, and its decision corpus
+# Authorization: The RBAC Model, Its Operations, and Its Conformance Test Cases
 
-## Why this exists
+## Why This Exists
 
 Authorization decides what a person is permitted to do. In role-based access
 control (RBAC), a *role* is a named set of permissions, and a person receives
@@ -17,703 +17,836 @@ This standard records the common design, makes the remaining choices, and
 states the failure that each rule prevents. A product can implement it in any
 language, and one set of test cases verifies every implementation.
 
-## The rules
+## The Rules
 
-### RB1. Permissions are a closed set, declared in code
+### RB1. Permissions Are a Closed Set, Declared in Code
 
 Kind: **convention**
 
-Every permission an application recognises is declared in one place in source.
-That place is an enum, a constant set, or whatever the language offers, and
-that declaration is the complete list. **A permission that is not in the set
-does not exist**, and a check against an undeclared permission is an error
-rather than a denial.
+A *permission* names one thing that a subject can be allowed to do, such as
+`invoice.approve`. A *subject* is the person or program whose access is
+decided. Every permission that an application recognises is declared in one
+place in its source code. That place is an enum, a constant set, or the
+equivalent that the language offers. The declaration is the complete list. **A
+permission that is not in the set does not exist**, and a check against an
+undeclared permission is an error rather than a denial.
 
-The property it buys is that *what can be granted* is answerable from the
-repository, reviewable in a diff, and impossible to typo into existence.
+The benefit is that the repository itself answers the question of *what can be
+granted*. A reviewer can see each change to the set in a diff, and nobody can
+create a permission by a typing mistake.
 
-The distinction that matters and is easy to lose: **the set of permissions is
-standard in its shape and application-specific in its contents**. An
-invoicing product has `invoice.approve` and a recruiting product does not. What
-this standard fixes is the shape, the semantics and the operations, not the
-vocabulary.
+One distinction is important and easy to miss. **The set of permissions has a
+standard form, but its contents are specific to the application**. An invoicing
+product has `invoice.approve`, and a recruiting product does not. This standard
+fixes the form of a permission, its meaning and the operations on it. It does
+not fix which permissions a product has.
 
-#### Why the set is code and cannot be data
+#### Why the Set Is Code and Cannot Be Data
 
-The root reason, from which the rest follow: **a permission is one half of a
-pair, and the other half is a line of code**. `invoice.approve` means nothing
-unless somewhere a handler is guarded by
-`check(subject, "invoice.approve", scope)`. The declaration and the call site are
-the same fact written twice. **You cannot add a permission at runtime because
-you cannot add the code that honours it at runtime**.
+The other reasons follow from one main reason: **a permission is one half of a
+pair, and the other half is a line of code**. `invoice.approve` has no meaning
+unless a handler is guarded by `check(subject, "invoice.approve", scope)`. A
+*handler* is the code that answers a request. The declaration and the call site
+state the same fact in two places. **Nobody can add a permission at runtime,
+because nobody can add the code that enforces it at runtime**.
 
-Three consequences, each a failure that only appears when the set is data:
+Three failures follow when the set is data, such as rows in a database. None of
+them can appear when the set is code:
 
-- **The declaration and the call site drift apart, silently**. A permission
-  added without its call site is inert: an administrator grants it and
-  nothing changes, with no error to see. Code that checks a permission the
-  database has not got denies everyone. When the set is compiled in, the
+- **The declaration and the call site stop matching, and nothing reports it**.
+  A permission that is added without a call site has no effect. An
+  administrator grants it, nothing changes, and no error appears. The opposite
+  case is code that checks a permission that the database does not contain, and
+  that check denies everyone. When the set is compiled into the program, the
   check and the declaration ship as one artifact and cannot disagree.
-- **A typo becomes a denial rather than a build failure**. A language enum
-  is the form that catches it. `Permission.INVOICE_APPROVE` misspelled does
-  not compile. `'invoice.aprove'`
-  in a row fails at check time and looks identical to a correct refusal. A
-  code symbol can also be found by search, so an auditor sees every call
-  site and every permission declared and never checked.
-- **A new permission is a new capability, and that is a security review event**.
-  Adding one expands what the system can be instructed to do. As a diff, someone
-  approves it. As an `INSERT`, nobody does. The set of things a system can
-  authorize must not be editable by anyone holding database access or an admin
-  screen.
+- **A typing mistake becomes a denial instead of a build failure**. An enum in
+  the language detects the mistake. If `Permission.INVOICE_APPROVE` is
+  misspelled, the program does not compile. If a database row contains
+  `'invoice.aprove'`, the check fails at runtime, and the result looks the same
+  as a correct refusal. A symbol in code can also be found by a search. An
+  auditor can therefore see every call site, and every permission that is
+  declared but never checked.
+- **A new permission is a new capability, and it is added without a security
+  review**. Adding a permission extends what the system can be instructed to
+  do. When the addition is a diff, somebody approves it. When it is an `INSERT`
+  statement, nobody does. Access to the database, or to an administration
+  screen, must not be enough to edit the set of things that a system can
+  authorize.
 
-#### A permission is a type, and a program names it by symbol
+#### A Permission Is a Type, and a Program Names It by Symbol
 
-**A permission has its own type in every language, and a call site names it by
-a symbol**. An application declares each permission once, in one file, in the
-form its language offers:
+An operation that accepts any string also accepts a misspelled permission, and
+the mistake appears only at runtime. **A permission therefore has its own type
+in every language, and a call site names it by a symbol**. An application
+declares each permission once, in one file, in the form that its language
+offers:
 
 | Language | The declaration | A call site |
 |---|---|---|
 | Go | `const InvoiceVoid rbac.Permission = "invoice.void"` | `permission.InvoiceVoid` |
-| TypeScript | an `as const` object, whose values are the permission union | `permission.InvoiceVoid` |
-| PHP | a string-backed enum that implements the module's interface | `Permission::InvoiceVoid` |
+| TypeScript | an `as const` object, whose values form the union type of all permissions | `permission.InvoiceVoid` |
+| PHP | a string-backed enum that implements the interface of the platform module | `Permission::InvoiceVoid` |
 
-- **The platform module takes that type, and never a plain string**. This
-  covers a guard, a check, a role and a store.
-- **Text becomes a permission only where it enters the program**: a request
-  body, a database column, or a framework that passes text. The conversion
-  there refuses text that is not RB2's shape.
-- **The set answers whether a permission exists**, and it lists every one. A
-  conversion checks the shape, and the shape does not prove that the
-  application declares the name. So text from outside is checked against the
-  set as well.
-- **A permission's text appears in the declaration and nowhere else**. Some
-  type systems accept a string literal where the type is expected. There, a
-  check in CI reports the literal.
+A *platform module* is a package that the platform publishes to implement a
+contract in one language (PC5). These rules apply to the type:
 
-A string argument accepts any string, so a misspelling reaches the check at
-runtime. A symbol makes it a build failure, and a search for the symbol finds
-every call site.
+- **The platform module accepts that type, and never a plain string**. This
+  applies to a guard, a check, a role and a store.
+- **Text becomes a permission only where it enters the program**. Such places
+  are a request body, a database column, or a framework that passes text. The
+  conversion there refuses text that does not have the form that RB2 defines.
+- **The set answers whether a permission exists, and it lists every
+  permission**. A conversion checks only the form of the text. A correct form
+  does not prove that the application declares the name. Text from outside the
+  program is therefore checked against the set as well.
+- **The text of a permission appears in the declaration and nowhere else**.
+  Some type systems accept a string literal where the type is expected. In
+  those languages, a check in CI reports the literal.
 
-### RB2. A permission is `resource.action`
+With a symbol, a misspelling is a build failure, and a search for the symbol
+finds every call site.
+
+### RB2. A Permission Is `resource.action`
 
 Kind: **convention**
 
-Lowercase, `snake_case` within each segment, a single dot between them:
-`invoice.approve`, `candidate_process.advance`, `purchase_order.void`. A name
-matches `^[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$`.
+A permission is written in lowercase. Each segment uses `snake_case`, and a
+single dot separates the two segments. Examples are `invoice.approve`,
+`candidate_process.advance` and `purchase_order.void`. A name matches
+`^[a-z][a-z0-9_]*\.[a-z][a-z0-9_]*$`.
 
-**The dot rather than a colon, for a reason that is not taste**. Scope
-references in RB5 are `type:id`, such as `tenant:acme` and `job:8fK2mQ`. Using
-a colon in both would give one separator two meanings in one system, and the
-first ambiguous string is the one nobody notices. Reserving `:` for scope and
-`.` for permission keeps every identifier parseable on sight.
+**The separator is a dot and not a colon, for a practical reason**. The scope
+references in RB5 have the form `type:id`, such as `tenant:acme` and
+`job:8fK2mQ`. If both used a colon, one separator would have two meanings in
+one system. The first ambiguous string would then be easy to miss. Because `:`
+is reserved for a scope and `.` for a permission, a reader or a program can
+identify each one immediately.
 
-Two segments, never three. A three-part permission is a resource that has not
-been named: `system.dashboard.view` is `system_dashboard.view`. Writing it the
-second way keeps the check a simple equality rather than a prefix question.
+A permission has two segments, and never three. When a permission appears to
+need three parts, its resource does not yet have a name of its own. For
+example, `system.dashboard.view` becomes `system_dashboard.view`. With the
+second form, the check remains a simple test of equality, and never a question
+about prefixes.
 
-**The resource names the object the act is done to**. `lead.review` is an
-act done to a lead, so a lead is the object its check is decided against.
-It is also the object a condition of RB11 is evaluated on. A permission named
-after a process rather than its object is renamed before it takes a
-condition. A conflict a CRM sync raises is reconciled on a lead, so the
-permission is `lead.reconcile_crm` and not `crm_sync.reconcile`.
+**The resource names the object on which the action is performed**. For
+example, in a sales product a *lead* is a possible customer. `lead.review` is
+an action on a lead, so the check is decided against a lead. A condition under
+RB11 is also evaluated on that lead.
 
-### RB3. A role is a named set of permissions, and every permission in it is real
+If a permission is named after a process and not after its object, it is
+renamed before it takes a condition. For example, a product synchronizes its
+leads with a customer relationship management (CRM) system, and the
+synchronization reports a conflict. A person reconciles that conflict on a
+lead. The permission is therefore `lead.reconcile_crm` and not
+`crm_sync.reconcile`.
+
+### RB3. A Role Is a Named Set of Permissions, and Every Permission in It Is Real
 
 Kind: **trade-off**; only declared permissions: **requirement**
 
-Roles can be **declared in code** or **stored as data**. Code means a closed
-enum, reviewable in a diff, with no migration to change. Data means a tenant
-can define its own. Both are admitted. A repository states which in its **Conventions**, and most
-products want some of each.
+Roles can be **declared in code** or **stored as data**, and both options are
+permitted:
 
-Whichever it is, one rule holds: **a role can contain only permissions from
-RB1's declared set, and that is validated at write time**. A stored role with a
-typo'd permission grants nothing and says nothing. The failure surfaces later
-as a person who cannot do something everyone believes they can.
+- **Declared in code** means a closed enum. A reviewer sees each change in a
+  diff, and a change needs no migration.
+- **Stored as data** means that a tenant can define its own roles. A *tenant*
+  is one customer organisation whose data the product keeps separate from the
+  data of the others.
 
-**Roles do not nest and do not inherit**. A role that needs what another role
-has lists the same permissions. Inheritance turns *what can this person do*
-into a graph traversal, and the answer stops being readable from the role's own
-definition. The duplication it would remove is duplication a reviewer can see.
+A repository states its choice in its **Conventions**. Most products want some
+roles of each kind.
 
-#### A role entry is a permission, with or without conditions
+One rule applies to both options. **A role can contain only permissions from
+the set that RB1 declares, and this is validated when the role is written**. If
+a stored role contains a misspelled permission, that entry grants nothing and
+reports nothing. The failure appears later, when a person cannot do something
+that everyone believes they can do.
 
-A role entry is a permission, held unconditionally or with conditions. The
-conditions are any-of groups of all-of conditions, and RB11 defines them.
-`queue_item.act when (owner) or (assigned)` is one entry with two groups.
-`lead.review when (owner and recent(P5D))` is one entry with one group of two
-conditions. An entry with no conditions is unconditional.
+**Roles do not nest and do not inherit**. When a role needs the permissions of
+another role, it lists the same permissions. With inheritance, the question
+*what can this person do* could be answered only by following a graph of roles.
+The definition of a role would no longer show the answer. Inheritance would
+remove some duplication, but a reviewer can see that duplication.
 
-**A role holds a permission once**: unconditionally, or with its groups. Two
-entries for one permission would make the decision depend on which entry was
-read. That is the evaluation-order problem RB6 refuses negative grants for.
+#### A Role Entry Is a Permission, With or Without Conditions
 
-The write-time validation covers the conditions too, and anything else is
-refused:
+A role is a list of entries. Each entry is one permission, which the role holds
+either unconditionally or with conditions. RB11 defines the conditions. They
+are arranged in groups: the entry holds when every condition in any one of its
+groups is true. These are two examples:
 
-- **A condition is declared on the permission's resource** (RB11). A
-  condition on another resource names a property the object does not carry.
-- **A parameter fits its operator**. `within` takes one ISO 8601 duration,
-  and the other operators take none.
+- `queue_item.act when (owner) or (assigned)` is one entry with two groups.
+- `lead.review when (owner and recent(P5D))` is one entry with one group of two
+  conditions.
+
+An entry that has no conditions is unconditional.
+
+**A role holds a permission once, either unconditionally or with its groups**.
+If a role had two entries for one permission, the decision would depend on
+which entry was read. That is the same problem of evaluation order for which
+RB6 refuses negative grants.
+
+The validation at write time also covers the conditions. These three rules
+apply, and anything else is refused:
+
+- **A condition is declared on the resource of the permission** (RB11). A
+  condition on another resource names a property that the object does not have.
+- **A parameter matches its operator**. `within` takes one ISO 8601 duration,
+  and the other operators take no parameter.
 - **A permission appears in the role once**.
 
-A stored role that broke one of these would decide nothing the way its author
-read it.
+If a stored role broke one of these rules, its decisions would differ from what
+its author intended.
 
-#### Why data is safe here when it was not for permissions
+#### Why Roles Can Be Data When Permissions Cannot
 
-**A role introduces no capability. It composes capabilities that already
-exist and are already enforced**. So the blast radius of a role invented at
-runtime is bounded, exactly and by construction, by the permission set. **It
-is RB1 that does the bounding. The code-defined permission set is precisely
-what makes runtime roles safe**. Relax RB1 and this rule becomes indefensible
-with it.
+**A role does not introduce a capability. It combines capabilities that already
+exist and are already enforced**. A role that somebody creates at runtime can
+therefore never do more than the permission set allows. **RB1 sets this limit.
+Runtime roles are safe precisely because the permission set is defined in
+code**. If RB1 were relaxed, this rule could no longer be justified.
 
-- **Multi-tenancy makes code-only roles impossible, not merely awkward**. Tenant
-  A's roles are not tenant B's, and roles are the customer's organisational
-  structure. The alternatives are a source enum holding the union of every
-  customer's org chart, or a build per tenant. Neither is a real option.
+- **With several tenants, roles that exist only in code are impossible, and not
+  merely inconvenient**. The roles of tenant A are not the roles of tenant B,
+  because roles describe the organisational structure of each customer. One
+  alternative is an enum in the source code that contains the organisation
+  chart of every customer. The other alternative is a separate build for each
+  tenant. Neither is practical.
 
-#### Which roles still belong in code, and why
+#### Which Roles Still Belong in Code, and Why
 
-Some roles are declared in source, and **the reason is seeding, never checking**.
-RB4 forbids code from consulting a role name at all. A product declares system
-roles so that it ships working and can be recovered, not so that anything can
-branch on them.
+Some roles are declared in the source code. **The reason is always to create
+initial roles, and never to check a role**. RB4 forbids code from using a role
+name in a decision at all. A product declares system roles so that it works
+when it is first installed and can be recovered later. It does not declare them
+so that code can branch on them. Such roles have three uses:
 
-- **Bootstrap and recovery**. A fresh database has no roles and no
+- **First installation and recovery**. A new database has no roles and no
   administrators, and something must grant the first person their access. If
-  every administrative role is data, deleting or misconfiguring them locks
-  everyone out. A code-declared role is a floor nobody can remove.
-- **A sane default**. A product ships with a small set of workable roles rather
-  than an empty list and an instruction to invent one.
-- **Roles that cross tenants**. A platform administrator or a support engineer
-  belongs to no tenant, so no tenant is permitted to define or edit them. Code
-  is where a tenant administrator cannot reach.
+  every administrative role were data, somebody could delete or misconfigure
+  those roles and lock everyone out. A role that is declared in code is a
+  minimum that nobody can remove.
+- **A workable default**. A product ships with a small set of usable roles.
+  Without them, a customer would receive an empty list and an instruction to
+  invent one.
+- **Roles that apply across tenants**. A platform administrator or a support
+  engineer belongs to no tenant. No tenant is therefore permitted to define or
+  edit these roles. A tenant administrator cannot change a role that is in
+  code.
 
-Two rules follow, and both are enforceable:
+The following rules result from this, and each of them can be enforced:
 
-- **A role's origin is `system` or `tenant`, spelled that way everywhere**: in
-  a stored role, in the corpus and in every implementation. A system role is
-  the one declared in code.
-- **A system role is not editable or deletable by a tenant**. It is the recovery
-  floor, and a floor a tenant can remove is not one.
-- **A tenant-defined role is not permitted to take the name of a system role**.
-  Otherwise a lookup by name stops having one answer, and seeding, migration
-  and display all do look roles up by name.
+- **The origin of a role is `system` or `tenant`, and it is spelled that way
+  everywhere**. This applies to a stored role, to the conformance test cases
+  and to every implementation. A system role is a role that is declared in
+  code.
+- **A tenant cannot edit or delete a system role**. The system roles are the
+  minimum from which a product is recovered. If a tenant could remove them,
+  they would not serve that purpose.
+- **A role that a tenant defines is not permitted to take the name of a system
+  role**. Otherwise, a lookup by name could return more than one answer. The
+  creation of initial roles, migrations and display all look roles up by name.
 
-### RB4. Code never branches on a role name
+### RB4. Code Never Branches on a Role Name
 
 Kind: **requirement**
 
-**The authorization system does not know what roles are called and must not
-learn**. No conditional, no route guard, no feature check, no report filter asks
-*is this subject an administrator*. Every one of them asks
-`check(subject, permission, scope)`.
+**The authorization system does not know the names of roles, and it must not
+learn them**. No conditional, route guard, feature check or report filter asks
+*is this subject an administrator*. Every one of them asks `check(subject,
+permission, scope)`.
 
-A role name appears in code in exactly two places, and neither is a decision.
-They are the **seed definition** of a system role, and **display**, showing a
-person what they are. Anywhere else, the name has become an authorization input
-and RB1 through RB3 have been routed around.
+A role name appears in code in exactly two places, and neither place makes a
+decision:
 
-`if role == "admin"` is the shortest thing to type and it works on the day it
-is written. Three things it breaks:
+- The **seed definition** of a system role, which creates the role in a new
+  installation.
+- **Display**, which shows a person which role they have.
 
-- **It asks the wrong question, and denies people who plainly qualify**. A
-  role is a bundle of capabilities, not a capability; the code only ever needs
-  to know whether the subject holds the permission. A tenant defines its own
-  role carrying every permission the operation needs, and the branch refuses
-  it anyway, because the name does not match.
-- **It makes editing a role's permissions do nothing**. The whole point of a
-  role as a set is that changing the set changes what its holders can do. A
-  name branch is not reading the set. So an administrator edits the role, sees
-  the change saved, and the behaviour does not move.
-- **It makes `permissionsFor` untrue, exactly as a wildcard does, and the
-  corpus cannot see it**. A gate that is not a permission gate does not appear
-  in the list. So the `/me` document of [`060-auth.md`](060-auth.md) AU6
-  describes a subject who can do more or less than it says.
+If a role name appears anywhere else, it has become an input to authorization,
+and that code avoids RB1, RB2 and RB3.
+
+`if role == "admin"` is short to write, and it works on the day when it is
+written. It causes three problems:
+
+- **It asks the wrong question, and it denies people who clearly qualify**. A
+  role is a set of capabilities, and not a capability itself. The code needs to
+  know only whether the subject holds the permission. Suppose that a tenant
+  defines its own role with every permission that the operation needs. The
+  branch still refuses the holders of that role, because the name does not
+  match.
+- **It makes a change to a role's permissions ineffective**. A role is a set so
+  that a change to the set changes what its holders can do. A branch on the
+  name does not read the set. An administrator edits the role and sees that the
+  change is saved, but the behaviour stays the same.
+- **It makes the result of `permissionsFor` untrue, as a wildcard does, and the
+  test cases cannot see it**. `permissionsFor` lists what a subject can do
+  (RB7). A decision that does not use a permission does not appear in that
+  list. The `/me` document of [`060-auth.md`](060-auth.md) AU6 tells a client
+  who the user is and what the user can do. That document then describes a
+  subject who can do more or less than it states.
   [`decisions.json`](../contracts/rbac/decisions.json) evaluates `check`, and
-  a role-name branch is an authorization decision it cannot judge.
+  it cannot judge an authorization decision that a branch on a role name makes.
 
-And where roles are tenant-editable data, a name branch is **code depending on a
-row a customer can rename or delete**.
+When tenants can edit roles as data, a branch on a name has a further problem.
+It is **code that depends on a row that a customer can rename or delete**.
 
-#### The cases that look like exceptions
+#### The Cases That Look Like Exceptions
 
-A feature flag is not one of them. A flag decides whether a capability is
-wired or shown, never whether a subject is allowed
+A feature flag is not an exception. A flag decides whether a capability is
+connected or shown, and never whether a subject is allowed to use it
 ([`038-feature-flags.md`](038-feature-flags.md) FF5).
 
-*"But I need to notify the billing contact."* That is not a role check.
-Treating it as one is how the anti-pattern arrives wearing a reasonable face.
-It is one of two things:
+A developer can also object: *"But I need to notify the billing contact"*. This
+need is not a role check, although a role check can appear to be a reasonable
+answer. It is one of two things:
 
-- A **permission**, `billing.receive_notices`, if any number of people can
-  hold it, or
-- an **explicit assignment** on the tenant record, a `billing_contact` field
-  naming one user, if exactly one person holds it.
+- A **permission**, `billing.receive_notices`, when any number of people can
+  hold it.
+- An **explicit assignment** on the tenant record, when exactly one person
+  holds it. The assignment is a `billing_contact` field that names one user.
 
-Both are better than a role lookup, and the second is better than inventing a
-permission for a singleton. The test is whether you are asking *is this person
-permitted to do X* (a permission) or *who is our X* (a field).
+Both are better than a lookup by role. For a position that only one person
+holds, the field is better than an invented permission. The question decides
+which one applies. *Is this person permitted to do X* needs a permission.
+*Which person is X* needs a field.
 
-### RB5. A grant binds a subject to a role within a scope
+### RB5. A Grant Binds a Subject to a Role Within a Scope
 
 Kind: **convention**
+
+A *grant* gives one role to one subject. A *scope* is the part of the product
+in which the grant applies. A grant therefore has three members:
 
 ```
 Grant { subject, role, scope }
 ```
 
-**Scope is `global`, or a `type:id` pair**: `tenant:acme`, `company:8fK2mQ`,
-`job:V1StGX`. The application declares which scope types exist and how they
-contain one another. The standard fixes the shape and the containment
-*algorithm*, not the hierarchy.
+**A scope is `global`, or a pair of the form `type:id`**. Examples of a pair
+are `tenant:acme`, `company:8fK2mQ` and `job:V1StGX`. The application declares
+which scope types exist and which types contain others. The standard fixes the
+form of a scope and the *algorithm* for containment. It does not fix the
+hierarchy.
 
-That split is deliberate. A product serving one organisation at a time has a
-two-level scope (system, organisation). A platform serving agencies that each
-hold companies has three (platform, agency, company), with agencies containing
-companies. A standard that named the levels would fit one and force a fiction
-on the other.
+This division is deliberate, because products have different hierarchies. A
+product that serves one organisation at a time has two levels of scope: system
+and organisation. A platform that serves agencies, each of which has companies,
+has three levels: platform, agency and company. There, an agency contains
+companies. If a standard named the levels, it would suit only one of these
+products. The other would have to declare levels that do not match its
+structure.
 
-**A session acts in one grant, and that grant fixes the scope**. The session's
-active grant names a role and a scope. Every check in that session is decided
-against that one grant. The active grant travels with the subject as an
-argument to `check`, never as ambient state.
+**A session acts in one grant, and that grant fixes the scope**. That grant is
+the session's *active grant*, and it names a role and a scope. Every check in
+the session is decided against that one grant. The active grant is passed to
+`check` with the subject, as an argument. It is never ambient state, which is a
+value that the function reads from its surroundings and that the caller did not
+pass.
 
-**Containment: the active grant at a containing scope satisfies a check at a
-contained one**. An active grant at `tenant:acme` satisfies a check at
-`job:V1StGX` when the application declares that job as within that tenant.
-`global` contains everything. A route is permitted to name a scope the active
-grant contains, and never one outside it.
+**Containment means that an active grant at a containing scope satisfies a
+check at a contained scope**. For example, an application can declare that the
+job `job:V1StGX` is within the tenant `tenant:acme`. An active grant at
+`tenant:acme` then satisfies a check at `job:V1StGX`. `global` contains
+everything. A route is permitted to name a scope that the active grant
+contains, and never one outside it.
 
-Two things are product choices, declared in a repository's **Conventions**. The
-first is whether a subject holds more than one grant. The second is whether the
-active grant changes inside a login session. A subject holding several grants
-acts in one of them at a time. [`060-auth.md`](060-auth.md) AU8 states what a
-change of the active grant does to the session record.
+Two things are choices of the product, and the repository declares them in its
+**Conventions**:
 
-### RB6. Deny by default, one grant at a time, and no permission means "everything"
+- Whether a subject can hold more than one grant. A subject that holds several
+  grants acts in one of them at a time.
+- Whether the active grant can change during a login session.
+  [`060-auth.md`](060-auth.md) AU8 states what a change of the active grant
+  does to the session record.
+
+### RB6. Deny by Default, One Grant at a Time, and No Permission That Means "Everything"
 
 Kind: **requirement**
 
-**Deny by default**. No grant means deny. There is no "allow unless denied."
+**The default is to deny**. When a subject has no grant, the answer is a
+denial. No rule has the form "allow unless denied".
 
-**A session acts in one grant, and the effective permission set is that grant's
-role's set**. Grants are never combined. A subject holding several grants acts
-in one of them, and changes which one by an act of their own.
-`permissionsFor` returns that one role's complete enumerated set.
+**A session acts in one grant, and its effective permission set is the set of
+that grant's role**. Grants are never combined. A subject that holds several
+grants acts in one of them, and changes to another by an action of their own.
+`permissionsFor` returns the complete, enumerated set of that one role.
 
-Three properties follow, and together they are the reason for the rule:
+This has three results, which together are the reason for the rule:
 
-- **What a subject can do right now is readable from one role definition**. A
-  computation over a set of grants has its result in no reviewable place.
-- **An act names the capacity it was done in**. The decision of RB8 names one
+- **One role definition shows what a subject can do at this moment**. If the
+  permissions were computed from a set of grants, no place would show the
+  result to a reviewer.
+- **An action names the capacity in which it was done**. The *capacity* is the
+  role and the scope in which the person acts. The decision under RB8 names one
   grant and one role, so an audit row can state which capacity the person used.
-  The row carries it in its `decision` member ([`080-audit.md`](080-audit.md)
+  The row stores it in its `decision` member ([`080-audit.md`](080-audit.md)
   AE2).
-- **A person acting in two capacities at once is refused by construction**. An
-  auditor grant and an administrator grant in one request is the combination a
-  separation of duties exists to prevent.
+- **A person cannot act in two capacities at once**. The design refuses it. For
+  example, one request cannot combine a grant as an auditor with a grant as an
+  administrator. A separation of duties exists to prevent that combination.
 
-**There are no negative grants**. Deny rules make the outcome depend on
-evaluation order, which makes two correct-looking implementations disagree.
-They also make the corpus below impossible to write, since there would be no
-single right answer to compare against.
+**The model has no negative grants**. A negative grant is a rule that denies
+something. With such rules, the result depends on the order of evaluation, so
+two implementations that both look correct can disagree. The conformance test
+cases below would also be impossible to write, because no single correct answer
+would exist to compare with.
 
 To remove access, remove the grant.
 
-**No wildcard is expanded at check time, and no permission grants any other**.
-The failure has a recognisable shape: a check that short-circuits on
-`system.admin`, on `system.*` and on `*`, tested in three places with slightly
-different conditions. That is three ways to say "everything", any one of which
-silently defeats every other rule in this document.
+**No wildcard is expanded when a check runs, and no permission grants any other
+permission**. The failure has a recognisable form. A check stops early and
+allows the request when it finds `system.admin`, `system.*` or `*`. Three
+places in the code test for these, with slightly different conditions. The
+system then has three ways to say "everything", and any one of them defeats
+every other rule in this document without a report.
 
-The cost of that is not only the bypass. It makes `permissionsFor` **lie**: a
-subject holding `*` has every permission and the list enumerates none of them.
-So the `/me` document of [`060-auth.md`](060-auth.md) AU6 tells the client
-something untrue, and the interface renders the wrong screen.
+The bypass is not the only cost. A wildcard also makes the result of
+`permissionsFor` **false**. A subject that holds `*` has every permission, but
+the list enumerates none of them. The `/me` document of
+[`060-auth.md`](060-auth.md) AU6 then tells the client something untrue, and
+the interface shows the wrong screen.
 
 A role that needs everything **enumerates everything**. A `SUPER_ADMIN` role
-written this way runs to many lines, listing every permission it holds. That
-is verbose and it is honest. The
-verbosity is a feature: adding a permission to the system does not silently add
-it to the superuser.
+that is written in this way has many lines, because it lists every permission
+that it holds. The list is long, but it is accurate. The length also has a
+benefit. When a permission is added to the system, the superuser does not
+receive it without somebody noticing.
 
-**A wildcard is not a valid permission string anywhere**. Not in a declaration,
-not in a stored role, not as an argument to `check`, and not as authoring
-shorthand a tool expands later. There is no place in the system where `*`,
-`system.*` or `invoice.*` is accepted.
+**A wildcard is not a valid permission string anywhere**. It is not valid in a
+declaration, in a stored role or as an argument to `check`. It is also not
+valid as a short form that an author writes and a tool expands later. No place
+in the system accepts `*`, `system.*` or `invoice.*`.
 
-Authoring shorthand is the tempting exception. A role authored as "every
-permission on `invoice`" has two possible behaviours. Either it re-expands on
-load, and silently gains whatever was added to the code since, which is the
-superuser problem returned by another door. Or it freezes at definition and
-quietly stops meaning what it says. **A rule that admits an implicit form has
-an implicit form**, and the only version of this rule that holds is the flat
-one.
+The short form for authors is the exception that people are most likely to
+want. Suppose that an author defines a role as "every permission on `invoice`".
+The role can then behave in one of two ways:
 
-### RB7. `check` is a pure function of its arguments
+- It is expanded again each time it is loaded. The role then gains every
+  permission that was added to the code since, and nobody is told. This is the
+  superuser problem again.
+- It is fixed when it is defined. After a new permission is added, the role no
+  longer means what its definition says, and nobody is told.
+
+**A rule that permits an implicit form has an implicit form**. The only version
+of this rule that works is therefore the one without exceptions.
+
+### RB7. `check` Is a Pure Function of Its Arguments
 
 Kind: **convention**
+
+A *pure function* uses only its arguments, and the same arguments always give
+the same result. The main operation of this standard is a pure function:
 
 ```
 check(subject, permission, scope) → Decision
 ```
 
-**The scope is an argument, never ambient state**. The active grant is an
-argument in the same way, carried with the subject. The same subject, active
-grant, permission and scope produce the same decision every time.
+**The scope is an argument, and never ambient state**. The active grant is an
+argument in the same way, and it is passed with the subject. The same subject,
+active grant, permission and scope produce the same decision every time.
 
-The failure it prevents has a shape: a check that reads an *active context*
-from session state rather than taking it as an argument. That context is the
-organisation the user last selected. Two consequences follow, and both are the
-kind that survive a long time:
+The rule prevents a specific failure. In that failure, a check reads an *active
+context* from the session state and does not take it as an argument. That
+context is the organisation that the user last selected. Two problems follow,
+and both can stay undetected for a long time:
 
-- **The answer depends on where the user last clicked**. The same call, for the
-  same user and permission, returns differently depending on session state that
-  the caller did not pass and cannot see.
-- **The permission cache keys on `userId` and the permission alone**, with no
-  scope in the key. A permission cached as allowed in one organisation is
-  returned as allowed in the next. That is a cross-tenant authorization result,
-  produced by a cache key. No test that exercises one tenant at a time will
-  ever show it.
+- **The answer depends on what the user last selected**. The same call, for the
+  same user and permission, returns different answers. The answer depends on
+  session state that the caller did not pass and cannot see.
+- **The permission cache uses only `userId` and the permission as its key**.
+  The key contains no scope. A permission that was cached as allowed in one
+  organisation is then returned as allowed in the next organisation. The cache
+  key has produced an authorization result that crosses tenants. A test that
+  uses one tenant at a time will never show this.
 
-A pure `check` makes the second impossible by construction. It also makes the
-[`decisions.json`](../contracts/rbac/decisions.json) corpus writable at all.
-*Given these grants, this check returns deny* has no meaning if the answer also
-depends on state the case cannot state.
+With a pure `check`, the second problem is impossible by design. A pure `check`
+also makes it possible to write the test cases in
+[`decisions.json`](../contracts/rbac/decisions.json). *Given these grants, this
+check returns deny* has no meaning if the answer also depends on state that the
+test case cannot state.
 
-**A permission held with conditions is checked against an object**. The
-object check is `check(subject, permission, scope, object, now)`. It stays a
-pure function, because the object and the instant are arguments like the
-rest. It reads no clock and no store. The same arguments give the same
-decision every time, which is why the corpus can state `now`.
+**A permission that a role holds with conditions is checked against an
+object**. The *object check* is `check(subject, permission, scope, object,
+now)`. It is still a pure function, because the object and the instant `now`
+are arguments like the others. It reads no clock and no store. The same
+arguments give the same decision every time, which is why a test case can state
+`now`.
 
-#### The operations
+#### The Operations
 
 | Operation | Semantics |
 |---|---|
-| `check(subject, permission, scope) → Decision` | The primitive. Deny by default. A permission held with conditions is refused with `object_required`. |
-| `check(subject, permission, scope, object, now) → Decision` | The object check. Everything the primitive decides, then the object's tenant and the role entry's groups (RB11). The one authority on an object. |
-| `constraint(subject, permission, scope, now) → Constraint` | Optional. The same conditions as a predicate a store applies to a list that pages or counts: unconditional, an OR-of-ANDs over declared properties, or deny. A query optimization that agrees with the object check, never part of the decision (RB11). |
-| `checkAny(subject, permissions[], scope) → Decision` | Allowed if any one is. |
-| `checkAll(subject, permissions[], scope) → Decision` | Allowed only if every one is. |
-| `permissionsFor(subject, scope) → permission[]` | The active grant's role's set, complete and enumerated, with each conditional permission's groups reported beside it. Feeds `/me`. |
-| `rolesFor(subject, scope) → role[]` | For display, and for an admin screen. |
-| `grant(subject, role, scope)` / `revoke(subject, role, scope)` | Administrative. Both are audited events. |
+| `check(subject, permission, scope) → Decision` | The basic operation, which this document calls the *primitive*. It denies by default. It refuses a permission that the role holds with conditions, with the reason `object_required`. |
+| `check(subject, permission, scope, object, now) → Decision` | The object check. It decides everything that the primitive decides. It then checks the tenant of the object and the groups of the role entry (RB11). It is the only authority on an object. |
+| `constraint(subject, permission, scope, now) → Constraint` | Optional. It returns the same conditions as a predicate, which a store applies to a list that is divided into pages or counted. The result is unconditional, an OR-of-ANDs over declared properties, or deny. It is a query optimization that agrees with the object check, and it is never part of the decision (RB11). |
+| `checkAny(subject, permissions[], scope) → Decision` | Allows the request if any one of the permissions is allowed. |
+| `checkAll(subject, permissions[], scope) → Decision` | Allows the request only if every one of the permissions is allowed. |
+| `permissionsFor(subject, scope) → permission[]` | Returns the set of the active grant's role, complete and enumerated. The groups of each conditional permission are reported beside it. The `/me` document uses this result. |
+| `rolesFor(subject, scope) → role[]` | For display, and for an administration screen. |
+| `grant(subject, role, scope)` / `revoke(subject, role, scope)` | Administrative operations. Both are audited events. |
 
-`checkAny` and `checkAll` exist because a codebase without them writes the
-loop by hand and gets it wrong somewhere.
+`checkAny` and `checkAll` exist because, without them, developers write the
+loop by hand, and it is wrong in some places.
 
-**Both refuse an empty list**, with the denial reason `no_permissions_requested`.
-Every permission in an empty list is held, so `checkAll([])` written naively
-allows. A guard that allows everything it is put in front of is not a guard.
-The empty list is a call site that forgot to say what it was checking. The
-answer to that is a refusal it can see, never a pass it cannot.
+**Both operations refuse an empty list**, with the denial reason
+`no_permissions_requested`. Every permission in an empty list is held, because
+the list contains none. A simple implementation of `checkAll([])` therefore
+allows the request. A guard that allows every request does not protect
+anything. An empty list means that the call site did not state what it was
+checking. The correct answer is a refusal that the call site can see, and never
+an approval that hides the mistake.
 
-### RB8. A decision carries its reason
+### RB8. A Decision Carries Its Reason
 
 Kind: **convention**
 
-`check` returns a **Decision**, not a boolean. It carries the outcome, and
-*why*: which grant and which role satisfied it, or that none did.
+`check` returns a **Decision**, and not a boolean. The Decision contains the
+result and the *reason* for it. The reason is the grant and the role that
+satisfied the check, or the fact that none did.
 
-A denial that cannot say why is the reason-giving failure of
-[`030-service.md`](030-service.md) SC2, on the surface where it matters most. It
-is also the difference between an audit trail worth keeping and a log of the
-word `false`.
+A log line that reports a failure without its reason breaks
+[`030-service.md`](030-service.md) SC2. A denial that cannot state its reason
+has the same fault, in the place where the reason matters most. The reason also
+gives an audit trail its value. Without it, the trail is only a log of the word
+`false`.
 
-The reason is what an application logs and what an administrator reads on a
-support call. It is never returned to an unauthorised caller. The audit row
-of a refused act carries it in `decision.denial`
-([`080-audit.md`](080-audit.md) AE3). The
-[`050-http.md`](050-http.md) HA3 envelope that reaches the client says the
-request was refused, and the reason stays in the log.
+The application logs the reason, and an administrator reads it during a support
+call. The reason is never returned to an unauthorised caller. The audit row of
+a refused action contains it in `decision.denial`
+([`080-audit.md`](080-audit.md) AE3). The client receives an error in the
+format that [`050-http.md`](050-http.md) HA3 defines. That error states that
+the request was refused, and the reason stays in the log.
 
-**A denial carries one of eight reasons**, and every implementation names them
-the same way. An allowance carries the grant and the role that satisfied it.
+**A denial carries one of eight reasons**, and every implementation uses the
+same names for them. A decision that allows the request carries the grant and
+the role that satisfied it.
 
 | Reason | The denial |
 |---|---|
-| `no_active_grant` | The session acts in no grant, so nothing can be held. |
-| `invalid_scope` | The scope asked about is not `global` and not `type:id`. |
-| `scope_not_contained` | The active grant's scope does not contain the scope asked about (RB5). |
-| `permission_not_held` | The active grant's role does not carry the permission. |
-| `undeclared_permission` | The permission is not in RB1's set. |
-| `no_permissions_requested` | `checkAny` or `checkAll` was asked about an empty list (RB7). |
-| `condition_not_met` | The role holds the permission with conditions, and no group holds for the object (RB11). |
-| `object_required` | The role holds the permission with conditions, and the check named no object. It fails closed (RB11). |
+| `no_active_grant` | The session acts in no grant, so it can hold no permission. |
+| `invalid_scope` | The scope that was asked about is not `global` and does not have the form `type:id`. |
+| `scope_not_contained` | The scope of the active grant does not contain the scope that was asked about (RB5). |
+| `permission_not_held` | The role of the active grant does not contain the permission. |
+| `undeclared_permission` | The permission is not in the set that RB1 defines. |
+| `no_permissions_requested` | `checkAny` or `checkAll` was called with an empty list (RB7). |
+| `condition_not_met` | The role holds the permission with conditions, and no group is satisfied for the object (RB11). |
+| `object_required` | The role holds the permission with conditions, and the check named no object. The check fails closed, which means that it denies when it cannot decide (RB11). |
 
-Two of them are also errors. RB1 makes a check against an undeclared
-permission an error rather than a denial. A scope that is not a scope is the
-same kind of mistake. So those two calls return an error, and the decision
-returned beside it carries the matching reason. A caller that reads only the
-error learns it asked a malformed question; a log that reads the decision
-learns which. Neither is a denial a person can be told about, because neither
+Two of these reasons, `undeclared_permission` and `invalid_scope`, are also
+errors. RB1 makes a check against an undeclared permission an error rather than
+a denial. A scope with an invalid form is the same kind of mistake. These two
+calls therefore return an error, and the decision that is returned beside it
+carries the matching reason. A caller that reads only the error learns that its
+question was malformed. A log that reads the decision learns which mistake it
+was.
+
+Neither of the two is a denial that a person can be told about, because neither
 is about the person.
 
-The reasons are listed in the vocabulary contract with each language's
-spelling, and [`decisions.json`](../contracts/rbac/decisions.json) states the
-reason every denied check expects.
+The vocabulary contract lists the reasons, with the spelling for each language.
+[`decisions.json`](../contracts/rbac/decisions.json) states the reason that
+every denied check expects.
 
-### RB9. A cached decision is keyed by everything the decision depends on
-
-Kind: **requirement**
-
-Caching authorization is normal and often necessary. Two rules make it safe.
-
-**The cache key includes the subject, its active grant, the permission and the
-scope**, which is every argument of RB7's function. A key missing one of them
-returns another subject's, another capacity's or another tenant's answer. This is the failure RB7 describes, stated
-as a rule so it is caught in review rather than in production.
-
-**Every path that changes a grant invalidates**. Granting, revoking, editing a
-role's permissions, deactivating a subject. The invalidation surface has three
-entry points: per subject, per role, and global with the reason recorded for
-audit. A role's permission list changing affects every subject holding it, and
-there is no cheaper correct answer.
-
-A stated maximum TTL bounds what invalidation misses. It is a backstop, not the
-mechanism.
-
-### RB10. The scope of a request comes from the authenticated session, never from the request
+### RB9. A Cached Decision Is Keyed by Everything the Decision Depends On
 
 Kind: **requirement**
 
-RB7 makes scope an argument. This rule says where the argument comes from.
-**The tenant a request is checked against is read from the authenticated
-identity, and never from anything the client sent**. That identity is the
-session, which the [authentication standard](060-auth.md) binds to exactly one
-tenant through its active grant (AU8). Not a header, not a query parameter, not a body field, and not
-the hostname the request arrived on. The rule is stated that generally so that
-the next plausible-looking source is already refused.
+It is normal, and often necessary, to cache authorization decisions. Two rules
+make it safe.
 
-The reason is that every one of those is the caller's to choose. A scope taken
-from a header is a scope the caller selected. A `check` whose scope argument
-the subject supplies is a check the subject can pass. They name a tenant they
-hold a grant in and a resource they do not. The session's tenant is the one
-value the caller cannot pick after authenticating, which is what makes it fit
-to be the argument.
+**The cache key contains the subject, its active grant, the permission and the
+scope**. These are all the arguments of the function in RB7. If the key omits
+one of them, the cache can return the answer for another subject, another
+capacity or another tenant. RB7 describes this failure. It is stated here as a
+rule so that a review finds it before it reaches production.
 
-Three things remain legitimate and are not exceptions:
+**Every path that changes a grant invalidates the cached decisions**. These
+paths are granting a role, revoking a role, editing the permissions of a role
+and deactivating a subject. Invalidation has three entry points:
 
-- **A resource's own tenant is compared against the session's**. A request
-  for `/invoices/inv_42` resolves the invoice's tenant from the row and
-  refuses when it differs from the session's, per 025's isolation rule. That
-  is the scope being *checked*, not *chosen*.
-- **A resource's own owner or membership is compared against the principal**,
-  after the permission check. A product with no tenants holds one grant per
-  account at `global` ([`060-auth.md`](060-auth.md) AU8). Whether this
-  account acts on this row is answered by the row: its owner, or a membership
-  table beside it. That is the tenant comparison one level down, and it is
-  never a scope. A group with members is a row with an access list, not a
-  scope with grants.
-- **A narrower scope inside the tenant can come from the path**. A project
-  under a tenant is named by the route, and RB5's containment decides whether
-  the active grant covers it. The path is permitted to narrow the scope
-  the session fixed. It is never permitted to widen it or change the tenant.
+- For one subject.
+- For one role.
+- For everything, with the reason recorded for audit.
 
-Where a product gives tenants their own hostnames, the hostname's role stops
-at routing and at an agreement check. The
-[tenant hostnames standard](092-tenant-hostnames.md) says so. The scope still
-comes from here.
+A change to the permission list of a role affects every subject that holds the
+role. No less expensive answer is correct.
 
-### RB11. A role's permission can be conditional on the object, and the library decides it
+A stated maximum time to live (TTL) limits how long a missed invalidation can
+have an effect. The TTL is a second protection, and it does not replace
+invalidation.
+
+### RB10. The Scope of a Request Comes From the Authenticated Session, Never From the Request
+
+Kind: **requirement**
+
+RB7 makes the scope an argument. This rule states where that argument comes
+from. **The tenant against which a request is checked is read from the
+authenticated identity, and never from anything that the client sent**. That
+identity is the session. The [authentication standard](060-auth.md) binds the
+session to exactly one tenant, through its active grant (AU8).
+
+The tenant does not come from a header, a query parameter, a body field, or the
+hostname on which the request arrived. The rule is stated in general terms so
+that it also refuses any similar source that somebody proposes later.
+
+The reason is that the caller chooses every one of those values. If the scope
+comes from a header, the caller selected the scope. If the subject supplies the
+scope argument of `check`, the subject can make the check pass. The subject
+names a tenant in which they hold a grant, together with a resource for which
+they hold none. The tenant of the session is the one value that the caller
+cannot choose after authentication. That is why it is suitable as the argument.
+
+Three things are still permitted, and they are not exceptions to this rule:
+
+- **The tenant of a resource is compared with the tenant of the session**. For
+  example, a request for `/invoices/inv_42` reads the tenant of the invoice
+  from its row. The request is refused when that tenant differs from the tenant
+  of the session, as the isolation rule of
+  [`025-structured-data.md`](025-structured-data.md) requires. Here the scope
+  is *checked*, and not *chosen*.
+- **The owner or the membership of a resource is compared with the
+  authenticated identity**. This happens after the permission check. A product
+  with no tenants holds one grant for each account, at `global`
+  ([`060-auth.md`](060-auth.md) AU8). The row then answers whether this account
+  can act on it, through its owner or through a membership table beside it.
+  This is the comparison of tenants, one level lower, and it is never a scope.
+  A group with members is a row with an access list, and not a scope with
+  grants.
+- **A narrower scope inside the tenant can come from the path**. For example,
+  the route names a project that belongs to a tenant. The containment of RB5
+  then decides whether the active grant covers that project. The path is
+  permitted to narrow the scope that the session fixed. It is never permitted
+  to widen that scope or to change the tenant.
+
+Some products give each tenant its own hostname. The hostname then serves only
+to route the request and to check that it agrees with the session. The [tenant
+hostnames standard](092-tenant-hostnames.md) states this. The scope still comes
+from the session, as this rule requires.
+
+### RB11. A Role's Permission Can Be Conditional on the Object, and the Library Decides It
 
 Kind: **convention**
 
-Products authorize on a property of the object, and the answer often differs
-by role. A setter reconciles a CRM conflict only on leads they own, and an
-administrator on any lead. A setter acts on a queue item they own or are
-assigned, and an operator on any item. Without this rule there are three ways
-to say that, and each is refused or unshared:
+Many decisions depend on a property of the object, and the answer often differs
+by role. The examples in this rule come from a sales product. One of its roles
+is *setter*. A person with that role can take some actions only on objects that
+they own or that are assigned to them:
 
-- **A role-name branch**, which RB4 forbids.
-- **A second permission that widens the first**, which is a permission
-  granting another (RB6).
-- **An ownership check written by hand in each handler**. That is RB10's
-  second case, repeated per handler and judged by no corpus.
+- A setter reconciles a CRM conflict only on leads that they own. An
+  administrator reconciles one on any lead.
+- A setter acts on a queue item that they own or that is assigned to them. An
+  operator acts on any item.
 
-A condition puts the restriction in the role, beside the permission it
-restricts, and the library decides it.
+Without this rule, a product could express such a restriction in three ways.
+Other rules refuse the first two, and the third is not shared:
 
-#### Where the line is
+- **A branch on a role name**. RB4 forbids it.
+- **A second permission that widens the first**. In that case one permission
+  grants another, which RB6 forbids.
+- **An ownership check that is written by hand in each handler**. This is the
+  second case of RB10, repeated in every handler, and no test cases judge it.
 
-**A check that gives the same answer for every caller is a domain rule, not
-authorization**. It lives in the handler or the store, and it refuses with
-409 or 422, never 403. A disposed lead, a do-not-contact flag, a cooldown, a
-decision already recorded and "no lead is reviewed after 5 days" are domain
-rules.
+A *condition* puts the restriction in the role, beside the permission that it
+restricts. The library then decides it. The library is the implementation of
+`check` that the application uses, such as a platform module.
+
+#### The Difference Between a Domain Rule and a Condition
+
+**A check that gives the same answer for every caller is a domain rule, and not
+authorization**. It belongs in the handler or the store, and it refuses with
+409 or 422, and never with 403. These are domain rules:
+
+- A lead is already disposed of.
+- A lead has a do-not-contact flag.
+- A cooldown, which is a required waiting period, has not ended.
+- A decision has already been recorded.
+- "No lead is reviewed after 5 days."
 
 **A check whose answer depends on the role is a condition on that role's
 permission**. The role holds the permission with the condition or without it.
-"Setters on leads they own, administrators on any" is a condition. So is
-"setters within 5 days of a lead's creation, administrators any time".
+"Setters on leads they own, administrators on any" is a condition. "Setters
+within 5 days of a lead's creation, administrators any time" is also a
+condition.
 
-#### Conditions are declared in code, per resource
+#### Conditions Are Declared in Code, per Resource
 
-A condition is declared in code on one resource, as RB1 declares a
-permission. It names one property of that resource's object and one operator.
-`lead.owner`, `queue_item.assigned` and `lead.recent` are declarations. A role
-entry on a permission of that resource names the condition by its name alone:
-`owner`, `assigned`, `recent`. The declaration is code for RB1's reason. The
-property is read by the code that fetches the object, so the two ship
-together.
+A condition is declared in code on one resource, in the same way as RB1
+declares a permission. It names one property of that resource's object and one
+operator. `lead.owner`, `queue_item.assigned` and `lead.recent` are
+declarations. A role entry on a permission of that resource uses only the name
+of the condition: `owner`, `assigned` or `recent`.
 
-#### The operators are closed
+The declaration is code for the same reason as in RB1. The code that fetches
+the object reads the property, so the declaration and that code ship together.
+
+#### The Set of Operators Is Closed
 
 This standard fixes the operators, and no product adds one:
 
-- **`equals_subject`**: the property is the caller's id.
-- **`contains_subject`**: the caller's id is in the property, which is a set.
-  The set is an array, or a membership table beside the row, as RB10 admits.
-- **`within`**: the property is a timestamp no older than a duration before
-  `now`. The duration is the one parameter a role entry can give, as an ISO
-  8601 duration such as `P5D`. A timestamp exactly that duration before
-  `now` is inside the window.
+- **`equals_subject`**: the property is the id of the caller.
+- **`contains_subject`**: the property is a set, and the id of the caller is in
+  it. The set is an array, or a membership table beside the row, which RB10
+  permits.
+- **`within`**: the property is a timestamp that is no older than a stated
+  duration before `now`. The duration is the only parameter that a role entry
+  can give. It is an ISO 8601 duration, such as `P5D` for five days. A
+  timestamp that is exactly that duration before `now` is inside the window.
 
-**A property that is empty fails every operator**. A lead nobody owns is no
-setter's lead, and an empty set contains nobody.
+**An empty property fails every operator**. A lead that nobody owns does not
+belong to any setter, and an empty set contains nobody.
 
-**A role entry is OR-of-ANDs, and nothing more**. The entry holds for an
-object when every condition in at least one group holds. There is no NOT,
-because RB6 has no negative grants. There is no nesting and no expression,
-because a role is read at a glance or it is not reviewed.
+**A role entry is an OR-of-ANDs, and nothing more**. The entry holds for an
+object when every condition in at least one group is true. The form has no NOT,
+because RB6 has no negative grants. It also has no nesting and no expressions.
+A reviewer must be able to read a role quickly, because otherwise nobody
+reviews it.
 
-#### Access control is the object check, and data retrieval is separate
+#### Access Control Is the Object Check, and Data Retrieval Is Separate
 
-**The object check is the whole of access control on a conditional
-permission, and it is correct on its own**. Fetching data is a separate act.
-It decides what is loaded, never what is allowed. No query predicate is part
-of authorization, for one object or for a list.
+**The object check is the whole of access control on a conditional permission,
+and it is correct on its own**. Fetching data is a separate action. It decides
+what is loaded, and never what is allowed. No query predicate is part of
+authorization, for one object or for a list.
 
 The decision is made in two steps, and the library makes both:
 
-1. **The route fails early**. The platform module's guard asks whether the
-   active grant's role holds the permission in any form, at the session's
-   scope. A role that holds it in no form is refused there with
-   `permission_not_held`. For an unconditional entry this is the whole
-   decision. For a conditional entry a request that passes is allowed nothing
-   yet. The next section states the guard.
-2. **The handler checks the object**. The object check makes every decision
-   the primitive makes. Then it compares the object's tenant with the
-   session's (RB10). Then it evaluates the role entry's groups against the
-   object.
+1. **The route refuses early**. The guard of the platform module, which the
+   next section describes, works at the scope of the session. It asks whether
+   the role of the active grant holds the permission in any form. If the role
+   holds it in no form, the guard refuses the request with
+   `permission_not_held`. For an unconditional entry, this step is the whole
+   decision. For a conditional entry, a request that passes this step is not
+   yet allowed to do anything.
+2. **The handler checks the object**. The object check first makes every
+   decision that the primitive makes. It then compares the tenant of the object
+   with the tenant of the session (RB10). Finally, it evaluates the groups of
+   the role entry against the object.
 
-**The object carries what the conditions read**. The handler fetches the
-object by its id, with whatever joins it wants. The query selects the
-properties the declared conditions read, and the handler passes the object to
-the check. A condition never becomes a `WHERE` clause on that path. A list
-fetches its rows the same way and checks each row, keeping the rows the check
-allows.
+**The object contains the properties that the conditions read**. The handler
+fetches the object by its id, with any joins that it needs. The query selects
+the properties that the declared conditions read, and the handler passes the
+object to the check. A condition never becomes a `WHERE` clause on that path. A
+list fetches its rows in the same way. It then checks each row, and it keeps
+the rows that the check allows.
 
-**A conditional permission checked without an object is refused** with
-`object_required`. A check that has not seen the object cannot say a
-condition holds for it, so it fails closed. An unconditional entry answers
-the primitive exactly as it does without conditions.
+**A conditional permission that is checked without an object is refused** with
+`object_required`. A check that has not received the object cannot state that a
+condition is true for it. The check therefore fails closed, and denies the
+request. For an unconditional entry, the primitive gives the same answer as it
+does when conditions do not exist.
 
-#### The route step is a guard, declared on the route
+#### The Route Step Is a Guard, Declared on the Route
 
-**A route declares its permission on the route, and the platform module's
-guard checks it**. The route names one permission, any of several, or all of
-several. The guard runs after authentication, on every route that declares
-one. A product writes no route step of its own. A check written by hand in
-each handler picks its own scope and its own refusal, and no corpus judges
-it.
+If each handler contained its own check, written by hand, each one would choose
+its own scope and its own refusal. No test cases would judge it. **A route
+therefore declares its permission on the route, and the guard of the platform
+module checks it**. The route names one permission, any one of several, or all
+of several. The guard runs after authentication, on every route that declares a
+permission. A product writes no route step of its own.
 
-**The guard decides at the active grant's scope, and it takes no scope
-option** (RB10). A route that names a scope decides it in the handler, under
-RB5's containment. That scope is a narrower one from the path, a row's own
-tenant, or `global` for a route over everything. That decision is the object
-step, not the guard's. A scope option on the guard lets a declaration widen
-what the session holds.
+**The guard decides at the scope of the active grant, and it has no scope
+option** (RB10). A scope option on the guard would let a declaration widen what
+the session holds. When a route names a scope, the handler makes that decision,
+under the containment of RB5. That scope is one of these:
 
-**The guard hands its decision to the handler**. The handler does not make
-the route step again. For an unconditional entry that decision is the whole
-answer. For a conditional entry the handler makes the object check of step 2,
-on the object it fetched.
+- A narrower scope from the path.
+- The tenant of the row itself.
+- `global`, for a route that covers everything.
 
-**A refusal has one answer in every binding**. The guard answers `403`
-problem+json with the type `forbidden` ([`050-http.md`](050-http.md) HA3).
-The body says the request was refused, and it names no permission, role or
-denial (RB8). Before it answers, the guard records one refusal event under
-the permission that refused it. When it cannot record that event, it answers
-`500` with the type `audit-failed` ([`080-audit.md`](080-audit.md) AE3,
-AE8).
+That decision belongs to the object step, and not to the guard.
 
-The same case gets the same status, headers, body and event from every
-binding. [`guard.json`](../contracts/rbac/guard.json) states each case, and
-each binding's suite runs every case by its id.
+**The guard passes its decision to the handler**. The handler does not repeat
+the route step. For an unconditional entry, that decision is the whole answer.
+For a conditional entry, the handler makes the object check of step 2 on the
+object that it fetched.
 
-**A product can change a refusal's answer, through one hook**. Every binding
-has the hook and documents it beside the guard. The hook receives the request
-and the decision. It returns an answer, or it returns nothing and the guard's
-own answer stands. An answer is a status from `400` to `599`, with the type,
-title and detail of its problem. The guard writes that answer under its own
-headers and request id, so a product can answer `404` to hide that a record
-exists.
+**A refusal has one answer in every binding**. A *binding* is the part of a
+platform module that connects the guard to one web framework. The guard answers
+`403` with a problem+json body of the type `forbidden`
+([`050-http.md`](050-http.md) HA3). The body states that the request was
+refused, and it names no permission, role or denial (RB8). Before it answers,
+the guard records one refusal event under the permission that refused the
+request. When it cannot record that event, it answers `500` with the type
+`audit-failed` ([`080-audit.md`](080-audit.md) AE3, AE8).
+
+Every binding gives the same case the same status, headers, body and event.
+[`guard.json`](../contracts/rbac/guard.json) states each case, and the test
+suite of each binding runs every case by its id.
+
+**A product can change the answer to a refusal, through one hook**. A *hook* is
+a function that the product supplies and the guard calls. Every binding has the
+hook and documents it beside the guard. The hook receives the request and the
+decision. It returns an answer, or it returns nothing and the guard's own
+answer is sent.
+
+An answer is a status from `400` to `599`, with the type, title and detail of
+its problem. The guard writes that answer under its own headers and request id.
+A product can, for example, answer `404` to hide the fact that a record exists.
 
 The hook changes the answer and nothing else:
 
 - **The request stays refused**. The handler does not run.
-- **The event is already recorded**, with the denial it was refused for,
-  whatever status the hook returns.
-- **A refusal the guard could not record is never handed to the hook**. Its
-  answer stays `500` `audit-failed`.
-- **The answer names no permission, role or denial** (RB8). The decision is
-  handed over for the log.
+- **The event is already recorded**, with the denial for which the request was
+  refused, whatever status the hook returns.
+- **A refusal that the guard could not record is never passed to the hook**.
+  Its answer stays `500` `audit-failed`.
+- **The answer names no permission, role or denial** (RB8). The hook receives
+  the decision so that it can be logged.
 
-A hook that fails answers `500` with the type `internal-error`. The refusal it
-was handed stays recorded.
+When a hook fails, the answer is `500` with the type `internal-error`. The
+refusal that the hook received stays recorded.
 
-**A requirement that can never be right fails before a request meets it**. Two
-are: a permission the set does not declare, and a requirement that names no
-permission. A binding that can refuse one at build time or at start-up does,
-and its test for that corpus case proves the refusal there. In every binding,
-the coverage function below also names the route.
+**A requirement that can never be right fails before a request reaches it**.
+Here, a *requirement* is what a route declares to the guard. Two requirements
+can never be right: a permission that the set does not declare, and a
+requirement that names no permission. When a binding can refuse one of these at
+build time or at start-up, it does so. The binding's test for that case then
+proves the refusal at that point. In every binding, the coverage function that
+is described below also names the route.
 
-A guard that still meets an undeclared permission answers `500` with the type
-`internal-error`. It records no refusal and asks no hook. That is a defect,
-and RB1 makes it an error, never a denial. A guard that still meets an empty
-requirement refuses the request (RB7).
+If a guard still receives an undeclared permission, it answers `500` with the
+type `internal-error`. It records no refusal and does not call the hook. This
+situation is a defect, and RB1 makes it an error, and never a denial. If a
+guard still receives an empty requirement, it refuses the request (RB7).
 
-**Each binding exports a coverage function, and a product's suite calls
-it**. The function names every authenticated route that declares no
-permission. A requirement that names no permission declares none, and the
-guard refuses every request to it (RB7). The function leaves out the routes
-the module mounts itself: `/me`, `/me/grants` and `/me/active`
-([`060-auth.md`](060-auth.md) AU6, AU8). It also leaves out an allow-list the
-product passes, and each entry on that list carries its reason.
+**Each binding exports a coverage function, and the product's test suite calls
+it**. The function names every authenticated route that declares no permission.
+A requirement that names no permission counts as no declaration, and the guard
+refuses every request to that route (RB7). The function omits two groups of
+routes:
 
-The corpus judges a guard that runs. A route with no guard is a route the
-corpus never sees, and the coverage function is what names it. The reason on
-each allow-list entry puts the exception in front of a reviewer.
+- The routes that the module mounts itself: `/me`, `/me/grants` and
+  `/me/active` ([`060-auth.md`](060-auth.md) AU6, AU8).
+- The routes on an allow-list that the product passes to it. Each entry on that
+  list carries its reason.
 
-#### `constraint` is a query optimization and nothing else
+The conformance test cases judge a guard that runs. They never see a route that
+has no guard, and the coverage function is what names such a route. The reason
+on each entry of the allow-list shows the exception to a reviewer.
 
-A list that pages or counts has one problem the object check does not solve.
-Checking rows after fetching them leaves short pages and wrong totals. So
-`constraint(subject, permission, scope, now)` returns the same conditions as
-a predicate a store can apply in the query. Its answer is unconditional, an
-OR-of-ANDs over declared properties, or deny.
+#### `constraint` Is a Query Optimization and Nothing Else
 
-**The predicate is an optimization, never a rule**. The permission check is
-correct without it, on one object and on a list. A list that applies it still
-checks each row it returns, and the predicate only fills the page and makes
-the count true. It agrees with the object check on every row, and the corpus
-holds the two equal. It is never a second rule, and it never widens a filter
-the caller supplied.
+A list that is divided into pages or counted has one problem that the object
+check does not solve. When rows are checked after they are fetched, some pages
+are too short and the totals are wrong. The operation `constraint(subject,
+permission, scope, now)` therefore returns the same conditions as a predicate
+that a store can apply in the query. Its answer is unconditional, an OR-of-ANDs
+over declared properties, or deny.
 
-#### The client is told the conditions
+**The predicate is an optimization, and never a rule**. The permission check is
+correct without it, on one object and on a list. A list that applies the
+predicate still checks each row that it returns. The predicate only fills the
+page and makes the count correct. It agrees with the object check on every row,
+and the conformance test cases verify that agreement. It is never a second
+rule, and it never widens a filter that the caller supplied.
+
+#### The Client Is Told the Conditions
 
 `permissionsFor` and the `/me` document of [`060-auth.md`](060-auth.md) AU6
-report the conditions beside the flat list. The list itself is unchanged, and
-it still names every permission held in any form. A client then never draws an
-action the server will refuse. The conditions are advisory like the list:
+report the conditions beside the flat list of permissions. The list itself does
+not change, and it still names every permission that the role holds in any
+form. With the conditions, a client never shows an action that the server will
+refuse. The conditions are advisory, as the list is:
 
 ```json
 {
@@ -725,79 +858,88 @@ action the server will refuse. The conditions are advisory like the list:
 }
 ```
 
-#### The tenant stays a scope
+#### The Tenant Stays a Scope
 
-The tenant comes from the session (RB10). Conditions narrow inside it and
-never widen it. An object in another tenant is refused with
-`scope_not_contained`, whatever its conditions say. A list's own tenant
-filter is unchanged by this rule.
+The tenant comes from the session (RB10). Conditions narrow what is allowed
+inside the tenant, and they never widen it. An object in another tenant is
+refused with `scope_not_contained`, whatever its conditions state. This rule
+does not change the tenant filter that a list already has.
 
-## The artifacts
+## The Artifacts
 
-Per PC3, under [`contracts/rbac/`](../contracts/rbac/):
+PC3 requires files for each contract. The files for this one are in
+[`contracts/rbac/`](../contracts/rbac/):
 
-- **`model.schema.json`**: permission, role, condition, grant and scope
-  shapes.
-- **`decisions.json`**: a set of grants, declared conditions, objects and a
-  fixed `now`, then a list of checks. Each check names the grant it is made
-  in and the decision it expects. One corpus judges every implementation,
+- **`model.schema.json`**: the schemas for a permission, a role, a condition, a
+  grant and a scope.
+- **`decisions.json`**: the conformance test cases for decisions. It contains a
+  set of grants, the declared conditions, objects and a fixed `now`, followed
+  by a list of checks. Each check names the grant in which it is made and the
+  decision that it expects. One set of test cases judges every implementation,
   which is why RB7 requires a pure function.
-- **`guard.json`**: the route guard's corpus (RB11). Each case names a
-  requirement, a session and a recorder that works or fails. It then states
-  the answer every binding gives. That answer is the decision the handler
-  receives, or the status, headers, problem and audit event of the refusal.
-- **`guard.schema.json`**: the shape of `guard.json`, which the contract
-  check holds the file to.
+- **`guard.json`**: the conformance test cases for the route guard (RB11). Each
+  case names a requirement, a session, and a recorder that works or fails. It
+  then states the answer that every binding gives. That answer is the decision
+  that the handler receives, or the status, headers, problem and audit event of
+  the refusal.
+- **`guard.schema.json`**: the schema of `guard.json`. The contract check
+  validates the file against it.
 
 ## Decisions
 
-- **A subject's permissions as the union of every grant that applies**. The
-  union spares a person the choice of a capacity, and it is what an additive
-  model computes. It loses the two properties RB6 rests on. No single grant
-  authorizes an act, so the decision of RB8 cannot name one and an audit row
-  cannot state the capacity. It also puts an auditor's read and an
-  administrator's write in one request, which is the combination a separation
-  of duties exists to prevent.
-- **A shared resource's membership as a scope, with a grant per membership**.
-  A group, a shared list or a document with collaborators fits RB5's `type:id`
-  shape, and containment would run over it. It also gives a person one grant
-  per group they belong to. RB6 makes a session act in one grant at a time,
-  so the person picks a capacity to see their own groups. Membership is an
-  access list on the row, checked as RB10's ownership case after the
-  permission (RB10).
-- **`checkAll([])` as vacuous truth**. It is what the loop computes and what
-  a language's `every` returns. It is also a guard that passes whatever it is
-  put in front of. The call site that wrote it forgot to name a permission.
-  Both operations refuse the empty list with a reason the caller can read
-  (RB7).
-- **Ownership as a grant scope**. A grant per person's set of records would
-  make ownership a scope. RB6 gives a session one grant, so a setter scoped to
-  their own records would lose sight of everything else. RB10 already places
-  ownership on the row, and RB11 decides it there.
-- **A permission that waives another's restriction**, such as
-  `lead.act_any`. A permission never grants or widens another (RB6), and this
-  one would exist only to do that.
-- **An expression language**, such as CEL or OPA. A role is read at a glance
-  or it is not reviewed. A closed operator set with OR-of-ANDs covers
-  ownership, assignment, membership and time windows that differ by role
+- **The permissions of a subject as the union of every grant that applies**.
+  With a union, a person does not have to choose a capacity, and an additive
+  model computes exactly that. However, it loses two properties on which RB6
+  depends. First, no single grant authorizes an action, so the decision of RB8
+  cannot name one, and an audit row cannot state the capacity. Second, one
+  request can combine an auditor's read with an administrator's write. A
+  separation of duties exists to prevent that combination.
+- **The membership of a shared resource as a scope, with one grant for each
+  membership**. A group, a shared list or a document with collaborators fits
+  the `type:id` form of RB5, and containment would work on it. However, a
+  person would then have one grant for each group to which they belong. RB6
+  makes a session act in one grant at a time, so the person would have to
+  choose a capacity to see their own groups. Membership is an access list on
+  the row. It is checked after the permission, as the ownership case of RB10 is
+  (RB10).
+- **`checkAll([])` as true, because an empty list contains no permission that
+  fails**. This is what the loop computes, and what `every` returns in a
+  programming language. It is also a guard that allows every request. The
+  author of the call site forgot to name a permission. Both operations refuse
+  the empty list, with a reason that the caller can read (RB7).
+- **Ownership as the scope of a grant**. If each person had a grant for their
+  own set of records, ownership would be a scope. RB6 gives a session one
+  grant, so a setter with a grant for their own records could no longer see
+  anything else. RB10 already places ownership on the row, and RB11 decides it
+  there.
+- **A permission that removes the restriction of another permission**, such as
+  `lead.act_any`. A permission never grants or widens another permission (RB6),
+  and this one would exist only to do that.
+- **An expression language**, such as CEL or OPA. If a reviewer cannot read a
+  role quickly, nobody reviews it. A closed set of operators with OR-of-ANDs
+  covers ownership, assignment, membership and time windows that differ by role
   (RB11).
-- **NOT in a condition group**. RB6 has no negative grants, and a negated
+- **NOT in a group of conditions**. RB6 has no negative grants, and a negated
   condition is a negative grant inside a role.
-- **A scope option on the route guard**. It would let a route check a scope
-  from its path in one declaration. It is also a scope the request chose, on
-  the one step every route runs, and nothing stops it being wider than the
-  session's. A route that names a scope decides it in the handler, under RB5's
-  containment (RB11).
-- **A refusal hook that writes the response itself**. It gives the product the
-  whole response, and each language then fails its own way. A hook that only
-  logs and writes nothing sends an empty `200` in Go, and leaves the request
-  open in Express. A hook that returns its answer cannot do either (RB11).
-- **A `403` for a guard wired with an undeclared permission**. It keeps the
-  request refused. It also looks exactly like a correct refusal, so the wiring
-  fault hides, and the event names an action that is not a permission. The
-  guard answers it as an error (RB1, RB11).
-- **Every list filtered in the query, as the rule**. A query predicate is data
-  retrieval, and access control is the object check alone. The object check
-  is correct without any predicate, and most lists are bounded and check each
-  row. `constraint` is an optional optimization for the lists that page or
-  count, and it agrees with the object check (RB11).
+- **A scope option on the route guard**. With this option, a route could check
+  a scope from its path in one declaration. However, the request chose that
+  scope, and the guard is the one step that every route runs. Nothing would
+  prevent the scope from being wider than the scope of the session. When a
+  route names a scope, the handler decides it, under the containment of RB5
+  (RB11).
+- **A refusal hook that writes the response itself**. The product would then
+  control the whole response, and each language would fail in its own way. For
+  example, a hook that only logs and writes nothing sends an empty `200` in Go,
+  and it leaves the request open in Express. A hook that returns its answer
+  cannot cause either failure (RB11).
+- **A `403` when a guard is configured with an undeclared permission**. The
+  request stays refused. However, the answer looks exactly like a correct
+  refusal, so the configuration fault is hidden. The event would also name an
+  action that is not a permission. The guard therefore answers with an error
+  (RB1, RB11).
+- **A rule that every list is filtered in the query**. A query predicate is
+  data retrieval, and access control is the object check alone. The object
+  check is correct without any predicate, and most lists are limited in size
+  and check each row. `constraint` is an optional optimization for the lists
+  that are divided into pages or counted, and it agrees with the object check
+  (RB11).

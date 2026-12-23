@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """An override is declared the pnpm way, and it says why it exists.
 
-CI_STANDARD "Dependency overrides — the lever over code you do not own".
+CI_STANDARD "Dependency Overrides: Control Over Code That You Do Not Own".
 
 An override rewrites what a TRANSITIVE dependency resolves to: a package
 nobody here declared, arriving through somebody else's tree. It is the only
@@ -198,8 +198,8 @@ def main() -> int:
             f"\nFAIL: {total} finding(s) in {len(units)} Node unit(s). An "
             "override is the one place a version is decided by somebody else, "
             "so it is declared the pnpm way and it says why it exists. See "
-            "CI_STANDARD 'Dependency overrides — the lever over code you do "
-            "not own'."
+            "CI_STANDARD 'Dependency Overrides: Control Over Code That You "
+            "Do Not Own'."
         )
         return 1
 

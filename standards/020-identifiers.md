@@ -1,6 +1,6 @@
-# Identifiers and primitive representations
+# Identifiers and Primitive Representations
 
-## Why this exists
+## Why This Exists
 
 Most products represent identifiers, points in time and amounts of money.
 Without a standard, each product chooses its own formats, and three defects
@@ -19,377 +19,440 @@ standards refer to its definitions. The formats apply wherever a value leaves a
 service, such as in a URL, an API payload, a log entry or an event. Within a
 service, the code can use the native types of its language.
 
-## The rules
+## The Rules
 
-### IP1. Internal keys never leave the service
+### IP1. Internal Keys Never Leave the Service
 
 Kind: **requirement**
 
-A database's integer primary and foreign keys are an implementation detail
-of storage. They do not appear in URLs, API payloads, events, logs, or
-anything else that leaves the service.
+A database usually identifies its rows with integer primary keys and foreign
+keys. These integers are an implementation detail of storage. They do not
+appear in URLs, API payloads, events, logs, or anything else that leaves the
+service.
 
-A row that is addressable from outside the service carries a **separate,
-opaque public identifier**. That identifier is generated at creation,
-unique, immutable for the life of the row, and stored beside the internal
-key. The internal key joins; the public id addresses.
+A row that can be addressed from outside the service has a **separate, opaque
+public identifier**. *Opaque* means that the identifier has no meaning that a
+reader can extract. The service generates the public id when it creates the
+row, and stores it beside the internal key. The public id is unique, and it
+never changes during the life of the row. The internal key joins tables, and
+the public id addresses the row from outside.
 
-The first rule: **never expose the sequence**. An enumerable id is a
-resource-enumeration vulnerability and a business-metrics leak, such as
-order volume readable from an invoice number. The second: **pick the public
-format deliberately** (IP2). Exposing a UUID column that is also the primary
-key fixes the first rule to the letter and loses the point. The public id
-must be swappable without a schema migration rippling through every foreign
-key.
+Two rules follow from this separation:
+
+- **Never expose the sequence.** If ids are consecutive numbers, a caller can
+  request each number in turn. The caller then discovers rows that it was not
+  told about. This is a resource-enumeration vulnerability. The numbers also
+  disclose business metrics. For example, an invoice number can reveal the
+  order volume.
+- **Choose the public format deliberately** (IP2). A product could make a UUID
+  column the primary key and expose that column. The sequence is then no longer
+  exposed, but the public id is still tied to storage. It must be possible to
+  replace the public id without a schema migration that changes every foreign
+  key.
 
 **The public id is never the primary key and never the target of a foreign
 key.** Joins use the internal key. A public id is also never a credential. It
-names a row, and authorization decides whether the caller can touch that row.
+names a row, and authorization decides whether the caller can access that row.
 
-**At every boundary, `id` is the public id.** A boundary is a
-JSON or event member, a URL parameter or a log field. It is also an API type,
-a domain type, or a parameter outside the storage layer. A name that crosses one is
-either `id` (`ID` in Go, `$id` in PHP) or `<entity>_id`, a reference to
-another entity. It holds a public id of IP2 part A. Where the field is
-declared as one, it holds a display handle of IP2 part B. It never holds an
-internal key.
+**At every boundary, `id` is the public id.** A boundary is a JSON or event
+member, a URL parameter or a log field. It is also an API type, a domain type,
+or a parameter outside the storage layer. A name that crosses a boundary has
+one of two forms. It is `id` (`ID` in Go, `$id` in PHP), or it is
+`<entity>_id`, which is a reference to another entity. The value is a public id
+of IP2 part A, or a display handle of IP2 part B where the field is declared as
+one. The value is never an internal key.
 
 Inside the database and the storage layer, the internal key keeps its
-conventional name, `id`, and integer references are `<entity>_id`. The public
-id column is `public_id`. The storage layer maps between the two. The integer
-never surfaces under the name `id`. Column types are SD7 of
+conventional name, `id`. Integer references are named `<entity>_id`, and the
+public id column is named `public_id`. The storage layer translates between the
+internal names and the public names. The integer never appears outside that
+layer under the name `id`. The column types are stated in SD7 of
 [`025-structured-data.md`](025-structured-data.md).
 
-### IP2. The public id format table
+### IP2. The Public Id Format Table
 
 Kind: **convention**
 
-What the id is for decides which format it takes, not what the first library
-to hand generated. There are three cases. Part A is the id that addresses a
-row. Part B is a display handle, a special case of public identifier that a
-person is meant to read. Part C is an issued credential, which is not an
-identifier at all.
+The purpose of an id decides its format. The format is not whatever the first
+available library happens to generate. This rule covers three cases:
 
-#### Part A. Row public ids
+- **Part A** is the id that addresses a row.
+- **Part B** is a display handle. It is a special case of a public identifier,
+  and a person is meant to read it.
+- **Part C** is an issued credential, which is not an identifier at all.
+
+#### Part A. Row Public Ids
 
 A row public id addresses a row in a URL, a payload, an event or a grant scope.
+A *grant scope* is the part of the product in which a grant of a role applies,
+such as one tenant (070 RB5).
 
 | Format | Use when | Profile |
 |---|---|---|
-| **UUIDv7** | The default. Any row addressed from outside, and every table that grows at volume. | RFC 9562. Wire form: lowercase, canonical hyphenated, e.g. `01923e8a-7f4e-7cc3-9a2b-3f8d2c1b0a99`. A native `uuid` column. The application mints it until the pinned engine generates it natively. |
-| **UUIDv4** | A row whose creation time or creation order is itself sensitive: an account, an invitation, a record whose rate of creation is private. | RFC 9562, random, lowercase canonical hyphenated. Postgres generates it with `gen_random_uuid()`. A native `uuid` column. |
-| **nanoid** | Only an id a person types or reads aloud, where 36 characters is hostile. Never a high-volume table. | Alphabet `A-Za-z0-9_-` (the nanoid default), length ≥ 12, CSPRNG-generated, unique index plus insert-retry on collision. Stored under a binary collation. The generator also retries when its output has the shape of a display handle (`<prefix>_` then base62), so a row public id is never mistaken for one. |
+| **UUIDv7** | This is the default. Use it for any row that is addressed from outside, and for every table that grows to a high volume. | RFC 9562. The wire form is lowercase, canonical and hyphenated, for example `01923e8a-7f4e-7cc3-9a2b-3f8d2c1b0a99`. The column has the native `uuid` type. The application generates the value until the pinned engine generates it natively. |
+| **UUIDv4** | Use it for a row whose creation time or creation order is itself sensitive. Examples are an account, an invitation, and a record whose rate of creation is private. | RFC 9562, random, lowercase, canonical and hyphenated. Postgres generates it with `gen_random_uuid()`. The column has the native `uuid` type. |
+| **nanoid** | Use it only for an id that a person types or reads aloud, where 36 characters are too many. Never use it for a high-volume table. | The alphabet is `A-Za-z0-9_-` (the nanoid default) and the length is ≥ 12. A cryptographically secure random number generator (CSPRNG) generates it. The column has a unique index, and the insert is retried on a collision. It is stored under a binary collation, which compares exact bytes. The generator also retries when its output has the shape of a display handle (`<prefix>_` then base62). A row public id is then never mistaken for a display handle. |
 
-Why UUIDv7 and not a random id by default: `public_id` is how every request
-finds its row. It therefore carries a unique index that every insert writes to. A
-random value lands on a random leaf of that index, which splits pages,
-widens the index and keeps all of it hot. A UUIDv7 lands at the right edge, so
-recent rows stay cached and the index stays compact. Both engines recommend an
-ordered UUID for exactly this reason.
+**UUIDv7 is the default, and a random id is not.** Every request finds its row
+through `public_id`. The column therefore has a unique index, and every insert
+writes to that index. A random value is inserted at a random leaf of the index.
+Such inserts split index pages, make the index larger, and require the database
+to keep the whole index in memory.
 
-What a UUIDv7 costs is that its first 48 bits are its creation time, and
-anyone holding the id can read them. For most rows that is nothing. Where the
-creation instant or the creation rate is itself private, the row takes a
-UUIDv4. The index cost then falls on a table that stays modest.
+A UUIDv7 starts with a time value, so each new value is inserted at the right
+edge of the index. Recent rows stay cached, and the index stays compact. Both
+of the engines that [`025-structured-data.md`](025-structured-data.md) admits,
+Postgres and MySQL, recommend an ordered UUID for exactly this reason.
 
-Why nanoid and not a truncated UUID: the use case is a short handle. A
-truncated UUID is a nonstandard format wearing a standard's name, the worst
-of both. At ≥ 12 characters over a 64-symbol alphabet (~71 bits) with a
-unique index and insert-retry, collision is an engineering non-event. A nanoid is random
-and wider than 16 bytes, so it is the slowest of the three to index. A UUID
-with its hyphens removed fails the same way. It is neither a nanoid nor a UUID,
-and it is not admitted.
+UUIDv7 has one cost. Its first 48 bits are its creation time, and anyone who
+has the id can read them. For most rows, this disclosure does not matter. Where
+the creation instant or the creation rate is itself private, the row uses a
+UUIDv4. The index cost then applies to a table that stays at a modest size.
 
-Three formats are **not admitted**. ULID is a second answer to the question
-UUIDv7 answers, per PC2: a spec with libraries, where UUIDv7 is an RFC with
-native column types. Sequential integers as public ids are refused under
-IP1. UUIDv1/v3/v5 are refused: MAC leakage, name-derivation, and no use case
-here.
+**A short id is a nanoid, and not a truncated UUID.** The use case is a short
+handle. A truncated UUID is a nonstandard format that still has the name of a
+standard, so it has the disadvantages of both. A nanoid has at least 12
+characters from a 64-symbol alphabet, which gives about 71 bits of randomness.
+With a unique index and a retried insert, a collision is not a practical
+problem.
 
-A row public id carries no type. A prefix such as `lic_` on a location's
-address tells every caller what the id points at. It also invites any service
-that parses it to dispatch on the prefix (IP3). The type belongs in the route
-and in a field. An id is never derived from other data, such as an identity
-provider's subject. A derived id is as guessable as its source.
+A nanoid is random and wider than 16 bytes, so it is the slowest of the three
+formats to index. A UUID with its hyphens removed fails in the same way as a
+truncated UUID. It is neither a nanoid nor a UUID, and it is not admitted.
 
-The nanoid alphabet contains `_`, so a display handle is also a valid nanoid
-by shape, and a schema cannot tell the two apart. The rule is therefore kept
-at three points: the generator, the `CHECK` on a nanoid `public_id` column
-(SD7), and review.
+Three formats are **not admitted**:
 
-#### Part B. Display handles
+- **ULID.** ULID answers the same question as UUIDv7, and PC2 does not permit a
+  second answer. ULID is a specification with libraries. UUIDv7 is defined by
+  an RFC and has native column types.
+- **Sequential integers as public ids.** IP1 refuses them.
+- **UUIDv1, UUIDv3 and UUIDv5.** UUIDv1 discloses a MAC address, which is the
+  hardware address of the generating machine. UUIDv3 and UUIDv5 are derived
+  from a name. A row public id has no use case for any of them.
 
-A display handle is a special case of public identifier. It is a value
-shown to a person on purpose, for support, integration or connectivity. Nobody
-then reads a nanoid or a UUID out of a URL. Examples are the account id
-on a settings page and an integration's connection id. The id of an API key
-is another, as distinct from its secret (part C). The prefix tells the reader
-what kind of thing the value names.
+A row public id does not state its type. A prefix such as `lic_` on the address
+of a location tells every caller what kind of thing the id names. The prefix
+also encourages a service that parses the id to select its behaviour from the
+prefix, which IP3 does not permit. The type belongs in the route and in a
+field.
+
+An id is never derived from other data, such as the subject that an identity
+provider assigns. A derived id can be guessed as easily as its source.
+
+The nanoid alphabet contains `_`, so every display handle also has the shape of
+a valid nanoid. A schema cannot distinguish the two. The rule is therefore
+enforced at three points: the generator, the `CHECK` constraint on a nanoid
+`public_id` column (SD7), and review.
+
+#### Part B. Display Handles
+
+A display handle is a special case of a public identifier. It is a value that
+is deliberately shown to a person, for support, integration or connectivity.
+Without one, the person has to read a nanoid or a UUID out of a URL. Examples
+are the account id on a settings page, the connection id of an integration, and
+the id of an API key. The id of an API key is separate from its secret, which
+part C covers. The prefix tells the reader what kind of thing the value names.
 
 | Format | Profile |
 |---|---|
-| **Display handle** | `<prefix>_<body>`: prefix lowercase `[a-z][a-z0-9]{0,7}`, one underscore, body from the **base62 alphabet only** (`A-Za-z0-9`, no `_` or `-`), length ≥ 12, CSPRNG-generated. The first underscore therefore always delimits the prefix. One stable prefix per concept, recorded in the owning service's docs. |
+| **Display handle** | The form is `<prefix>_<body>`. The prefix is lowercase, `[a-z][a-z0-9]{0,7}`, and one underscore follows it. The body uses the **base62 alphabet only** (`A-Za-z0-9`, no `_` or `-`). Its length is ≥ 12, and a CSPRNG generates it. The first underscore therefore always marks the end of the prefix. Each concept has one stable prefix, which is recorded in the documentation of the owning service. |
 
-A display handle is **an attribute of the row, beside its row public id**. It
-has its own column, such as `accounts.account_ref`. The column is unique,
-indexed and immutable, and the handle is minted at creation. It is never the
-primary key, the row public id, or the target of a foreign key. It is never a
-URL path segment, a grant scope, an audit `target.id`, an event `subject` or a
-log field.
+A display handle is **an attribute of the row, stored beside its row public
+id**. It has its own column, such as `accounts.account_ref`. The column is
+unique, indexed and immutable, and the service generates the handle when it
+creates the row. The handle is never the primary key, the row public id, or the
+target of a foreign key. It is never a URL path segment, a grant scope, an
+audit `target.id`, an event `subject` or a log field.
 
-A person quotes the handle. A support or integration surface can resolve a row
-by it, and nothing else addresses a row by it. Quoting one proves nothing about
-the caller, so a surface that resolves by handle authenticates the caller
-another way.
+A person quotes the handle, for example to a support team. A support or
+integration surface can find a row by its handle, and nothing else addresses a
+row by it. A person who quotes a handle has not proved who they are. A surface
+that finds a row by handle therefore authenticates the caller in another way.
 
-#### Part C. Issued credentials
+#### Part C. Issued Credentials
 
-A credential a product issues to a caller, such as an API key, is neither a row
-public id nor a display handle. It is secret, and how it is stored, shown and
-revoked is not an identifier question. This standard covers only the
-identifier side.
+A product can issue a credential to a caller, such as an API key. That
+credential is neither a row public id nor a display handle. It is secret, and
+the way it is stored, shown and revoked is not a question about identifiers.
+This standard covers only the part that concerns identifiers.
 
-A credential can carry an issuer prefix, so a person or a secret scanner can
-tell which system it came from. The prefix is a label, and no service branches
-on it. A credential is never a row's public id and never a primary or foreign
-key. It never appears in a URL path, a grant scope or an audit `target.id`.
+A credential can have an issuer prefix, so that a person or a secret scanner
+can tell which system issued it. The prefix is a label, and no service selects
+its behaviour from it. A credential is never the public id of a row, and it is
+never a primary key or a foreign key. It never appears in a URL path, a grant
+scope or an audit `target.id`.
 
-### IP3. Ids are opaque
-
-Kind: **requirement**
-
-No consumer parses meaning out of an identifier. The timestamp inside a
-UUIDv7 is an index-locality property, not an API, and nothing reads it
-back. The prefix on a display handle is for the person reading a screen. A
-service that switches behaviour on it has turned an id into a type field, and
-type belongs in a field. The one act permitted on a foreign id is equality
-comparison, byte for byte. That is also why wire forms are pinned to one
-case: a consumer that case-folds ids has invented a second equality.
-
-### IP4. Timestamps are RFC 3339 UTC, and a date is not a timestamp
+### IP3. Ids Are Opaque
 
 Kind: **requirement**
 
-The rule is three stages, and the direction matters:
+An identifier can appear to contain useful information, such as a time or a
+type. No consumer parses meaning out of an identifier. Two examples show how
+the rule applies:
 
-1. **Accept liberally.** An API accepts any valid RFC 3339 instant as
-   input, offset forms included. A caller in Sydney sends `+11:00` and is
-   not wrong to.
-2. **Normalise before persistence.** The server converts to UTC at the
-   edge, truncating below the repository's pinned precision. What is
-   stored is always the normalised instant. Nothing downstream of the
-   edge ever sees an offset form.
-3. **Emit canonically.** Anything the service produces (responses, logs,
-   events) is **RFC 3339, UTC, `Z` suffix, at the repository's one pinned
-   fractional precision**: `2026-08-31T14:07:02.417Z`. Not a Unix integer,
-   which is unreadable in logs and ambiguous in unit. Not an offset form:
-   `+02:00` makes equal instants unequal strings, and string inequality is
-   how deduplication breaks.
+- **The timestamp inside a UUIDv7.** It exists so that new rows are inserted
+  close together in the index. It is not an API, and nothing reads it back.
+- **The prefix on a display handle.** It is for the person who reads a screen.
+  A service that changes its behaviour because of the prefix has turned the id
+  into a type field. The type belongs in a field of its own.
 
-Precision is **three digits by default, and a one-way ratchet**. A
-repository with a real need for finer timekeeping pins six or nine digits
-instead, and says so in its own **Conventions** section. It applies that
-precision to everything it emits: never fewer than three, never mixed
-widths. One fixed width per emitter is what keeps string equality and
-instant equality the same test.
+One action is permitted on an id that another service issued: an equality
+comparison, byte for byte. This is also the reason that each wire form has
+exactly one letter case. A consumer that ignores the case of ids has created a
+second definition of equality.
 
-A clock produces every timestamp; nobody writes one by hand.
-
-**The server speaks base representations, and presentation is the UI's
-job**. Formatting an instant into a viewer's time zone, or a money value into
-`€1.999,00`, happens in the presentation layer against the canonical forms
-here. That half of the rule is [`090-web-client.md`](090-web-client.md) WC4's.
-A server that emits pre-localised values has baked one viewer's locale into
-every consumer and turned every other consumer's rendering into a parsing
-job.
-
-A **calendar date** (a birthdate, a due date, a holiday) is not an instant
-and does not get a time or a zone glued on. It is RFC 3339 `full-date`:
-`2026-08-31`. A birthdate stored as midnight-UTC is off by one for half
-the planet, permanently.
-
-Storage profile: MySQL columns are `DATETIME(3)` holding UTC, or
-`DATETIME(6)` where the repository pins six digits. They are never
-`TIMESTAMP`, whose 2038 ceiling and session-zone conversion are both traps.
-Calendar dates use `DATE`. Other engines state their profile in the
-[structured-data standard](025-structured-data.md) as they are admitted.
-
-### IP5. Money is integer minor units plus an explicit currency
+### IP4. Timestamps Are RFC 3339 UTC, and a Date Is Not a Timestamp
 
 Kind: **requirement**
 
-A monetary amount on the wire is two fields that travel together: an
-**integer count of minor units** and an **ISO 4217 uppercase currency
-code**. For example, `{"amount": 1999, "currency": "USD"}` is $19.99.
-`{"amount": 1999, "currency": "JPY"}` is ¥1999, because the minor-unit
-exponent is the currency's, not a universal 2. ISO 4217 says JPY has zero
-decimals. IEEE 754 floats are not admitted for money in any wire shape:
-`0.1 + 0.2` is the whole argument. An amount without a currency is not an
-amount, and a currency assumed from context is a defect waiting for the
-first non-USD tenant.
+The rule has three stages, and their direction matters:
 
-Sub-minor-unit precision (per-unit prices, FX rates) belongs to the standard
-of the capability that needs it; this rule forbids floats and implied
-currencies, not precision.
+1. **Accept liberally.** An API accepts any valid RFC 3339 instant as input,
+   including a form with a time zone offset. For example, a caller in Sydney
+   sends `+11:00`, and that input is correct.
+2. **Normalise before persistence.** The server converts the instant to UTC at
+   the edge, which is the point where the request enters the service. It
+   truncates the digits that are finer than the repository's pinned precision.
+   The stored value is always the normalised instant. Nothing after the edge
+   ever receives a form with an offset.
+3. **Emit canonically.** Everything that the service produces, such as a
+   response, a log line or an event, uses one form. That form is **RFC 3339,
+   UTC, with the `Z` suffix, at the repository's one pinned fractional
+   precision**. An example is `2026-08-31T14:07:02.417Z`.
 
-### IP6. A duration is an ISO 8601 duration
+Two other output forms are not permitted. A Unix integer is unreadable in logs,
+and its unit is ambiguous. A form with an offset, such as `+02:00`, makes two
+equal instants into two different strings. Deduplication that compares strings
+then fails.
+
+The precision is **three digits by default, and it can only increase**. A
+repository that needs finer timekeeping pins six or nine digits instead. It
+states this in its own **Conventions** section. It applies that precision to
+every value that it emits. The precision is never fewer than three digits, and
+widths are never mixed. When each emitter has one fixed width, two equal
+instants are always equal strings.
+
+A clock produces every timestamp. Nobody writes one by hand.
+
+**The server emits base representations, and presentation is the task of the
+user interface**. The presentation layer converts an instant to the viewer's
+time zone, or formats an amount of money as `€1.999,00`. It works from the
+canonical forms in this standard. That half of the rule belongs to
+[`090-web-client.md`](090-web-client.md) WC4. A server that emits localised
+values has fixed the locale of one viewer for every consumer. Every other
+consumer must then parse the localised text before it can display the value.
+
+A **calendar date**, such as a birthdate, a due date or a holiday, is not an
+instant. It is never given a time or a time zone. Its form is the RFC 3339
+`full-date`, for example `2026-08-31`. If a birthdate is stored as midnight in
+UTC, it is permanently wrong by one day for half of the world.
+
+The storage profile for MySQL is as follows. A timestamp column is
+`DATETIME(3)` and contains UTC, or `DATETIME(6)` where the repository pins six
+digits. A timestamp column is never `TIMESTAMP`, for two reasons. That type
+cannot represent dates after 2038, and it converts values through the time zone
+of the session. A calendar date uses `DATE`. The profile of each other engine
+is stated in the [structured-data standard](025-structured-data.md) when the
+engine is admitted.
+
+### IP5. Money Is Integer Minor Units Plus an Explicit Currency
+
+Kind: **requirement**
+
+A monetary amount on the wire consists of two fields that are always sent
+together. One is an **integer count of minor units**, and the other is an **ISO
+4217 uppercase currency code**. A *minor unit* is the smallest unit of a
+currency, such as the cent. For example, `{"amount": 1999, "currency": "USD"}`
+is $19.99.
+
+The number of decimal places belongs to the currency, and it is not always 2.
+ISO 4217 states that JPY has zero decimals. `{"amount": 1999, "currency":
+"JPY"}` is therefore ¥1999.
+
+IEEE 754 floating-point numbers are not admitted for money in any wire format.
+The sum `0.1 + 0.2` shows the reason, because its floating-point result is not
+exactly 0.3. An amount without a currency is not an amount. If a service
+assumes the currency from the context, the assumption becomes a defect with the
+first tenant that does not use USD.
+
+Some values need a precision finer than one minor unit, such as a price per
+unit or a foreign exchange rate. The standard of the capability that needs such
+a value defines it. This rule forbids floating-point numbers and implied
+currencies. It does not forbid precision.
+
+### IP6. A Duration Is an ISO 8601 Duration
 
 Kind: **convention**
 
-A span of time on the wire is an **ISO 8601 duration string**:
-`PnYnMnWnDTnHnMnS`. For example, `P1D` is a day and `PT4H` is four hours.
-This covers every API field, event field, declaration and stored value that
-holds a span: a deadline, a grace period, an SLA, a retention window.
+A span of time on the wire is an **ISO 8601 duration string** in the form
+`PnYnMnWnDTnHnMnS`. For example, `P1D` is one day and `PT4H` is four hours. The
+rule covers every API field, event field, declaration and stored value that
+contains a span. Examples are a deadline, a grace period, a service level
+agreement (SLA) and a retention window.
 
-It is not a bare number of seconds or milliseconds with the unit in the
-field name. That is IP4's Unix-integer problem again. The unit lives outside the
-value, and the first consumer that reads it wrongly is off by a factor of a
-thousand. The exception is a **measurement**, such as a latency the
-server observed. A `duration_ms` count is a sample, not a setting, and a
-number is its honest type.
+A span is not a bare number of seconds or milliseconds with the unit in the
+name of the field. That form has the same problem as the Unix integer in IP4.
+The unit is stored outside the value. A consumer that assumes the wrong unit is
+then wrong by a factor of a thousand.
 
-The direction is IP4's:
+The exception is a **measurement**, such as a latency that the server observed.
+A `duration_ms` count is a sample and not a setting, so a number is the correct
+type for it.
 
-1. **Accept liberally.** An API accepts any valid ISO 8601 duration,
-   including weeks and a fraction on the lowest-order component.
-2. **Emit canonically.** Zero components are dropped, and a duration of
-   nothing is `PT0S`. A server never folds one unit into another on the
-   way out: `PT36H` stays `PT36H`.
+The direction is the same as in IP4:
 
-**Years and months are calendar units, not fixed lengths.** A month is 28
-to 31 days, and a year 365 or 366. They convert to each other, because a
-year is always twelve months, but never to days. A product that needs a
-fixed span refuses a calendar unit by name in its validation error.
+1. **Accept liberally.** An API accepts any valid ISO 8601 duration, including
+   weeks and a fraction on the lowest-order component.
+2. **Emit canonically.** The server omits each component that is zero, and it
+   writes a duration of nothing as `PT0S`. A server never converts one unit
+   into another in its output. For example, `PT36H` stays `PT36H`.
 
-How a person sees and enters a duration is the presentation layer's job,
-in [`090-web-client.md`](090-web-client.md) WC4.
+**Years and months are calendar units, not fixed lengths.** A month has 28 to
+31 days, and a year has 365 or 366. A year is always twelve months, so years
+and months convert to each other. They never convert to days. A product that
+needs a fixed span refuses a calendar unit, and its validation error names that
+unit.
 
-### IP7. An idempotency key is a UUID, and another form only where its situation demands one
+The presentation layer decides how a person sees and enters a duration, as
+[`090-web-client.md`](090-web-client.md) WC4 states.
+
+### IP7. An Idempotency Key Is a UUID, and Another Form Only Where Its Situation Demands One
 
 Kind: **convention**; a key no other caller can guess: **requirement**
 
-An idempotency key names one attempt at one request, so that a repeat of
-the attempt is recognised ([`050-http.md`](050-http.md) HA6). The client
-mints it. It is not the id of a row, and no part of IP2 fits it. A row
-public id addresses a row the server creates. A display handle is read by a
-person, and a credential is a secret.
+A client sometimes has to repeat a request because it did not receive the
+answer. An idempotency key names one attempt at one request, so that the server
+recognises a repeat of that attempt ([`050-http.md`](050-http.md) HA6). The
+client generates the key. The key is not the id of a row, and no part of IP2
+fits it. A row public id addresses a row that the server creates, a display
+handle is read by a person, and a credential is a secret.
 
-The HTTP field that carries the key is specified by
-`draft-ietf-httpapi-idempotency-key-header`, an Internet-Draft and not an
-RFC. PC2 takes the standard first, and no RFC exists. This rule therefore
-follows the draft where its shape is settled, and pins what it leaves open.
+The HTTP field that contains the key is specified by
+`draft-ietf-httpapi-idempotency-key-header`. That document is an Internet-Draft
+and not an RFC. PC2 requires a published standard first, and no RFC exists for
+this field. This rule therefore follows the draft where its form is settled,
+and it makes the choices that the draft leaves open.
 
-The draft recommends a UUID ([RFC 9562](https://www.rfc-editor.org/rfc/rfc9562))
-or a similar random value. It fixes no length, no alphabet and no expiry.
-Its security section asks each resource to publish a fixed key format and
-to check every key against it. This rule is that format.
+The draft recommends a UUID ([RFC
+9562](https://www.rfc-editor.org/rfc/rfc9562)) or a similar random value. It
+fixes no length, no alphabet and no expiry. Its security section asks each
+resource to publish a fixed key format and to check every key against that
+format. This rule is that format.
 
-#### The recommended form: a UUID
+#### The Recommended Form: A UUID
 
 | Format | Use when | Profile |
 |---|---|---|
-| **UUIDv4** | The default. Any client that holds the key until its retries end: a browser, a service, a job. | RFC 9562, random, lowercase canonical hyphenated. A browser mints it with `crypto.randomUUID()`. |
-| **UUIDv7** | A client whose generator already mints UUIDv7 for its own rows. Accepted, never required. | RFC 9562, lowercase canonical hyphenated. |
+| **UUIDv4** | This is the default. Use it for any client that keeps the key until its retries end, such as a browser, a service or a job. | RFC 9562, random, lowercase, canonical and hyphenated. A browser generates it with `crypto.randomUUID()`. |
+| **UUIDv7** | Use it for a client whose generator already creates UUIDv7 values for its own rows. It is accepted and never required. | RFC 9562, lowercase, canonical and hyphenated. |
 
-Why UUIDv4 is the default: every client mints it natively, a browser
-included, and a client is where the key is born (090 WC3). Its 122 random
-bits mean two clients that never coordinate do not collide. A collision
-becomes likely only near 2^61 keys. A guessed key is the draft's named
-attack: a caller that guesses another's key reads the cached response. A
-random key leaves nothing to guess.
+**UUIDv4 is the default because every client can generate it natively.** A
+browser can also do so. The client is where the key is created (090 WC3). A
+UUIDv4 has 122 random bits, so two clients that never coordinate do not produce
+the same key. A collision becomes likely only near 2^61 keys.
 
-Why the store's index does not move the default to UUIDv7: IP2 prefers
-UUIDv7 for a row because a growing table pays for random inserts. The
-idempotency store holds a key only for its stated window, so the table
-never grows past one window's requests. The random-insert cost falls on a
-bounded table. A browser would otherwise carry a generator of its own.
+A guessed key is an attack that the draft names. A caller that guesses the key
+of another caller reads the cached response. A random key contains nothing that
+an attacker can guess.
 
-Why UUIDv7 is accepted at all: its first 48 bits are its creation time. For
-a request key that is the request's own time, which the server already
-holds. The leak IP2 weighs costs nothing here. Its 74 random bits are
-enough inside one caller's scope (HA6). A service that mints UUIDv7 for its
-rows then needs no second generator.
+**The index of the key store does not change the default to UUIDv7.** For a
+row, IP2 prefers UUIDv7. The reason is that random inserts are expensive in a
+table that keeps growing. The idempotency store keeps a key only for its stated
+window. The table therefore never grows beyond the requests of one window, and
+the cost of random inserts is limited to a table of bounded size. If UUIDv7
+were the default, a browser would need a generator of its own.
 
-#### Alternatives, each for one situation
+**UUIDv7 is accepted because its disclosure costs nothing here.** Its first 48
+bits are its creation time. For a request key, that is the time of the request,
+which the server already knows. The disclosure that IP2 considers therefore
+does no harm in this case. Its 74 random bits are sufficient within the scope
+of one caller (HA6). A service that generates UUIDv7 values for its rows then
+does not need a second generator.
 
-A UUID minted at random fits every client that can keep it between
-attempts. Two situations break that assumption, and each has its form.
+#### Alternatives, Each for One Situation
+
+A randomly generated UUID suits every client that can keep it between attempts.
+Two situations do not meet that condition, and each has its own form.
 
 | Situation | Format | Why a random UUID does not fit |
 |---|---|---|
-| The caller keeps nothing between attempts and rebuilds the request from scratch, such as an agent's tool server retrying a call it lost the answer to. | **UUIDv5**, derived from the call: RFC 9562, name-based, lowercase canonical hyphenated. The namespace is a UUID the deriving component fixes. The name covers the caller's identity, the method, the route, the body and any attempt word the caller names. | A random key on the retry is a new key, so the work runs twice. The caller holds nothing but the call, so the key has to come from the call. |
-| The service is the client of a third party that defines its own key, such as a payment or notification provider ([`057-jobs.md`](057-jobs.md), [`058-notifications.md`](058-notifications.md), [`075-billing.md`](075-billing.md)). | **The provider's format.** A UUID or a row public id where the provider accepts one. Otherwise the provider's shape, minted as randomly as that shape allows or derived from the row's public id. | The provider's API decides what it accepts, and this catalog does not govern it. The rule binds what a service accepts, and what it sends to another Aurum Alpha service. |
+| The caller keeps nothing between attempts and rebuilds the request from the beginning. An example is an agent's tool server that retries a call after it lost the answer. | **UUIDv5**, derived from the call: RFC 9562, name-based, lowercase, canonical and hyphenated. The namespace is a UUID that the deriving component fixes. The name covers the caller's identity, the method, the route, the body and any attempt word that the caller names. | A random key on the retry is a new key, so the work is done twice. The caller has nothing except the call, so the key has to be derived from the call. |
+| The service is the client of a third party that defines its own key, such as a payment or notification provider ([`057-jobs.md`](057-jobs.md), [`058-notifications.md`](058-notifications.md), [`075-billing.md`](075-billing.md)). | **The provider's format.** Use a UUID or a row public id where the provider accepts one. Otherwise use the provider's form. Generate it as randomly as that form allows, or derive it from the row's public id. | The provider's API decides what it accepts, and this standard does not govern that API. The rule applies to what a service accepts, and to what it sends to another service that follows these standards. |
 
-A derived key carries the entropy of its name and no more. Anyone who can
-guess the caller, the route and the body can rebuild it. The draft's
-security section names that risk. Two things answer it. The name covers the
-caller's identity, and HA6 scopes the store to the caller. A peer that
-rebuilds another caller's key then sends a key of its own, and replays
-nothing.
+A derived key is only as difficult to guess as the name from which it is
+derived. Anyone who can guess the caller, the route and the body can rebuild
+the key. The security section of the draft names that risk. Two measures
+address it. The name covers the caller's identity, and HA6 keeps the stored
+keys of each caller separate. If another caller rebuilds the key, it sends the
+key as its own, and no stored response is replayed to it.
 
-IP2 refuses name-derivation for a row because a derived row id addresses
-someone else's row. A derived key addresses only its own caller's attempt,
-so the objection does not carry over. SHA-1's collision weakness does not
-reach it either. The only keys a UUIDv5 key competes with are its own
-caller's, so a forged collision harms only the forger.
+IP2 refuses a name-derived id for a row, because a derived row id addresses a
+row that belongs to somebody else. A derived key addresses only the attempts of
+its own caller, so that objection does not apply here. The collision weakness
+of SHA-1, the hash function of UUIDv5, does not matter here either. A UUIDv5
+key can collide only with other keys of the same caller, so a forged collision
+harms only the forger.
 
-A caller that means to repeat an identical request on purpose mints a new
-UUIDv4. A deriving caller adds a new attempt word to the name.
+A caller that intentionally repeats an identical request generates a new
+UUIDv4. A caller that derives its keys adds a new attempt word to the name.
 
-The formats are the whole limit. A key in an admitted form is admitted at
-its own length, and no other string is admitted at any length. The server
-checks the shape and never branches on which form a key takes (IP3).
+The admitted formats are the only limit. A key in an admitted form is admitted
+at the length of that form, and no other string is admitted at any length. The
+server checks the form of a key. It never changes its behaviour because of
+which form the key has (IP3).
 
-#### Never admitted
+#### Never Admitted
 
-- **A short token a person or a model types.** Either one picks a guessable
-  key, which is the draft's named attack.
-  A tool that takes a person's word folds it into a derived key's name
+- **A short token a person or a model types.** Either one chooses a key that
+  can be guessed. A guessed key is the attack that the draft names. When a tool
+  takes a word from a person, it includes the word in the name of a derived key
   instead.
-- **A composite key a resource defines, such as `tenant-4821:1007`.** The
-  draft shows the shape. It is predictable from the ids in it, and those ids
-  name rows, so the key reads as a type field (IP3).
-- **A counter, a sequence or a timestamp alone.** Each is guessable from the
-  last one seen.
-- **A value that carries a secret or personal data.** A key is logged and
-  stored in plain text for the window. An email address in a key is personal
-  data in every log line ([`082-data-subject-rights.md`](082-data-subject-rights.md)).
+- **A composite key a resource defines, such as `tenant-4821:1007`.** The draft
+  shows this form. The key can be predicted from the ids in it. Those ids name
+  rows, so the key acts as a type field (IP3).
+- **A counter, a sequence or a timestamp alone.** Each can be guessed from the
+  last value that somebody saw.
+- **A value that contains a secret or personal data.** A key is logged, and it
+  is stored in plain text for the window. An email address in a key is personal
+  data in every log line
+  ([`082-data-subject-rights.md`](082-data-subject-rights.md)).
 - **A display handle (part B).** A handle is an attribute of a row, and a
-  person quotes it. A key names an attempt, which no row holds and nobody
-  quotes. A prefix on a key is a type label, and a server that reads it
-  breaks IP3.
+  person quotes it. A key names an attempt, which no row contains and nobody
+  quotes. A prefix on a key states a type, and a server that reads it violates
+  IP3.
 - **A nanoid.** IP2 admits it only where a person types the id, and nobody
-  types a key. Its alphabet also accepts every display handle, so a check
-  for a nanoid admits the form refused above.
-- **UUIDv1 and UUIDv6.** Each carries the minting host's MAC address and its
-  clock.
-- **UUIDv3 and UUIDv8.** UUIDv3 does the job of UUIDv5 with MD5, and one
-  name-based form is enough. UUIDv8's layout is the vendor's, so no two
-  languages mint it alike.
-- **ULID.** PC2, as IP2 says.
-- **An uppercase or unhyphenated UUID.** The server compares keys byte for
-  byte (IP3), so a second spelling of one key is a second key.
+  types a key. Its alphabet also accepts every display handle. A check for a
+  nanoid would therefore admit the form that the item above refuses.
+- **UUIDv1 and UUIDv6.** Each contains the MAC address and the clock of the
+  machine that generated it.
+- **UUIDv3 and UUIDv8.** UUIDv3 does the same work as UUIDv5 with the MD5 hash
+  function, and one name-based form is sufficient. Each vendor defines its own
+  layout for UUIDv8, so no two languages generate it in the same way.
+- **ULID.** PC2 refuses it, as IP2 states.
+- **An uppercase or unhyphenated UUID.** The server compares keys byte for byte
+  (IP3), so a second spelling of one key is a second key.
 
-## The artifacts
+## The Artifacts
 
-Per PC3, the contract lives under
+As PC3 requires, the contract is stored under
 [`contracts/identifiers/`](../contracts/identifiers/):
 
-- **`primitives.schema.json`**: JSON Schema (2020-12) `$defs` for
-  `uuidv7`, `uuidv4`, `nanoid`, `prefixedHandle`, `publicId` (the row union),
-  `uuidv5`, `idempotencyKey`, `timestamp`, `timestampInput`, `date`,
-  `duration`, `money`, `currency`. `prefixedHandle` is the display handle of
-  part B. `idempotencyKey` is IP7's union of the forms a service accepts.
+- **`primitives.schema.json`** contains JSON Schema (2020-12) `$defs` for
+  `uuidv7`, `uuidv4`, `nanoid`, `prefixedHandle`, `publicId`, `uuidv5`,
+  `idempotencyKey`, `timestamp`, `timestampInput`, `date`, `duration`, `money`
+  and `currency`. `publicId` is the union of the row formats. `prefixedHandle`
+  is the display handle of part B. `idempotencyKey` is IP7's union of the forms
+  that a service accepts.
 
-  Every other contract's
-  schema references these by `$ref` rather than restating a pattern: one
-  source of truth per primitive, mechanically. The two timestamp defs carry
-  IP4's direction. Request-side schemas reference `timestampInput` (any
-  valid RFC 3339). Everything stored or emitted references `timestamp`
-  (canonical `Z`). A response schema referencing `timestampInput` has the
-  rule backwards.
-- **`corpus.json`**: the conformance corpus as data, in two parts.
-  `validity`: values that must be accepted or rejected against a named
-  `$def`. `canonical`: parse-then-emit cases, where an implementation reads
-  `input` and must emit exactly `emit`. An implementation in any language
-  passes the whole file or names the case it fails.
+  The schema of every other contract refers to these definitions by `$ref` and
+  does not repeat a pattern. The references themselves therefore keep exactly
+  one source for each primitive. The two timestamp definitions state the
+  direction of IP4. A schema for a request refers to `timestampInput`, which
+  accepts any valid RFC 3339 instant. A schema for anything stored or emitted
+  refers to `timestamp`, which is the canonical `Z` form. A response schema
+  that refers to `timestampInput` applies the rule in the wrong direction.
+- **`corpus.json`** contains the conformance test cases as data, in two parts.
+  The cases in `validity` are values that must be accepted or rejected against
+  a named `$def`. The cases in `canonical` test reading and then writing. An
+  implementation reads `input` and must emit exactly `emit`. An implementation
+  in any language passes the whole file, or it names the case that it fails.

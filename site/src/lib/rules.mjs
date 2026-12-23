@@ -63,7 +63,7 @@ function ruleState({ kind, rows, registers, ledgerPage, solutionsPage }) {
 }
 
 export function annotateRules({ model, base }) {
-  const ledgerPage = `${rootOf(base)}ledger/`;
+  const ledgerPage = `${rootOf(base)}enforcement/`;
   return (tree, file) => {
     const document = relative(repoRoot, file.path).split(sep).join("/");
     if (document !== "AGENTS.md" && !document.startsWith("standards/")) return;

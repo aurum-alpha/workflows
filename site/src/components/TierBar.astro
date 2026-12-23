@@ -15,4 +15,4 @@ const label = counts.map((c) => `${c.count} ${c.tier}`).join(", ");
       <span class={tierSegmentClass(c.tier)} style={`flex-grow: ${c.count}`}>{c.count}</span>
     ))}
   </div>
-) : <span class="muted">no ledger rows</span>}
+) : <span class="muted">no rows</span>}

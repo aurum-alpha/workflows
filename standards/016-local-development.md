@@ -312,9 +312,17 @@ called the *cache*, in `tools/.dx/`.
 1. When `tools/.dx/` is missing, it copies the scripts into that directory from
    `../workflows`. That is a checkout of this repository, beside the project's
    own checkout.
-2. It prepares the host.
+2. It checks what the stack needs. It prepares the host and confirms that
+   `docker compose` is available. When the project uses the devkit package that
+   LD9 describes, it also writes the configuration files in `dev/`.
 3. It runs `docker compose up --wait -d`.
 4. It prints the *banner*, which is a text that the project chooses.
+
+**`./dx reset` deletes the volumes of the project and starts the stack again.**
+It performs step 2 before it deletes anything. If a check fails, the command
+stops with an error, and the volumes are unchanged. In the opposite order, a
+missing prerequisite would leave the developer with no data and no stack. The
+checks do not build an image, so a build can still fail after the deletion.
 
 **`devtools.json` contains the settings that belong to one repository.** These
 are its contents:
@@ -342,7 +350,9 @@ the recorded hash. `sync` restores the scripts, and `update` restores `./dx`.
 
 **Some projects depend on private Go, npm or Composer packages.** The program
 `workflows/tools/private-module-host` configures the credentials for them on
-the host. `./dx host` runs that program from the checkout in `../workflows`.
+the host. `./dx host` runs that program from the checkout in `../workflows`,
+once for each host mode that `devtools.json` names. When it names none,
+`./dx host` does not need the program.
 
 **When a repository changes owner, it takes a copy of the cache with it.** The
 new owner can decide to stop using this repository. Without the checkout in
@@ -352,9 +362,13 @@ agent standard is copied into the repository at the same time. `./dx` is
 already in the tree.
 
 The commands that need only the copied scripts then continue to work. Examples
-are `./dx down`, `./dx logs` and `./dx ps`. `./dx up`, `./dx host` and `./dx
-reset` also need `private-module-host`, which is not in the cache. They stop
-with an error when the checkout in `../workflows` is missing.
+are `./dx down`, `./dx logs` and `./dx ps`. When `devtools.json` names no host
+mode, `./dx up`, `./dx host` and `./dx reset` also continue to work.
+
+When it names a host mode, these three commands need `private-module-host`,
+which is not in the cache. Without the checkout in `../workflows`, they stop
+with an error that names the mode and the missing program. `./dx reset` stops
+before it deletes a volume.
 
 **A missing environment file stops the whole stack.** A compose file can name
 an environment file that the repository does not contain. Compose then fails

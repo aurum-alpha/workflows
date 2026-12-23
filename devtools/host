@@ -1,18 +1,26 @@
 #!/bin/sh
-# Host prerequisites named by devtools.json. ./dx up runs this first.
+# Host prerequisites named by devtools.json. ./dx up and ./dx reset run this
+# first.
 set -eu
 if [ "${DX_INVOKED:-}" != 1 ]; then
   echo "run ./dx host" >&2
   exit 1
 fi
 
-ensure=$DX_WORKFLOWS/tools/private-module-host
-if [ -z "${DX_WORKFLOWS:-}" ] || [ ! -x "$ensure" ]; then
-  echo "error: ../workflows/tools/private-module-host is missing. Clone aurum-alpha/workflows next to this repository." >&2
-  exit 1
-fi
-
+# private-module-host is not in the cache, so only a product that names a host
+# mode needs the checkout it comes from.
 if [ -n "${DX_HOST_MODES:-}" ]; then
+  if [ -z "${DX_WORKFLOWS:-}" ]; then
+    echo "error: devtools.json names the host mode $DX_HOST_MODES, which needs ../workflows/tools/private-module-host." >&2
+    echo "../workflows is missing. Clone aurum-alpha/workflows next to this repository." >&2
+    exit 1
+  fi
+  ensure=$DX_WORKFLOWS/tools/private-module-host
+  if [ ! -x "$ensure" ]; then
+    echo "error: devtools.json names the host mode $DX_HOST_MODES, which needs $ensure." >&2
+    echo "That file is missing or not executable. Update the checkout in $DX_WORKFLOWS." >&2
+    exit 1
+  fi
   oldifs=$IFS
   IFS=,
   for mode in $DX_HOST_MODES; do

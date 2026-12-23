@@ -1,5 +1,7 @@
 #!/bin/sh
-# Destroy this project's volumes and bring the stack back.
+# Destroy this project's volumes and bring the stack back. The checks come
+# first, so a prerequisite that is missing never costs the volumes.
+# 016-local-development.md LD8.
 set -eu
 if [ "${DX_INVOKED:-}" != 1 ]; then
   echo "run ./dx reset" >&2
@@ -8,5 +10,6 @@ fi
 DX_LIB_SOURCE=1
 . "$DX_ROOT/tools/.dx/lib.sh"
 cd "$DX_ROOT"
+dx_prepare
 dx_compose down -v --remove-orphans
-exec "$DX_ROOT/tools/.dx/up"
+dx_start

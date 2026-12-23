@@ -9,16 +9,5 @@ fi
 DX_LIB_SOURCE=1
 . "$DX_ROOT/tools/.dx/lib.sh"
 cd "$DX_ROOT"
-"$DX_ROOT/tools/.dx/host"
-dx_need_docker
-dx_render_devkit
-if [ "${DX_COMPOSE_BAKE:-}" = 0 ]; then
-  export COMPOSE_BAKE=false
-fi
-build=
-if [ "${DX_COMPOSE_BUILD:-}" = 1 ]; then
-  build=--build
-fi
-# shellcheck disable=SC2086
-dx_compose up $build --wait -d "$@"
-printf '\n%s\n' "$DX_BANNER"
+dx_prepare
+dx_start "$@"

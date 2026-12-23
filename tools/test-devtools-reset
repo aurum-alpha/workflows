@@ -1,0 +1,146 @@
+#!/usr/bin/env bash
+# Tests that ./dx reset checks everything it needs before it deletes a volume,
+# and that ./dx up, host and reset need ../workflows only for a host mode
+# (devtools/host, devtools/reset, and dx_prepare in devtools/lib.sh). Each
+# scratch product holds a copied cache, as a repository does after it changes
+# owner. A stand-in docker on PATH records each call. HOME is a scratch
+# directory, because private-module-host writes to it. Needs sh, git and
+# python3; no Docker. 016-local-development.md LD8.
+set -euo pipefail
+
+root="$(cd "$(dirname "$0")/.." && pwd)"
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+
+fails=0
+pass() { echo "  ok  $1"; }
+fail() { echo "FAIL  $1"; fails=$((fails + 1)); }
+
+mkdir -p "$work/bin" "$work/home" "$work/alone" "$work/beside"
+cat >"$work/bin/docker" <<'STUB'
+#!/bin/sh
+printf '%s\n' "$*" >>"$STUB_LOG"
+case "$*" in
+  "compose version") [ -z "${STUB_NO_COMPOSE:-}" ] || exit 1 ;;
+esac
+exit 0
+STUB
+chmod +x "$work/bin/docker"
+ln -s "$root" "$work/beside/workflows"
+
+# product WHERE NAME DEVTOOLS_JSON: a scratch product under $work/WHERE.
+# "beside" has a workflows checkout next to it, and "alone" has none. The
+# cache is synced beside the checkout and copied from there.
+product() {
+  local dir="$work/$1/$2"
+  if [ ! -d "$work/beside/seed" ]; then
+    mkdir "$work/beside/seed"
+    cp "$root/dx" "$work/beside/seed/dx"
+    (cd "$work/beside/seed" && ./dx sync)
+  fi
+  cp -R "$work/beside/seed" "$dir"
+  printf '%s\n' "$3" >"$dir/devtools.json"
+  echo "$dir"
+}
+
+# dx DIR ARGS...: run ./dx there; output in $out, status in $rc, docker's
+# calls in $work/log.
+dx() {
+  local dir=$1; shift
+  : >"$work/log"
+  set +e
+  out=$(cd "$dir" && env -u NODE_AUTH_TOKEN HOME="$work/home" PATH="$work/bin:$PATH" \
+    STUB_LOG="$work/log" ./dx "$@" 2>&1)
+  rc=$?
+  set -e
+}
+
+report() { echo "rc=$rc out=$out docker=$(tr '\n' ';' <"$work/log")"; }
+
+down='compose down -v --remove-orphans'
+up='compose up --wait -d'
+
+# reset_ran: the volumes went, and the stack came back after them.
+reset_ran() {
+  [ "$rc" = 0 ] && [ "$(grep -xF -e "$down" -e "$up" "$work/log")" = "$down"$'\n'"$up" ] \
+    && grep -qx 'the banner' <<<"$out"
+}
+
+# kept_volumes: the command failed, and no compose call reached the stack.
+kept_volumes() { [ "$rc" != 0 ] && ! grep -Eq ' (down|up)( |$)' "$work/log"; }
+
+# No host mode, no ../workflows.
+p=$(product alone plain '{"banner":"the banner"}')
+
+dx "$p" host
+if [ "$rc" = 0 ] && [ -z "$out" ]; then pass "no host mode, no checkout: host succeeds"; else fail "no host mode, host: $(report)"; fi
+
+dx "$p" up
+if [ "$rc" = 0 ] && grep -qxF "$up" "$work/log" && grep -qx 'the banner' <<<"$out"; then
+  pass "no host mode, no checkout: up starts the stack"
+else fail "no host mode, up: $(report)"; fi
+
+dx "$p" reset
+if reset_ran; then pass "no host mode, no checkout: reset deletes the volumes and starts the stack"; else fail "no host mode, reset: $(report)"; fi
+
+# A host mode, no ../workflows.
+p=$(product alone modes '{"host":["go"],"banner":"the banner"}')
+for cmd in host up reset; do
+  dx "$p" "$cmd"
+  if kept_volumes && grep -q 'host mode go, which needs ../workflows/tools/private-module-host' <<<"$out" \
+    && grep -q 'Clone aurum-alpha/workflows' <<<"$out"; then
+    pass "a host mode, no checkout: $cmd says what is missing and touches nothing"
+  else fail "a host mode, $cmd: $(report)"; fi
+done
+
+# A checkout that lacks the program.
+mkdir -p "$work/partial/workflows/devtools"
+cp "$root/dx" "$work/partial/workflows/dx"
+git -C "$work/partial/workflows" init -q
+git -C "$work/partial/workflows" -c user.name=test -c user.email=test@example.com commit -q --allow-empty -m empty
+p=$(product partial modes '{"host":["go"],"banner":"the banner"}')
+dx "$p" reset
+if kept_volumes && grep -q 'workflows/tools/private-module-host\.$' <<<"$out" && grep -q 'missing or not executable' <<<"$out"; then
+  pass "a checkout without private-module-host: reset names the file and touches nothing"
+else fail "partial checkout, reset: $(report)"; fi
+
+# Every other prerequisite of the stack, checked before the volumes go.
+p=$(product beside npm '{"host":["npm"],"banner":"the banner"}')
+dx "$p" reset
+if kept_volumes && grep -q 'NODE_AUTH_TOKEN must be exported' <<<"$out"; then
+  pass "a host mode that fails: reset touches nothing"
+else fail "failing host mode, reset: $(report)"; fi
+
+p=$(product alone token '{"token":true,"banner":"the banner"}')
+dx "$p" reset
+if kept_volumes && grep -q 'NODE_AUTH_TOKEN is not exported' <<<"$out"; then
+  pass "no NODE_AUTH_TOKEN: reset touches nothing"
+else fail "no token, reset: $(report)"; fi
+
+p=$(product alone compose '{"banner":"the banner"}')
+STUB_NO_COMPOSE=1 dx "$p" reset
+if kept_volumes && grep -q 'docker compose is not available' <<<"$out"; then
+  pass "no docker compose: reset touches nothing"
+else fail "no compose, reset: $(report)"; fi
+
+p=$(product alone render '{"banner":"the banner"}')
+mkdir -p "$p/node_modules/.bin"
+printf '#!/bin/sh\necho "render failed" >&2\nexit 1\n' >"$p/node_modules/.bin/aurum-devkit"
+chmod +x "$p/node_modules/.bin/aurum-devkit"
+dx "$p" reset
+if kept_volumes && grep -q 'render failed' <<<"$out"; then
+  pass "a render of dev/ that fails: reset touches nothing"
+else fail "failing render, reset: $(report)"; fi
+
+# With the checkout and a host mode that succeeds, reset is what it was.
+printf '#!/bin/sh\n[ "$1 $2" = "env GOPRIVATE" ] && echo "github.com/aurum-alpha/*"\nexit 0\n' >"$work/bin/go"
+chmod +x "$work/bin/go"
+p=$(product beside go '{"host":["go"],"banner":"the banner"}')
+dx "$p" reset
+if reset_ran; then pass "a host mode and a checkout: reset deletes the volumes and starts the stack"; else fail "host mode, checkout, reset: $(report)"; fi
+
+if [ "$fails" -ne 0 ]; then
+  echo "$fails failed"
+  exit 1
+fi
+echo "all passed"

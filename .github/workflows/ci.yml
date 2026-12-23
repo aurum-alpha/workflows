@@ -180,6 +180,12 @@ jobs:
       - name: Test the dx toggles
         run: tools/test-devtools-toggles
 
+      # ./dx reset deletes a developer's volumes, and it runs on developers'
+      # machines, never in a caller's CI. That it checks first is held here,
+      # with and without a ../workflows checkout. 016 LD8.
+      - name: Test that dx reset checks before it deletes
+        run: tools/test-devtools-reset
+
       # The devkit's own pins are inside the record's intervals. Dependabot
       # bumps devkit/ here, and a bump past an image's max would ship in the
       # next package release and fail every product's ci-conformance when

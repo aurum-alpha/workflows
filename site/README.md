@@ -13,8 +13,9 @@ pnpm install --frozen-lockfile
 pnpm build
 ```
 
-The output is `site/dist/`, served under `/workflows/`. Set `SITE_BASE=/` to
-build for the root of a domain.
+The output is `site/dist/`, built for the root of
+`https://standards.aurumalpha.com`. Set `SITE_BASE=/workflows` to build for
+the GitHub Pages address instead.
 
 **The install needs a GitHub token.** The site takes its brand from the
 design system's package, which GitHub Packages serves only to the

@@ -86,7 +86,7 @@ case("a ledger row split by a pipe",
      lambda r: edit(r / "standards" / "999-enforcement.md", "| CI.1 | ", "| CI.1 | a | "),
      want_text="row CI.1 has 6 cells")
 case("a review-only row that marks nothing, from check-rule-kinds",
-     lambda r: edit(r / "standards" / "999-enforcement.md", "a pin file holds (proposed)", "a pin file holds"),
+     lambda r: edit(r / "standards" / "999-enforcement.md", "a pin file already states (proposed)", "a pin file already states"),
      want_text="K8 row 1 is review only")
 case("a roster row linking to no file",
      lambda r: edit(r / "standards" / "000-platform.md", "](060-auth.md) AU4", "](061-auth.md) AU4"),

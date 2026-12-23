@@ -41,7 +41,7 @@ const others = contract.files.filter((f) => !listed.has(f));
     const inCorpus = cases.filter((c) => c.corpus === corpus.path);
     return (
       <section id={fileAnchor(corpus.path)}>
-        <h2>Corpus <code>{corpus.path.split("/").pop()}</code></h2>
+        <h2>Conformance Test Cases: <code>{corpus.path.split("/").pop()}</code></h2>
         <p>
           {corpus.parts.map((part, i) => (
             <span>{i ? "; " : ""}<code>{part.name}</code>, decided by {part.judged === "schema" ? "the schema" : "an implementation"} ({inCorpus.filter((c) => c.part === part.name).length})</span>
@@ -74,7 +74,7 @@ const others = contract.files.filter((f) => !listed.has(f));
 
   {others.length ? (
     <section>
-      <h2>Other files</h2>
+      <h2>Other Files</h2>
       <ul>{others.map((path) => <li><a href={`${github}/${path}`}><code>{path.split("/").pop()}</code></a></li>)}</ul>
     </section>
   ) : null}

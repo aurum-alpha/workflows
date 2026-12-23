@@ -300,13 +300,12 @@ library conforms. The implementation page says so in its first paragraph.
 - A merge to the default branch is the one thing that rebuilds the site. The
   build reads the conformance reports that exist at that moment. Each
   implementation page names the release its report came from.
-- The site is served at `https://code.aurumalpha.com/workflows/`. That is
-  the custom domain of the organisation's own Pages site. GitHub serves every
-  project site without a domain of its own under it, at `/<repository>`. This repository sets no
-  custom domain. `https://aurum-alpha.github.io/workflows/` redirects there.
-- The address is configuration. The site URL is `https://code.aurumalpha.com`
-  and the base path is `/workflows`, and `SITE_URL` and `SITE_BASE` override
-  them for one build.
+- The site is served at `https://standards.aurumalpha.com/`. That is the
+  custom domain this repository's Pages site carries, so the site sits at the
+  root of it. `https://aurum-alpha.github.io/workflows/` redirects there.
+- The address is configuration. The site URL is
+  `https://standards.aurumalpha.com` and the base path is `/`, and `SITE_URL`
+  and `SITE_BASE` override them for one build.
 - The footer of every page names `.version` and the commit.
 
 ### Changes to the sources
@@ -451,10 +450,11 @@ edits every corpus, and the site is useful without it. It is a later step.
 **The working papers under `docs/plans/` on the site.** Not taken. They are
 not doctrine, and a page on the site reads as if it were.
 
-**A custom domain on this repository alone.** Not taken. The organisation's
-Pages site carries `code.aurumalpha.com`, and every project site is served
-under it with no setting of its own. A domain per repository costs a DNS
-record and a setting each, and moves its base path to `/`.
+**One domain for every project site, on the organisation's Pages site.** Not
+taken. GitHub serves each project site under the organisation site's domain,
+at `/<repository>`, but only once a repository named for the organisation
+exists to carry it. A domain on this repository needs no second repository,
+and puts the site at the root of its own subdomain.
 
 **A credential that lets the build read a private implementation.** Not
 taken. A public page then shows the state of code its reader cannot open.

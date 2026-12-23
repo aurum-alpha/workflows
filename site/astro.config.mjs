@@ -13,12 +13,11 @@ import { rewriteLinks } from "./src/lib/links.mjs";
 import { annotateRules } from "./src/lib/rules.mjs";
 import { scrollTables } from "./src/lib/tables.mjs";
 
-// The address is configuration. The organisation's own Pages site carries the
-// custom domain code.aurumalpha.com, and GitHub serves every project site
-// under it at /<repository>, so the base path stays /workflows
-// (designs/999-standards-site.md, "Build and publish").
-const base = process.env.SITE_BASE ?? "/workflows";
-const site = process.env.SITE_URL ?? "https://code.aurumalpha.com";
+// The address is configuration. This repository's Pages site carries the
+// custom domain standards.aurumalpha.com, so the site is served from the root
+// of that domain (designs/999-standards-site.md, "Build and publish").
+const base = process.env.SITE_BASE ?? "/";
+const site = process.env.SITE_URL ?? "https://standards.aurumalpha.com";
 
 const model = renderModel();
 

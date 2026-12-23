@@ -300,7 +300,7 @@ through a job input in its own `ci.yml`.
 
 Every standard here is binding. Consult the relevant one before any change it
 governs, in any repository. The ledger says how each rule is held. The
-[standards site](https://aurum-alpha.github.io/workflows/) counts each
+[standards site](https://standards.aurumalpha.com/) counts each
 standard's rules by tier from the ledger, so no column here repeats it.
 
 **Each document has a number, and the number is its address.** It is stable for

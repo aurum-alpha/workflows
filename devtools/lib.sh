@@ -66,6 +66,29 @@ dx_render_devkit() {
   done
 }
 
+# Everything the stack needs before compose starts it. ./dx up and ./dx reset
+# both run this first. For reset that order protects data: a prerequisite that
+# is missing after the volumes are gone leaves neither the data nor a stack.
+dx_prepare() {
+  "$DX_ROOT/tools/.dx/host"
+  dx_need_docker
+  dx_render_devkit
+}
+
+# Start the stack and print the banner. Run dx_prepare first.
+dx_start() {
+  if [ "${DX_COMPOSE_BAKE:-}" = 0 ]; then
+    export COMPOSE_BAKE=false
+  fi
+  build=
+  if [ "${DX_COMPOSE_BUILD:-}" = 1 ]; then
+    build=--build
+  fi
+  # shellcheck disable=SC2086
+  dx_compose up $build --wait -d "$@"
+  printf '\n%s\n' "$DX_BANNER"
+}
+
 # ./dx debug and ./dx profile. A product offers one by naming it under
 # "toggles" in devtools.json, with the line a developer sees when it is on.
 # The choice goes to .dx.env, and the stack is rebuilt so the image matches

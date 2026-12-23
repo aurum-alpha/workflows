@@ -2,13 +2,15 @@
 
 ## Why this exists
 
-A product that gives each customer a hostname has made the hostname visible to
-three things at once. The browser scopes cookies by it, the certificate
-authority issues by it, and the application is tempted to authorize by it. The
-first two are properties of the network. The third is a defect that arrives
-looking like a convenience, because the `Host` header is written by the
-client. This standard states what the hostname *is* for, so the real jobs are
-done well and the wrong job is not done at all.
+Some products give each customer organisation, or *tenant*, its own hostname.
+That hostname is then used for three purposes. The browser uses it to decide
+which cookies to send. The certificate authority uses it to issue a
+certificate. An application can also use it to decide what a request is
+permitted to do.
+
+The first two purposes are properties of the network. The third is a security
+defect, because the client writes the `Host` header and can send any value.
+This standard specifies what a hostname decides and what it must never decide.
 
 ## The rules
 

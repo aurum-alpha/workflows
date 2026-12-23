@@ -2,12 +2,15 @@
 
 ## Why this exists
 
-A gate is reachable two ways: through the pipeline, and through a person's
-terminal. The catalog settles the first. This standard settles the second, so
-that the command a person types is the command the gate runs. **A missing
-command is indistinguishable from a passing gate, if nobody reads the error.**
-A command that exists but runs something else is worse. Somebody does read
-that output, and it is green.
+A *gate* is a check that stops a change when it fails. A gate runs in two
+places: in the CI pipeline and in a developer's terminal. The shared job
+catalog specifies what the pipeline runs. This standard specifies what the
+developer runs, so that both run the same command.
+
+Two defects occur without it. When a command is missing and nobody reads the
+error, the result looks the same as a gate that passed. When a command exists
+but runs a different check, the result is worse. The developer reads a passing
+result, but the gate did not run.
 
 ## The rules
 

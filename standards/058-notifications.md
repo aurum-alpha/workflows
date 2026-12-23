@@ -2,19 +2,22 @@
 
 ## Why this exists
 
-Every product tells people things: a receipt, a reset link, a mention, a
-warning that someone signed in from a new device. The cheapest answer is a
-mail library in the request handler, the address copied from the form, and
-the vendor's key in the server's environment. That makes every send a wait
-on a vendor and every timeout a doubled send. *Did we tell them* becomes a
-question for the vendor's dashboard. This standard
-fixes the record, the pipeline, the consent model and the provider boundary.
-What remains for a repository is the set of categories it sends and the
-templates it renders.
+Most products send messages to people, such as a receipt, a password reset link
+or a warning about a sign-in from a new device. The simplest implementation
+calls a mail library while it handles the request. The request then waits for
+the mail vendor, and a timeout can cause the message to be sent twice. The only
+record of what was sent is in the vendor's dashboard.
 
-The messages are CloudEvents under 055: the causing event, the request to
-send and the provider's status reports are AM1 envelopes. The jobs are
-057's, in 035's pool.
+This standard specifies the record of each notification, the pipeline that
+sends it, the consent that it requires, and the interface to the vendor. Each
+repository defines only the categories that it sends and the templates that it
+renders.
+
+The messages in the pipeline are CloudEvents, as
+[`055-messaging.md`](055-messaging.md) AM1 requires. They carry the event that
+caused the notification, the request to send it, and the status reports from
+the vendor. The jobs follow [`057-jobs.md`](057-jobs.md) and run in the worker
+pool of [`035-workers.md`](035-workers.md).
 
 ## The rules
 

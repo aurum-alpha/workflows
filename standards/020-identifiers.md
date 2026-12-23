@@ -2,15 +2,22 @@
 
 ## Why this exists
 
-Until a standard says what an identifier, an instant and a money value look
-like, each product decides alone. Enumerable ids, timezone drift and
-floating-point money follow. The other platform standards define schemas that
-carry all three. This document answers once, so the others reference instead
-of re-deciding.
+Most products represent identifiers, points in time and amounts of money.
+Without a standard, each product chooses its own formats, and three defects
+recur:
 
-These are wire rules, per PC1. They bind what crosses a boundary: a URL, a
-payload, a log line, an event. What a language does in memory is its own
-business until the value is serialized.
+- **Identifiers can be guessed.** If orders are numbered in sequence, a
+  customer who receives order 1041 can request order 1042. The number also
+  reveals how many orders the business has taken.
+- **Times are ambiguous.** Systems in different regions interpret a timestamp
+  differently when it was recorded without a time zone.
+- **Money is inexact.** Floating-point numbers cannot represent most decimal
+  fractions exactly, so rounding errors accumulate and totals stop matching.
+
+This standard defines one format for each of these values, and the other
+standards refer to its definitions. The formats apply wherever a value leaves a
+service, such as in a URL, an API payload, a log entry or an event. Within a
+service, the code can use the native types of its language.
 
 ## The rules
 

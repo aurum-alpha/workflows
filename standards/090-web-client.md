@@ -2,14 +2,22 @@
 
 ## Why this exists
 
-Every other standard here governs a server process, and a browser client
-cannot claim compliance with rules written about a process. Five browser-side
-decisions are entangled. What the page can hold decides how the API client
-presents itself, and that decides what the runtime configuration document
-carries. What the page holds is a security decision. The naive translation of
-factor III bakes the API URL into the bundle, which breaks build-once and
-nothing fails when it does. This is one document for one client's
-obligations, as [`030-service.md`](030-service.md) is for one process's.
+Most of the other standards govern a process that runs on a server. A web
+client runs in a browser, so it cannot comply with rules that were written for
+a server process.
+
+The decisions about a web client also depend on one another. What the page can
+hold is a security decision. It determines how the API client identifies
+itself, and that determines what the runtime configuration contains.
+
+Configuration shows the risk of applying a server rule directly. [Factor
+III](https://12factor.net/config) takes configuration from the environment. A
+client that follows it at build time has the URL of the API compiled into its
+code. One build can then no longer serve every environment, and no check fails
+when that happens.
+
+This standard specifies the obligations of one web client, as
+[`030-service.md`](030-service.md) does for one service.
 
 ## The rules
 

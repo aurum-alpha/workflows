@@ -2,20 +2,28 @@
 
 ## Why this exists
 
-Every service holds state in stateful servers it attaches, and every one of
-those servers will at some point lose it. The causes are a disk, a region, an
-operator's mistaken statement, and a leaked credential used to delete. The
-cheapest answer is the hosting platform's checkbox, *automated backups: on*.
-It is wrong as a general property, because a backup nobody has restored is a
-hypothesis.
+Most services store data, and every storage system can lose it. A disk can
+fail, or an entire region can become unavailable. An operator can run the wrong
+command, or an attacker can delete records with a stolen credential. The
+simplest response is to enable automated backups. That response leaves four
+problems unresolved:
 
-The second cheapest answer is replication, and it is not a backup: a replica
-applies the `DROP` within seconds. Without a stated RPO every backup cadence
-is acceptable, and without a stated RTO every restore procedure is fast
-enough. Neither number is found to be wrong until a restore is under way. A
-service that honours erasure still holds the erased rows in every backup
-taken before the request. A restore from one of those undoes the erasure,
-and nothing in the restore procedure knows it happened.
+- **An untested backup is unproven.** A team that has never restored a backup
+  does not know whether the backup works.
+- **A replica repeats the deletion.** A replica is a live copy of a database.
+  It applies every change within seconds, including an accidental deletion.
+- **The acceptable loss is undefined.** The *recovery point objective* (RPO)
+  states how much recent data a service can lose, measured in time. The
+  *recovery time objective* (RTO) states how long a service can operate without
+  its data. Without both objectives, nobody can judge whether a backup plan is
+  adequate.
+- **A restore can reverse an erasure.** A backup taken before a person's data
+  was erased still contains that data. Restoring the backup returns the data to
+  the service.
+
+This standard requires each service to declare both objectives and to test its
+restores on a schedule. It also requires that erased data remains erased after
+a restore.
 
 ## The rules
 

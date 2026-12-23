@@ -2,23 +2,26 @@
 
 ## Why this exists
 
-When a client asks *who changed this, and when*, an answer exists only where
-the product chose to keep one. Without a statement of what an audit event
-*is*, each product answers structurally and each answers differently. The
-cost lands on a client rather than on us, on the one record whose entire
-value is being right about what happened. This standard says
-what the event is: its shape, its floor, its storage discipline and its
-retention.
+A client can ask who changed a record and when. A product can answer only if it
+kept that information. Without a definition of an audit event, each product
+records something different. The client bears the cost of a wrong answer,
+because an audit record has value only when it is accurate.
 
-**OCSF is the export target, not the record**. The [Open Cybersecurity Schema
-Framework](https://github.com/ocsf/ocsf-schema) is a normalisation target for
-security telemetry, and its class taxonomy is closed and security-shaped.
-There is no class for `invoice.void`, and forcing one into API Activity throws
-away the domain meaning a product's own history screen needs. So AE2's field
-names map onto OCSF's dictionary where it has an equivalent (`actor`, `time`,
-`status`, `metadata`). A product feeding a SIEM maps at that boundary.
-Where audit events go on a bus, CloudEvents is the envelope and AE2 is the
-payload.
+This standard defines an *audit event*. It specifies the fields of an event,
+the actions that must produce one, how events are stored, and how long they are
+kept.
+
+**OCSF is the export format, and AE2 defines the record.** The [Open
+Cybersecurity Schema Framework](https://github.com/ocsf/ocsf-schema) is a
+common format for security data. Its list of event classes is closed. The list
+has no class for `invoice.void`. Recording that event as API Activity discards
+the meaning that the product's own history screen needs.
+
+The field names in AE2 therefore match the names in OCSF where an equivalent
+exists (`actor`, `time`, `status`, `metadata`). A product that sends events to
+a security monitoring system (SIEM) converts them at that boundary. When audit
+events travel on a message bus, CloudEvents is the envelope and the AE2 event
+is the payload.
 
 ## The rules
 

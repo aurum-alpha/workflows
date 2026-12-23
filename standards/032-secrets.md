@@ -2,20 +2,23 @@
 
 ## Why this exists
 
-Every process holds at least one secret. A secret is the one input a process
-cannot be given the way it is given everything else. Code is built once and
-copied; a secret must reach exactly the processes that need it and no
-artifact that outlives them. Every cheap answer fails on that asymmetry, and
-fails quietly. A secret in the wrong place does nothing visibly wrong until
-someone else reads it. A repository built for a client is handed
-over, so anything in its history at handover is a leak nobody here can
-rotate afterwards (SE8).
+Nearly every service needs secrets, such as a database password, an API key or
+a signing key. A secret must reach the processes that use it, and it must not
+be stored anywhere else. Source code and container images are copied widely and
+retained for a long time. A secret stored in either one is exposed to everyone
+who can read a copy.
 
-This standard answers once how a secret arrives, what it is called, and
-where it is declared and forbidden. It answers how a secret is recognised at
-the log boundary, how old it can get, and what a leak response consists of.
-What remains for a repository is the list of secrets its service needs,
-which is its domain.
+This mistake is difficult to detect, because a service with a misplaced secret
+still works correctly. Removing the secret from the current code does not
+correct the mistake, because the repository's history retains it. When a
+repository is handed over to a client, its history is handed over as well
+(SE8).
+
+This standard specifies how a service receives its secrets, how each secret is
+named and declared, and where a secret must never appear. It also specifies
+when a secret must be replaced, which is called rotation, and how to respond
+when a secret leaks. Each repository declares only the secrets that its own
+service needs.
 
 ## The rules
 

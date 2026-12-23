@@ -2,19 +2,27 @@
 
 ## Why this exists
 
-A flag separates deploying code from releasing it, and every product reaches
-for one early. The cheap forms answer *what is the value* and never *what is
-the flag*: no owner, no type, no expiry, no evaluation record.
-So flags accumulate, become authorization, leak personal data into a
-provider, and fail open when the provider is down. This standard fixes the
-evaluation API, the declaration and its lifetime, the default, the boundary
-with authorization, and the context vocabulary.
+A feature flag separates the deployment of code from its release to users, and
+most products adopt flags early. A simple implementation records only the
+current value of a flag. It does not record an owner, a type, an expiry date or
+a history of evaluations. Four problems follow:
 
-**OpenFeature is adopted whole as the evaluation API (FF1)**. The
-[specification](https://openfeature.dev/specification/) defines the typed
-calls, the evaluation context, the provider interface behind which any flag
-system sits, and hooks around every evaluation. The OpenTelemetry
-feature-flag semantic conventions supply the evaluation event (FF8).
+- Old flags accumulate, because nothing states when a flag must be removed.
+- Flags are used to decide what a person is permitted to do, which is the
+  purpose of authorization.
+- Personal data is sent to the flag provider.
+- A flag can enable a function by mistake when the provider is unavailable.
+
+This standard specifies how a flag is evaluated, declared and removed, and what
+its default value is. It also specifies what information an evaluation can use,
+and it separates flags from authorization.
+
+**OpenFeature is adopted in full as the evaluation API (FF1).** The
+[specification](https://openfeature.dev/specification/) defines the typed calls
+and the evaluation context. It also defines the hooks that run around each
+evaluation, and the provider interface that connects any flag system. The
+OpenTelemetry semantic conventions for feature flags define the event that
+records an evaluation (FF8).
 
 ## The rules
 

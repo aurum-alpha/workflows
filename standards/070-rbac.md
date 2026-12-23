@@ -2,13 +2,20 @@
 
 ## Why this exists
 
-RBAC systems built independently **agree on more than they differ**.
-Permissions are a closed set of `resource`-plus-`action` strings declared in
-code, roles are named bundles of them, and grants are scoped to an
-organisational unit. Where they differ, roles in code or in rows and wildcards admitted or
-not, each new product left alone picks at random. This document writes the
-agreement down, settles the forks, and states the failure each rule
-prevents. Any language can implement it, and one corpus judges them all.
+Authorization decides what a person is permitted to do. In role-based access
+control (RBAC), a *role* is a named set of permissions, and a person receives
+permissions through the roles that they are granted.
+
+RBAC systems that are built independently **agree on more than they differ**.
+Permissions are a closed set of `resource` and `action` pairs that are declared
+in code. Each grant of a role applies within one organisational unit. The
+systems differ on a few choices, such as whether roles are stored in code or in
+the database, and whether wildcard permissions are allowed. Without a standard,
+each new product makes those choices arbitrarily.
+
+This standard records the common design, makes the remaining choices, and
+states the failure that each rule prevents. A product can implement it in any
+language, and one set of test cases verifies every implementation.
 
 ## The rules
 

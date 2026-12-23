@@ -2,13 +2,17 @@
 
 ## Why this exists
 
-Every product stores a file eventually, and the need arrives one feature at a
-time with a cheapest answer each time. Each cheapest answer fails as a general
-property: bytes in a table, files on a disk, a URL in the row, a client's
-declared type. It fixes what the store speaks, whose the bucket is, what a
-key and a reference are, and who executes every read, write and delete. No
-standard covers the relationship between the bytes and the
-application's data, and that relationship is what this document invents.
+Most products need to store files eventually, and the need arrives one feature
+at a time. The quickest solutions store the file in a database table or on a
+server's disk. Others record a file's URL in the database, or trust the file
+type that the client declares. Each of these works for one feature and fails as
+a general design.
+
+A *blob* is a stored file: a sequence of bytes that the storage system does not
+interpret. No existing standard covers the relationship between a blob and the
+application's data, so this document defines it. It adopts the S3 API as the
+storage protocol. It then specifies who owns a bucket, how a blob is named and
+referenced, and which component performs every read, write and delete.
 
 ## The rules
 

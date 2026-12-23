@@ -2,16 +2,22 @@
 
 ## Why this exists
 
-The [service baseline standard](030-service.md) gives every service
-structured logging with a request id. This standard makes those ids mean
-something *across* services: a request that crosses two services or a job
-queue keeps its identity at the boundary. The one internal
-piece is the id vocabulary, the named fields every log line and audit event
-carries, the same in every language. Without it, a correlation field is
-`traceId` in one service, `trace-id` in a second and absent in a third. That
-is three grep patterns for one incident. W3C trace context is adopted for
-propagation and OTLP for telemetry transport; this document pins the choices
-they leave open.
+One request often passes through several services or a job queue. Without a
+standard, each service names the identifier of that request differently. The
+field is `traceId` in one service, `trace-id` in a second and absent from a
+third. An engineer who investigates an incident must then search each service
+in a different way.
+
+The [service standard](030-service.md) requires structured logs with a request
+id. This standard makes ids consistent *across* services, so that a request
+keeps its identity at each boundary. It adopts two specifications and pins the
+choices that they leave open. W3C Trace Context passes the identity of a
+request between services. OTLP, the OpenTelemetry protocol, transports
+*telemetry*: the logs, metrics and traces that a service reports about itself.
+
+One part is defined here, because neither specification covers it. The *id
+vocabulary* is the set of named fields that every log line and audit event
+carries, in every language.
 
 ## The rules
 

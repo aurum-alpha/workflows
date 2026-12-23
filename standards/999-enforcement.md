@@ -1,22 +1,23 @@
 # Enforcement ledger
 
-Every rule in every Aurum Alpha standard, the mechanism that enforces it, and
-the tier that mechanism actually reaches today. One table, across all standards,
-because the question "is this rule real?" has to have one answer and one place
-to look it up.
+A rule that nothing enforces can be broken without anyone noticing. This ledger
+lists every rule in every Aurum Alpha standard, the mechanism that enforces it,
+and the tier that the mechanism reaches today. One table covers all of the
+standards, so a reader can find how any rule is enforced in one place.
 
-The tiers, **gated**, **audit only** and **review only**, and the law they serve
-are defined in [`../README.md`](../README.md). So are the kinds,
-**requirement**, **convention** and **trade-off**. Read that first; this
-document is the register, not the argument.
+The charter, [`../README.md`](../README.md), defines the terms in the table and
+gives the reasons for them. The tiers are **gated**, **audit only** and
+**review only**, and a row whose clauses hold different tiers is **mixed**. The
+kinds are **requirement**, **convention** and **trade-off**.
 
-**Proposed gate** is a commitment, not a wish. A rule landing review-only names
-the mechanism it is eventually getting, and promoting it is a change that moves
-its row. A rule that genuinely resists automation says so there instead, and
-stays review-only honestly.
+**A proposed gate is a commitment.** A rule that starts as review only names
+the mechanism that will enforce it. A later change adds the mechanism and
+updates the row. When a rule resists automation, its row states that, and the
+rule stays review only.
 
-This ledger claims what a mechanism *can* do, not what every repository has
-taken up. Adoption is tracked in each repository's own issue tracker.
+This ledger states what a mechanism *can* enforce. It does not state which
+repositories have adopted the mechanism. Each repository tracks its adoption in
+its own issue tracker.
 
 ## CI standard
 

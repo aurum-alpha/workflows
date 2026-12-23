@@ -1,155 +1,194 @@
-# Developer commands
+# Developer Commands
 
-## Why this exists
+## Why This Exists
 
 A *gate* is a check that stops a change when it fails. A gate runs in two
-places: in the CI pipeline and in a developer's terminal. The shared job
-catalog specifies what the pipeline runs. This standard specifies what the
-developer runs, so that both run the same command.
+places: in the CI pipeline and in a developer's terminal. The shared CI jobs
+specify what the pipeline runs. This standard specifies what the developer
+runs, so that both run the same command.
 
 Two defects occur without it. When a command is missing and nobody reads the
 error, the result looks the same as a gate that passed. When a command exists
 but runs a different check, the result is worse. The developer reads a passing
 result, but the gate did not run.
 
-## The rules
+## The Rules
 
-### DC1 — a command name means the same thing in every repository
+The commands in this standard are scripts in a package's `package.json` file. A
+*script* has a name, such as `lint`, and a body, which is the command that the
+name runs.
 
-Kind: **convention**
-
-`dev:client` starts the client's development server. It does that in a
-repository whose backend is Express, in one whose backend is Go, and in one
-whose backend is PHP. The name says what the command does. It does not describe
-what else the repository happens to contain.
-
-A package holding only a client does **not** call that `dev`, on the grounds
-that it is the only thing there. `dev` means *bring up the whole local stack*.
-A package with one process has no stack to bring up. Where the whole stack is
-Docker Compose or a Makefile, it is not a `package.json` concern, and no `dev`
-is defined.
-
-The rule protects the reader, who moves between repositories without learning
-a vocabulary per repository.
-
-### DC2 — a script's body is the invocation its gate runs
+### DC1. A Command Name Means the Same Thing in Every Repository
 
 Kind: **convention**
 
-Not equivalent to it. Not a superset of it. Not a friendlier version of it. It
-is the same command, minus the `pnpm exec` prefix a script does not need. The
-package manager has already put `node_modules/.bin` on `PATH`.
+A developer moves between repositories. If each repository named its commands
+differently, the developer would have to learn a new vocabulary in each one. A
+command name therefore has one meaning everywhere.
 
-A script is a projection of the catalog command, not a second copy of it. The
-catalog stays the single definition ([`010-ci.md`](010-ci.md) Principle 2),
-and the script is what makes that definition reachable from a terminal.
+For example, `dev:client` starts the client's development server. It does so in
+a repository whose backend is Express, in one whose backend is Go, and in one
+whose backend is PHP. The name states what the command does. It does not
+describe what else the repository contains.
 
-A flag is part of the command. `--deny-warnings` stays in a `lint` script even
-where the lint job runs `warn_only`. `warn_only` is a property of the *job*,
-which decides whether a finding fails the build. It is not a property of the
-invocation. A local command that drops the flag reports a different set of
-findings from the one the repository is burning down.
+`dev` means *start the whole local stack*, which is every process that the
+product needs on a developer's computer. A package that contains only a client
+does **not** use the name `dev` for its development server. The fact that the
+client is the only process there is not a reason to do so. A package with one
+process has no stack to start.
 
-**The one declared exception is `test:unit`.** `job-test-unit-js-vitest`
-generates a coverage-exclusion array per unit, so its full command line cannot
-be written as a fixed string. The script reproduces the *verdict*, not the
-*telemetry*. `--dir` and `--passWithNoTests` decide which tests run, and
-whether an empty unit passes. The generated excludes only move the denominator
-of a number the job never compares against a threshold.
+In some repositories, Docker Compose or a Makefile starts the whole stack. The
+stack is then outside the scope of `package.json`, and no `dev` script is
+defined.
 
-### DC3 — the repository's shape decides which commands exist
+### DC2. A Script's Body Is the Invocation Its Gate Runs
 
 Kind: **convention**
 
-It is not a fixed list applied to everything. A package that builds a client
-has `build`, a server has `build:server`, and a TypeScript library has
-`build:lib`. One with a Node server has `start`, `dev:server` and an
-orchestrating `dev`. One with drizzle has `db:push`. A package with none of
-those has none of them, and that is a pass.
+A script contains the same command that its gate runs in CI. A command that is
+only equivalent does not comply. A command that checks more, or one that is
+easier to use, does not comply either. The only difference is the `pnpm exec`
+prefix, which a script does not need. The package manager has already added
+`node_modules/.bin` to `PATH`.
 
-**The rule runs both ways.** A canonical command present while its condition is
-false is as wrong as one missing. A gate that only ever adds cannot see a
-command outliving its reason, which is the commonest way one goes stale.
+The shared CI job remains the single definition of the command
+([`010-ci.md`](010-ci.md) Principle 2). The script is derived from that
+definition and is not a second definition. Its purpose is to let a developer
+run the defined command from a terminal.
 
-Shape is read from the repository's own `ci.yml`: which catalog jobs it calls,
-with which `workdir` and which `dir`. A script running a catalog invocation no
-job calls for is a command that outlived its gate. A repository's own
-`format:write` runs `prettier --write`, which no gate runs, so DC6 additions
-stay untouched.
+A flag is part of the command. For example, `--deny-warnings` stays in a `lint`
+script even when the lint job runs with `warn_only`. The `warn_only` input is a
+property of the *job*, and it decides whether a finding fails the build. It is
+not a property of the command. If the local command omitted the flag, it would
+report a different set of findings from the set that the repository is
+correcting.
 
-### DC4 — no second name for a command that already has one
+**The one declared exception is `test:unit`.** The job
+`job-test-unit-js-vitest` generates a list of coverage exclusions for each
+unit, such as the client or the server. Its full command line therefore cannot
+be a fixed string. The script reproduces the *verdict*, which is whether the
+tests pass. It does not reproduce the *telemetry*, which is the coverage
+measurement.
 
-Kind: **convention**
+Two flags produce the verdict. `--dir` decides which tests run, and
+`--passWithNoTests` decides whether an empty unit passes. The generated
+exclusions change only the denominator of the coverage percentage. The job
+never compares that percentage with a threshold.
 
-Two names for one string is drift that does not announce itself. Both keep
-working, so nothing fails. The repository now has two answers to one question.
-Where a name is wrong, rename it. Do not add the right one beside it.
-
-### DC5 — a script never reaches a local binary through the package manager
-
-Kind: **convention**
-
-Examples: `pnpm vitest`, `npm run build` inside another script, `npx
-drizzle-kit`. The binary is already on `PATH`. The prefix costs a process, and
-makes one command look like two.
-
-Calling *another script* is the one legitimate case, because it is the only way
-to reach one. The orchestrating `dev` invoking `pnpm dev:client` and `pnpm
-dev:server` is correct.
-
-### DC6 — a repository is permitted to add commands, under the same rules
+### DC3. The Repository's Shape Decides Which Commands Exist
 
 Kind: **convention**
 
-Nothing here forbids a repository-specific script. `generate-erd` is real work
-that belongs to one repository. Three things it cannot do. It cannot take a
-canonical name for something else. It cannot duplicate a canonical command
-under a different name. It cannot reach a binary through the package
-manager.
+The commands in this standard are not a fixed list that every package must
+have. A package has the commands that match what it contains:
 
-### DC7 — a document naming a command names one that exists
+- A package that builds a client has `build`.
+- A server has `build:server`.
+- A TypeScript library has `build:lib`.
+- A package with a Node server has `start`, `dev:server` and a `dev` script
+  that starts the other development scripts.
+- A package that uses drizzle has `db:push`.
+
+A package that contains none of these has none of the commands, and it complies
+with this rule.
+
+**The rule applies in both directions.** A canonical command is one that the
+table in [The Commands](#the-commands) defines, with the condition for its
+presence. A missing command is wrong when its condition is true. A command that
+is present when its condition is false is equally wrong. The most common way
+for a command to become out of date is to remain after its reason has gone. A
+gate that only requires commands to be added cannot detect this.
+
+The repository's own `ci.yml` shows its shape. It states which shared CI jobs
+the repository calls, and the `workdir` and `dir` of each call. When a script
+runs a shared CI job's command and no job in `ci.yml` requires it, the script
+has remained after its gate was removed. The rule does not affect a script that
+DC6 permits. For example, a repository's own `format:write` runs
+`prettier --write`, which no gate runs.
+
+### DC4. No Second Name for a Command That Already Has One
 
 Kind: **convention**
 
-An `AGENTS.md`, a `README`, a Dockerfile comment or an operations runbook prints
-commands. Each one is a claim a reader will act on.
+When two names run the same command, both continue to work, so nothing fails
+and nobody notices. The repository then has two answers to one question. When a
+name is wrong, rename the command. Do not add the correct name beside the wrong
+one.
 
-Where the command is canonical, quote the script name rather than the underlying
-tool. The document then keeps working when the tool's flags move.
+### DC5. A Script Never Reaches a Local Binary Through the Package Manager
 
-## The commands
+Kind: **convention**
+
+A script calls an installed program by its own name. It does not call the
+program through the package manager. Examples of the incorrect form are
+`pnpm vitest`, `npx drizzle-kit`, and `npm run build` inside another script.
+The program is already on `PATH`. The prefix starts an additional process, and
+it makes one command look like two.
+
+A script is permitted to use the package manager in one case, which is to call
+*another script*. No other way to call a script exists. For example, the `dev`
+script correctly runs `pnpm dev:client` and `pnpm dev:server`.
+
+### DC6. A Repository Is Permitted to Add Commands, Under the Same Rules
+
+Kind: **convention**
+
+This standard does not forbid a script that is specific to one repository. For
+example, `generate-erd` can be useful work that belongs to one repository only.
+Such a script has three limits:
+
+- It cannot use a canonical name for a different purpose.
+- It cannot duplicate a canonical command under a different name.
+- It cannot call an installed program through the package manager.
+
+### DC7. A Document Naming a Command Names One That Exists
+
+Kind: **convention**
+
+An `AGENTS.md`, a `README`, a comment in a Dockerfile and an operations runbook
+all contain commands. A reader runs the command as the document states it, so
+the command must exist.
+
+When the command is canonical, the document gives the name of the script and
+not the underlying tool. The document then remains correct when the flags of
+the tool change.
+
+## The Commands
 
 | Command | Body | Present when |
 |---|---|---|
-| `dev` | `concurrently -k -n client,server -c cyan,magenta "pnpm dev:client" "pnpm dev:server"` | the package owns the whole local stack |
-| `dev:client` | `vite dev` | the package builds a client |
-| `dev:server` | `NODE_ENV=development tsx watch server/index.ts` | the package has a Node server |
-| `build` | `vite build` | `job-build-js-vite` |
-| `build` | `astro build` | `job-build-js-astro`, for a static site |
-| `build:server` | `esbuild server/index.ts --platform=node --bundle --packages=external --format=esm --define:process.env.NODE_ENV='"production"' --outfile=dist/index.js` | `job-build-js-esbuild` |
-| `build:lib` | `tsc -b tsconfig.build.json` | `job-build-ts-lib` |
-| `start` | `NODE_ENV=production node dist/index.js` | the package has a Node server |
-| `typecheck` | `tsc -b --noEmit` | `job-typecheck-ts-tsc` |
-| `lint` / `lint:<target>` | `oxlint <dir> --type-aware --deny-warnings` | `job-lint-js-oxlint`, one per call |
-| `format` / `format:<target>` | `prettier --check <dir>` | `job-fmt-js-prettier`, one per call |
-| `test:unit` / `test:unit:<unit>` | `vitest run [--dir <unit>] --passWithNoTests --coverage` | `job-test-unit-js-vitest`, one per call |
-| `test:watch` | `vitest` | the package has tests |
-| `db:push` | `drizzle-kit push` | drizzle-kit is a dependency |
+| `dev` | `concurrently -k -n client,server -c cyan,magenta "pnpm dev:client" "pnpm dev:server"` | The package is responsible for the whole local stack. |
+| `dev:client` | `vite dev` | The package builds a client. |
+| `dev:server` | `NODE_ENV=development tsx watch server/index.ts` | The package has a Node server. |
+| `build` | `vite build` | The repository calls `job-build-js-vite`. |
+| `build` | `astro build` | The repository calls `job-build-js-astro`, for a static site. |
+| `build:server` | `esbuild server/index.ts --platform=node --bundle --packages=external --format=esm --define:process.env.NODE_ENV='"production"' --outfile=dist/index.js` | The repository calls `job-build-js-esbuild`. |
+| `build:lib` | `tsc -b tsconfig.build.json` | The repository calls `job-build-ts-lib`. |
+| `start` | `NODE_ENV=production node dist/index.js` | The package has a Node server. |
+| `typecheck` | `tsc -b --noEmit` | The repository calls `job-typecheck-ts-tsc`. |
+| `lint` / `lint:<target>` | `oxlint <dir> --type-aware --deny-warnings` | The repository calls `job-lint-js-oxlint`. Each call has one script. |
+| `format` / `format:<target>` | `prettier --check <dir>` | The repository calls `job-fmt-js-prettier`. Each call has one script. |
+| `test:unit` / `test:unit:<unit>` | `vitest run [--dir <unit>] --passWithNoTests --coverage` | The repository calls `job-test-unit-js-vitest`. Each call has one script. |
+| `test:watch` | `vitest` | The package has tests. |
+| `db:push` | `drizzle-kit push` | The package has drizzle-kit as a dependency. |
 
-**`dev:server` carries no port.** The server reads `PORT` and falls back to a
-constant ([`016-local-development.md`](016-local-development.md) LD1). A
-person who needs a specific port sets the variable.
+**`dev:server` contains no port number.** The server reads the variable `PORT`.
+When the variable is not set, the server uses a constant in its code
+([`016-local-development.md`](016-local-development.md) LD1). A person who
+needs a specific port sets the variable.
 
-**`format` checks, and the fix-up command is not canonical.** `--check` is the
-verdict the gate reads. `--write` is a different command, and no job runs it.
-A repository that wants one types `prettier --write <dir>`, or adds its own
-script under DC6. Naming it in this table would create a canonical command
-with no gate behind it.
+**`format` only checks the files, and the command that corrects them is not
+canonical.** The gate reads the result of `--check`. `--write` is a different
+command, and no job runs it. A person who needs it can type
+`prettier --write <dir>`, or the repository can add its own script under DC6.
+If this table contained that command, it would be a canonical command that no
+gate runs.
 
-**A name is suffixed only where there are several of the thing.** One lint
-target is `lint`. Three are `lint:client`, `lint:server`, `lint:shared`. A bare
-`lint` covering one of three trees is a name that lies.
+**A name has a suffix only when the package has several of the same thing.**
+One lint target is named `lint`. Three lint targets are named `lint:client`,
+`lint:server` and `lint:shared`. If a script named `lint` checked only one of
+three directory trees, its name would be misleading.
 
-**`db:push` is a local convenience, and it never points at a deployed
-database** ([`025-structured-data.md`](025-structured-data.md) SD2). Schema
-changes reach a deployed database through a migration.
+**`db:push` is a convenience for local development, and it never runs against a
+deployed database** ([`025-structured-data.md`](025-structured-data.md) SD2). A
+schema change reaches a deployed database through a migration.

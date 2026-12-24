@@ -223,6 +223,41 @@ jobs:
                    "release rather than approving a change and getting a "
                    "release with it.")
 
+          # The release notes a person reads in the product. A repository that
+          # keeps WHATS_NEW.md promises an entry for every release, and the
+          # client shows the file as it stands, so a release without one tells
+          # its users nothing changed. A repository without the file promises
+          # nothing and is not checked. The file is optional, but removing it is
+          # not a way past the check, so the base branch decides too.
+          notes = pathlib.Path("WHATS_NEW.md")
+          had_notes = subprocess.run(
+              ["git", "cat-file", "-e", f"{base}:{notes}"],
+              capture_output=True).returncode == 0
+          if had_notes and not notes.is_file():
+              fail(f"{notes} was deleted in a release pull request.",
+                   "The client shows this file to the people who use the product.")
+          if notes.is_file():
+              text = notes.read_text(encoding="utf-8")
+              # The first entry and the lines under it, up to the next heading.
+              first = re.search(r"^## +(.*?)\s*$\n?((?:(?!#{1,2} ).*(?:\n|\Z))*)",
+                                text, re.M)
+              title = first.group(1) if first else ""
+              entry = re.fullmatch(r"(\d+\.\d+\.\d+) \((\d{4}-\d{2}-\d{2})\)", title)
+              if not entry or entry.group(1) != after:
+                  fail(f"{notes} has no entry for {after}.",
+                       f"The first heading reads `{title or 'nothing'}`. It has to read "
+                       f"`## {after} (YYYY-MM-DD)`, with short bullets under it that "
+                       "say what a person can now do or see.",
+                       "",
+                       "When nobody using the product would notice this release, "
+                       "write `No visible changes.` under the heading.")
+              body = first.group(2)
+              if not re.search(r"^[-*] +\S", body, re.M) \
+                      and "No visible changes." not in body.split("\n"):
+                  fail(f"the {after} entry in {notes} is empty.",
+                       "Add a bullet for each change that a person would notice, or "
+                       "write `No visible changes.` under the heading.")
+
           # --- BEGIN shared: go module major
           # Go's module path (https://go.dev/doc/modules/version-numbers,
           # https://go.dev/ref/mod#major-version-suffixes): v0 and v1 are the path

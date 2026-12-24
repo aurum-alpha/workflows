@@ -1,0 +1,105 @@
+#!/usr/bin/env python3
+"""Tests the release notes rule of .github/workflows/job-version-gate.yml.
+
+The catalog keeps no WHATS_NEW.md, so its own releases never reach the rule.
+Each case is a throwaway repository with a base commit and a release commit.
+The script is read out of the workflow, so what is tested is what ships.
+"""
+import os
+import pathlib
+import subprocess
+import sys
+import tempfile
+import textwrap
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+GATE = ROOT / ".github/workflows/job-version-gate.yml"
+
+
+def gate_script():
+    lines = GATE.read_text().split("\n")
+    step = next(i for i, l in enumerate(lines) if l.strip() == "id: gate")
+    run = next(i for i in range(step, len(lines)) if lines[i].strip() == "run: |")
+    indent = len(lines[run]) - len(lines[run].lstrip())
+    body = []
+    for line in lines[run + 1:]:
+        if line.strip() and len(line) - len(line.lstrip()) <= indent:
+            break
+        body.append(line)
+    return textwrap.dedent("\n".join(body))
+
+
+OLD = "# What's New\n\n## 1.0.0 (2026-12-01)\n\n- First.\n"
+
+
+def entry(text):
+    return OLD.replace("## 1.0.0", text + "\n## 1.0.0")
+
+
+# name, notes at the base, notes at the release, version, passes
+CASES = [
+    ("no notes file is not checked", None, None, "1.1.0", True),
+    ("an entry with a bullet", OLD, entry("## 1.1.0 (2026-12-02)\n\n- New.\n"), "1.1.0", True),
+    ("the first notes file arrives with a release", None,
+     entry("## 1.1.0 (2026-12-02)\n\n- New.\n"), "1.1.0", True),
+    ("an entry that says nothing is visible", OLD,
+     entry("## 1.1.0 (2026-12-02)\n\nNo visible changes.\n"), "1.1.0", True),
+    ("no entry for the release", OLD, OLD, "1.1.0", False),
+    ("an entry for another version", OLD, entry("## 1.2.0 (2026-12-02)\n\n- New.\n"), "1.1.0", False),
+    ("an entry with no date", OLD, entry("## 1.1.0\n\n- New.\n"), "1.1.0", False),
+    ("an empty entry does not borrow the one below", OLD,
+     entry("## 1.1.0 (2026-12-02)\n"), "1.1.0", False),
+    ("an empty file", OLD, "", "1.1.0", False),
+    ("the file deleted", OLD, None, "1.1.0", False),
+    ("a change that is no release is not checked", OLD, "# broken\n", "1.0.0", True),
+]
+
+
+def run(script, before, after, version):
+    with tempfile.TemporaryDirectory() as tmp:
+        repo = pathlib.Path(tmp, "repo")
+        repo.mkdir()
+        env = {**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_SYSTEM": os.devnull}
+
+        def git(*args):
+            return subprocess.run(
+                ["git", "-c", "user.name=t", "-c", "user.email=t@example.com", *args],
+                cwd=repo, env=env, check=True, capture_output=True, text=True).stdout.strip()
+
+        def commit(notes, ver):
+            (repo / ".version").write_text(ver + "\n")
+            path = repo / "WHATS_NEW.md"
+            if notes is None:
+                path.unlink(missing_ok=True)
+            else:
+                path.write_text(notes)
+            git("add", "-A")
+            git("commit", "-q", "--allow-empty", "-m", ver)
+
+        git("init", "-q")
+        commit(before, "1.0.0")
+        base = git("rev-parse", "HEAD")
+        commit(after, version)
+        env.update(BASE_SHA=base, VERSION_FILE=".version",
+                   GITHUB_OUTPUT=str(pathlib.Path(tmp, "out")),
+                   GITHUB_STEP_SUMMARY=str(pathlib.Path(tmp, "summary")))
+        return subprocess.run([sys.executable, "-c", script], cwd=repo, env=env,
+                              capture_output=True, text=True)
+
+
+def main():
+    script = gate_script()
+    failed = 0
+    for name, before, after, version, passes in CASES:
+        r = run(script, before, after, version)
+        # A crash also exits 1, so a refusal has to be one the gate wrote.
+        ok = r.returncode == 0 if passes else r.returncode == 1 and "::error::" in r.stdout
+        print(f"{'  ok' if ok else 'FAIL'}  {name}")
+        if not ok:
+            failed += 1
+            print(textwrap.indent(r.stdout + r.stderr, "      "))
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

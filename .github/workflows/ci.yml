@@ -142,6 +142,11 @@ jobs:
       - name: Check the Go module-major block
         run: tools/check-go-module-version
 
+      # The gate runs on a caller's release pull request, and never on a release
+      # of a repository with notes here, so its rule for the notes is tested.
+      - name: Test the version gate's release notes rule
+        run: tools/test-version-gate-notes
+
       # The go-caches action runs inside every job-go-*.yml, and those jobs
       # never run here. A break in it would first show up as red or slow Go
       # jobs across the fleet, so its script is tested where it is written.

@@ -574,6 +574,47 @@ The product's design system decides how the message looks and reads. The server
 still refuses an incomplete save, and WC8 states how the client reads that
 refusal.
 
+### WC10. A Release Tells the People Who Use the Product What Changed
+
+Kind: **convention**
+
+A person who uses the product sees that something changed, and has no place to
+learn what. A technical changelog does not help. It names routes, migrations
+and internal steps, which are the vocabulary of the system (WC6).
+
+**The repository keeps `WHATS_NEW.md` at its root.** The release pull request
+adds the entry for the release, at the top of the file. Each entry is a heading
+with the version and the date, and a flat list of short bullets:
+
+```md
+## 1.4.0 (2026-12-23)
+
+- Likely fake profiles are marked, and you can filter for them.
+```
+
+**A bullet says what a person can now do or see.** It is one or two plain
+sentences. It names no route, migration, setting key, internal step or issue.
+A change that nobody would notice has no bullet. When a release contains only
+such changes, its entry is the line `No visible changes.`
+
+**The client shows the last few releases.** The build compiles the file into
+the bundle, so the text always describes the build that is running. Like build
+provenance, it is a fact about the build and not configuration (WC2). The page
+sends no request for it.
+
+**The account menu opens the list** (WC6). A mark on the menu shows that a
+release has not been read, and opening the list removes the mark. A person's
+first visit has no mark, because nothing changed for them. A release with no
+visible changes has no mark and is not listed.
+
+The browser can keep the version that was last read. That value is a display
+preference. It is not a credential and it identifies nobody, so WC1's reason
+against browser storage does not apply to it.
+
+The design system's package contains the implementation: `parseReleaseNotes`,
+`useWhatsNew` and `WhatsNew`. A product with a different design system draws
+its own list from the same file.
+
 ## The Artifacts
 
 PC3 requires the contract to be stated in files. These are under
@@ -601,6 +642,15 @@ they read.
 ## Decisions
 
 Each entry names an alternative that was rejected, and states the reason.
+
+- **Showing the technical changelog in the product.** Its reader maintains the
+  system. Rewriting it for the people who use the product would take away what
+  the maintainer needs, so each reader has a file.
+- **Writing the release notes from commit messages.** A commit says what
+  changed in the code. Often, several commits make one change that a person
+  sees, and most make none.
+- **Serving the release notes from a route.** A page that is open during a
+  deployment would describe a build that it is not running.
 
 - **Keeping error codes off the screen entirely.** Often, a screenshot is all
   that support receives, and the code names the failure exactly. A meaningful

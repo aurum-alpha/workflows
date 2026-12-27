@@ -451,11 +451,11 @@
     },
     "oxlint": {
       "min": "1.96.0",
-      "max": "1.98"
+      "max": "1.99"
     },
     "oxlint-tsgolint": {
       "min": "7.0.2008",
-      "max": "7.0"
+      "max": "7.1"
     },
     "postcss": {
       "min": "8.5.30",
@@ -606,7 +606,7 @@
     },
     "axllent/mailpit": {
       "min": "v1.32.0",
-      "max": "v1.34"
+      "max": "v1.35"
     },
     "mysql": {
       "min": "9.1.0",

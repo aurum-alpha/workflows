@@ -209,8 +209,8 @@ image_case("a revision moves into the next version", "26.8.2-0", 0, "PASS",
 image_case("an interval whose min revision is above its max is refused",
            "26.8.1-1", 1, "is above max", {"min": "26.8.1-2", "max": "26.8.1-1"})
 
-# An image's max names its current minor, so a patch or a rebuild nobody has
-# recorded yet passes, and the next minor waits for max to move.
+# The max of an image that holds data names its release line, so a patch or a
+# rebuild nobody has recorded yet passes, and the next line waits for max.
 MINOR = {"min": "9.1.0", "max": "9.7"}
 image_case("a minor max admits a later patch", "9.7.9", 0, "PASS", MINOR)
 image_case("a minor max admits a later patch's revision", "9.7.9-2", 0,
@@ -226,6 +226,12 @@ image_case("a minor max refuses the next minor of its variant",
            VARIANT_MINOR)
 image_case("a major max admits every release of that major", "17.14-alpine",
            0, "PASS", {"min": "17.11-alpine", "max": "17-alpine"})
+MAJOR = {"min": "v7.15.5-alpine", "max": "v7-alpine"}
+image_case("a major max admits the next minor of its variant",
+           "v7.16.0-alpine", 0, "PASS", MAJOR)
+image_case("a major max refuses the next major of its variant",
+           "v8.0.0-alpine", 1,
+           "Aurum Alpha standard is [v7.15.5-alpine, v7-alpine]", MAJOR)
 
 
 def runtime_case(name, pin, want_rc, want_text, spec):

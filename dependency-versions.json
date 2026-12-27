@@ -36,13 +36,10 @@
     "Dependabot's patch and minor bumps land one repository at a time inside the",
     "interval, and nothing else moves.",
     "",
-    "Most entries end at the current major, or the current minor of a 0.x",
-    "package, since a 0.x minor may break. oxlint, oxlint-tsgolint and prettier",
-    "end at a named minor, because the shared .oxlintrc.json and",
-    ".prettierrc.yaml decide their output: raising `max` to the next minor is the",
-    "change that admits it. @playwright/test ends at a named minor too: a new",
-    "minor can change how a suite runs. job-test-e2e-playwright pulls the image",
-    "for whatever patch a repository declares, so a patch needs no change here.",
+    "`max` keeps out a release line the fleet has not decided to take. An entry",
+    "ends at the current major, and raising `max` is the decision to take the",
+    "next one. A third-party 0.x package ends at its current minor instead,",
+    "since a 0.x minor may break.",
     "",
     "tools/raise-dependency-floors raises `min` once every repository is past it,",
     "so no repository trails. `same_as` names a package a unit must declare at",
@@ -382,7 +379,7 @@
     },
     "@playwright/test": {
       "min": "1.64.1",
-      "max": "1.66"
+      "max": "1"
     },
     "@tailwindcss/typography": {
       "min": "0.5.20",
@@ -451,11 +448,11 @@
     },
     "oxlint": {
       "min": "1.96.0",
-      "max": "1.99"
+      "max": "1"
     },
     "oxlint-tsgolint": {
       "min": "7.0.2008",
-      "max": "7.1"
+      "max": "7"
     },
     "postcss": {
       "min": "8.5.30",
@@ -463,7 +460,7 @@
     },
     "prettier": {
       "min": "3.9.10",
-      "max": "3.10"
+      "max": "3"
     },
     "tailwindcss": {
       "min": "4.3.3",
@@ -513,14 +510,14 @@
     "The peer range will not catch that; the resolved react-reconciler in the",
     "lockfile is what proves the bump took.",
     "",
-    "@aurum-alpha/platform-ts is the first platform module asserted here, at",
-    "0.14.0 (wave 2b, aurum-alpha/workflows#703). It ends at the 0.19 minor,",
-    "since a 0.x minor may break."
+    "@aurum-alpha/platform-ts is 0.x and still ends at its major, 0. It is the",
+    "fleet's own module: the type check and the tests of each product catch a",
+    "minor that breaks, in the pull request that takes it."
   ],
   "dependencies": {
     "@aurum-alpha/platform-ts": {
       "min": "0.14.0",
-      "max": "0.19"
+      "max": "0"
     },
     "react": {
       "min": "19.3.1",
@@ -596,17 +593,22 @@
     "An image enters this block when every repository carrying it carries one",
     "tag, or in the change that starts the wave converging it. The tag decides",
     "the variant too: postgres 17.11-alpine and 17.11 are different entries.",
+    "",
+    "An entry ends at the current major. An image that holds data ends at its",
+    "current release line instead, because a move can migrate the store: mysql,",
+    "postgres, pgvector and keycloak.",
+    "",
     "An image reached only through Go or TypeScript source, such as a",
     "testcontainers reference, is outside what this reads."
   ],
   "images": {
     "alpine/socat": {
       "min": "1.8.1.3",
-      "max": "1.8"
+      "max": "1"
     },
     "axllent/mailpit": {
       "min": "v1.32.0",
-      "max": "v1.35"
+      "max": "v1"
     },
     "mysql": {
       "min": "9.1.0",
@@ -614,7 +616,7 @@
     },
     "nginx": {
       "min": "1.31.8-alpine",
-      "max": "1.31-alpine"
+      "max": "1-alpine"
     },
     "pgvector/pgvector": {
       "min": "0.8.6-pg17",
@@ -630,7 +632,7 @@
     },
     "quay.io/oauth2-proxy/oauth2-proxy": {
       "min": "v7.15.5-alpine",
-      "max": "v7.15-alpine"
+      "max": "v7-alpine"
     }
   }
 }

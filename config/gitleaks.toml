@@ -78,3 +78,18 @@ regexTarget = "line"
 regexes = [
   '''^\s*"[a-z0-9][a-z0-9._-]*(/[a-z0-9][a-z0-9._-]*)+":\s*"v?[0-9][A-Za-z0-9_.-]*",?\s*$''',
 ]
+
+# The example key that draft-ietf-httpapi-idempotency-key-header publishes, in
+# the standard that specifies the field. gitleaks reads `Key` in
+# `Idempotency-Key` as a keyword and the UUID as the secret. An idempotency key
+# names one call and grants nothing. Scoped to that file and that one value, so
+# any other key written there is still a finding.
+[[allowlists]]
+description = "050 HA6: the published example of an Idempotency-Key is not a credential"
+condition = "AND"
+paths = [
+  '''^standards/050-http\.md$''',
+]
+regexes = [
+  '''^8e03978e-40d5-43e8-bc93-6894a57f9324$''',
+]

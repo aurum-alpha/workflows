@@ -50,8 +50,10 @@ on:
         default: ""
       probe:
         description: >-
-          How to decide the container came up. `tcp` waits for the port to
-          accept a connection — the floor, and the right default. `health` waits
+          How to decide the container came up. `tcp` waits for the process in
+          the container to accept a connection on the port — the floor, and the
+          right default. It connects to the container's own address, so a
+          process that listens on loopback alone does not pass. `health` waits
           for Docker's own verdict on a HEALTHCHECK the Dockerfile declares, so
           the image states its readiness contract instead of this job inventing
           a second one. `http` waits for probe_path to answer 200, for an image
@@ -247,11 +249,12 @@ jobs:
           # A started service is not a ready one: a database initialises for
           # seconds, and an app that connects as it starts exits meanwhile.
           # Asked at the container's own address, where only its process can
-          # accept. One exposed port is enough, because an image exposes ports
+          # accept. A runner reaches it because it shares a network namespace
+          # with its Docker daemon. One exposed port is enough, because an image exposes ports
           # its default configuration does not open.
           ready() {
             local addr port
-            addr=$(docker inspect -f "{{(index .NetworkSettings.Networks \"$net\").IPAddress}}" "$1")
+            addr=$(docker inspect -f "{{(index .NetworkSettings.Networks \"$net\").IPAddress}}" "$1" 2>/dev/null || true)
             [ -n "$addr" ] || return 1
             for port in $2; do
               if timeout 1 bash -c "</dev/tcp/$addr/$port" 2>/dev/null; then return 0; fi
@@ -280,7 +283,13 @@ jobs:
           fi
 
           if [ "$PROBE" != "health" ]; then
-            args+=(-p "127.0.0.1:${PORT}:${PORT}" -e "PORT=${PORT}")
+            args+=(-e "PORT=${PORT}")
+          fi
+          # Published for `http` alone. Docker accepts a connection to a
+          # published port itself, whether or not anything in the container
+          # listens, so only an answer proves something there.
+          if [ "$PROBE" = "http" ]; then
+            args+=(-p "127.0.0.1:${PORT}:${PORT}")
           fi
 
           # No --rm, here or on the services above. Under --rm a container that
@@ -299,7 +308,7 @@ jobs:
             fi
             case "$PROBE" in
               tcp)
-                if timeout 1 bash -c "</dev/tcp/127.0.0.1/$PORT" 2>/dev/null; then
+                if ready "$cid" "$PORT"; then
                   echo "Listening on $PORT after ${i}s."; exit 0
                 fi ;;
               health)

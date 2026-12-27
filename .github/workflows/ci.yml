@@ -422,6 +422,21 @@ jobs:
       digest: ${{ needs.workflows-canary.outputs.digest }}
     secrets: inherit
 
+  # The same check on a GitHub-hosted runner, where the Docker daemon belongs
+  # to the machine and not to a sidecar. The probe reaches the container by
+  # its address, so both kinds of runner have to be able to.
+  workflows-canary-starts-hosted:
+    needs: [workflows-canary]
+    permissions:
+      contents: read
+      packages: read
+    uses: ./.github/workflows/job-image-starts.yml
+    with:
+      image: ${{ needs.workflows-canary.outputs.image }}
+      digest: ${{ needs.workflows-canary.outputs.digest }}
+      runner: ubuntu-26.04
+    secrets: inherit
+
   # The real job-build-swift-spm, called the way a Swift repo calls it, on a
   # fixture package. RUNNER_MACOS is unset here, so it runs on GitHub-hosted
   # macos-26: the path every caller without the self-hosted Macs takes.
@@ -639,7 +654,7 @@ jobs:
     # version_changed, and the release that did not happen would be reported
     # as fine (rule D6). version-release is in here so a failed tag on the
     # default branch turns this check red. A pull request does not count it.
-    needs: [lint, conformance, setup-builder-farm, workflows-canary, workflows-canary-starts, swift-spm-canary, site-build, site-pages-publish, contract-conformance, secret-scan, version-gate, version-read, publish-npm, version-release]
+    needs: [lint, conformance, setup-builder-farm, workflows-canary, workflows-canary-starts, workflows-canary-starts-hosted, swift-spm-canary, site-build, site-pages-publish, contract-conformance, secret-scan, version-gate, version-read, publish-npm, version-release]
     if: always()
     runs-on: ${{ vars.RUNNER || 'ubuntu-26.04' }}
     steps:

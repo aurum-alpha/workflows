@@ -84,7 +84,18 @@ on:
           a shared network. An app that migrates at boot needs a database to
           start at all, so "it runs" means "it runs with what it needs" —
           exempting those repos would leave the check covering only the ones
-          that were never going to break.
+          that were never going to break. The app starts once each service
+          accepts a connection on a port its image exposes; a service whose
+          image exposes none is not waited for.
+        type: string
+        default: ""
+      start_first:
+        description: >-
+          A command run once in the image before the app starts, on the same
+          network and with start_env, such as `node dist/index.js migrate`. For
+          an image that refuses to start until its migrate step has run. The
+          job fails when the command fails. Words are split on spaces, and no
+          shell reads them.
         type: string
         default: ""
       start_mounts:
@@ -141,6 +152,8 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      # tools/test-image-starts runs this script, read out of this file, over
+      # images that start and images that do not.
       - name: The image starts
         if: ${{ inputs.start_blocked_by == '' }}
         env:
@@ -151,6 +164,7 @@ jobs:
           DEADLINE: ${{ inputs.timeout_seconds }}
           START_ENV: ${{ inputs.start_env }}
           START_SERVICES: ${{ inputs.start_services }}
+          START_FIRST: ${{ inputs.start_first }}
           START_MOUNTS: ${{ inputs.start_mounts }}
           START_HOSTS: ${{ inputs.start_hosts }}
         run: |
@@ -211,6 +225,60 @@ jobs:
             [ "${line#\#}" = "$line" ] || continue
             args+=(--add-host "${line/=/:}")
           done <<< "$START_HOSTS"
+          # shellcheck disable=SC2317  # every command below reads as unreachable
+          # because shellcheck does not treat `trap cleanup EXIT` as a call site.
+          cleanup() {
+            if [ -n "$cid" ]; then
+              echo "--- app ---"
+              docker logs "$cid" 2>&1 | tail -40 || true
+            fi
+            # A service that died takes the app down with it and the app's own
+            # logs rarely say which one, so dump theirs too.
+            for s in "${svc[@]}"; do
+              echo "--- service $s ---"
+              docker logs "$s" 2>&1 | tail -20 || true
+            done
+            docker rm -f ${cid:+"$cid"} "${svc[@]}" >/dev/null 2>&1 || true
+            docker network rm "$net" >/dev/null 2>&1 || true
+          }
+          cid=""
+          trap cleanup EXIT
+
+          # A started service is not a ready one: a database initialises for
+          # seconds, and an app that connects as it starts exits meanwhile.
+          # Asked at the container's own address, where only its process can
+          # accept. One exposed port is enough, because an image exposes ports
+          # its default configuration does not open.
+          ready() {
+            local addr port
+            addr=$(docker inspect -f "{{(index .NetworkSettings.Networks \"$net\").IPAddress}}" "$1")
+            [ -n "$addr" ] || return 1
+            for port in $2; do
+              if timeout 1 bash -c "</dev/tcp/$addr/$port" 2>/dev/null; then return 0; fi
+            done
+            return 1
+          }
+          for s in "${svc[@]}"; do
+            ports=$(docker inspect -f '{{range $p, $_ := .Config.ExposedPorts}}{{$p}} {{end}}' "$s" \
+                      | tr ' ' '\n' | sed -n 's#/tcp$##p' | tr '\n' ' ')
+            [ -n "$ports" ] || continue
+            for i in $(seq 1 "$DEADLINE"); do
+              if ready "$s" "$ports"; then continue 2; fi
+              sleep 1
+            done
+            echo "::error::Service $s accepted no connection within ${DEADLINE}s."
+            exit 1
+          done
+
+          if [ -n "$START_FIRST" ]; then
+            read -ra first <<< "$START_FIRST"
+            echo "Running first: $START_FIRST"
+            if ! docker run --rm --network "$net" "${args[@]}" "$REF" "${first[@]}"; then
+              echo "::error::start_first failed: $START_FIRST"
+              exit 1
+            fi
+          fi
+
           if [ "$PROBE" != "health" ]; then
             args+=(-p "127.0.0.1:${PORT}:${PORT}" -e "PORT=${PORT}")
           fi
@@ -221,21 +289,6 @@ jobs:
           # failure this check is built to catch. It reported the exit and none
           # of the reason, three times across two repos before this was fixed.
           cid=$(docker run -d --network "$net" "${args[@]}" "$REF")
-          # shellcheck disable=SC2317  # every command below reads as unreachable
-          # because shellcheck does not treat `trap cleanup EXIT` as a call site.
-          cleanup() {
-            echo "--- app ---"
-            docker logs "$cid" 2>&1 | tail -40 || true
-            # A service that died takes the app down with it and the app's own
-            # logs rarely say which one, so dump theirs too.
-            for s in "${svc[@]}"; do
-              echo "--- service $s ---"
-              docker logs "$s" 2>&1 | tail -20 || true
-            done
-            docker rm -f "$cid" "${svc[@]}" >/dev/null 2>&1 || true
-            docker network rm "$net" >/dev/null 2>&1 || true
-          }
-          trap cleanup EXIT
 
           for i in $(seq 1 "$DEADLINE"); do
             # Died is a verdict, not something to wait out.

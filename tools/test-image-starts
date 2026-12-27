@@ -1,0 +1,104 @@
+#!/usr/bin/env bash
+# Tests the start check of .github/workflows/job-image-starts.yml over images
+# that start and images that do not. The script is read out of the workflow,
+# so what is tested is what ships. It needs a Docker daemon whose containers
+# are reachable by address, as every runner's are.
+set -euo pipefail
+
+root="$(cd "$(dirname "$0")/.." && pwd)"
+work="$(mktemp -d)"
+tag="test-image-starts-$$"
+images=()
+cleanup() {
+  [ "${#images[@]}" -eq 0 ] || docker rmi -f "${images[@]}" >/dev/null 2>&1 || true
+  rm -rf "$work"
+}
+trap cleanup EXIT
+script="${work}/starts.sh"
+python3 -I -S - "${root}/.github/workflows/job-image-starts.yml" "$script" <<'PY'
+# Standard library only, as the catalog's other tools: the runner has no
+# YAML parser. The block is every line indented deeper than its `run:`.
+import sys
+lines = open(sys.argv[1]).read().split("\n")
+start = next(i for i, l in enumerate(lines) if l.strip() == "- name: The image starts")
+run = next(i for i in range(start, len(lines)) if lines[i].strip() == "run: |")
+indent = len(lines[run]) - len(lines[run].lstrip())
+body = []
+for l in lines[run + 1:]:
+    if l.strip() and len(l) - len(l.lstrip()) <= indent:
+        break
+    body.append(l)
+depth = min(len(l) - len(l.lstrip()) for l in body if l.strip())
+open(sys.argv[2], "w").write("\n".join(l[depth:] for l in body) + "\n")
+PY
+
+# The fixtures are built here and are in no registry, so `docker pull` is the
+# one command answered for the script. Every other one reaches the daemon.
+real="$(command -v docker)"
+mkdir "${work}/bin"
+printf '#!/bin/sh\n[ "$1" = pull ] && exit 0\nexec "%s" "$@"\n' "$real" > "${work}/bin/docker"
+chmod +x "${work}/bin/docker"
+
+image() { # image <name> <command> [extra Dockerfile line]
+  printf 'FROM busybox:1.37.0\nRUN mkdir /www && echo ok > /www/index.html\n%s\nCMD ["sh", "-c", "%s"]\n' \
+    "${3:-}" "$2" | docker build -q -t "${tag}:$1" - >/dev/null
+  images+=("${tag}:$1")
+}
+image listens 'exec httpd -f -p $PORT -h /www'
+image exits   'sleep 2; echo cannot start; exit 1'
+image healthy 'exec sleep 60' 'HEALTHCHECK --interval=1s CMD true'
+# An app that gives up when its database is not there, a database that takes
+# seconds to listen, and one that never does.
+image needs   'nc -z db 5432 || { echo no database; exit 1; }; exec httpd -f -p $PORT -h /www'
+image db      'sleep 3; exec nc -lk -p 5432 -e true' 'EXPOSE 5432 9999'
+image dead-db 'echo database stuck; exec sleep 60' 'EXPOSE 5432'
+
+# start <case> <image> <probe> [NAME=value...]: run the check in the
+# background. No two cases share a container, a network or a port.
+port=5100
+start() {
+  local case="$1" image="$2" probe="$3"; shift 3
+  port=$((port + 1))
+  (
+    rc=0
+    env PATH="${work}/bin:${PATH}" GITHUB_RUN_ID="$tag" GITHUB_JOB="$case" \
+      REF="${tag}:${image}" PROBE="$probe" PORT="$port" PROBE_PATH=/ DEADLINE=6 \
+      START_ENV="" START_SERVICES="" START_FIRST="" START_MOUNTS="" START_HOSTS="" \
+      "$@" bash "$script" > "${work}/${case}.log" 2>&1 || rc=$?
+    echo "$rc" > "${work}/${case}.rc"
+  ) &
+}
+start tcp listens tcp
+start http listens http
+start health healthy health
+start exits exits http
+start service needs http START_SERVICES="db=${tag}:db"
+start stuck needs http START_SERVICES="db=${tag}:dead-db"
+start first listens http START_ENV="MARK=from-start-env" START_FIRST="printenv MARK"
+start first-service listens http START_SERVICES="db=${tag}:db" START_FIRST="nc -z db 5432"
+start first-fails listens http START_FIRST="ls /not-there"
+wait
+
+fails=0
+expect() { # expect <case> <rc> <text in the log> <what it proves>
+  if [ "$(cat "${work}/$1.rc")" = "$2" ] && grep -qF -- "$3" "${work}/$1.log"; then
+    echo "  ok  $4"
+  else
+    echo "FAIL  $4"; fails=$((fails + 1))
+    echo "  rc=$(cat "${work}/$1.rc"), wanted $2 and: $3"; sed 's/^/  | /' "${work}/$1.log"
+  fi
+}
+expect tcp           0 "Listening on" "an image that listens passes the tcp probe"
+expect http          0 "Served / with 200" "and the http probe"
+expect health        0 "Healthy after" "an image that reports healthy passes the health probe"
+expect exits         1 "Container exited before it came up" "an image that exits fails"
+expect exits         1 "cannot start" "and its log is printed"
+expect service       0 "Served / with 200" "an app waits for a service that takes seconds to listen"
+expect stuck         1 "accepted no connection within" "a service that never listens fails"
+expect stuck         1 "database stuck" "and its log is printed"
+expect first         0 "from-start-env" "start_first runs in the image, with start_env"
+expect first-service 0 "Served / with 200" "start_first reaches the services"
+expect first-fails   1 "start_first failed: ls /not-there" "a start_first that fails stops the job"
+expect first-fails   1 "No such file" "and its output is printed"
+
+[ "$fails" -eq 0 ] || { echo "$fails failed"; exit 1; }

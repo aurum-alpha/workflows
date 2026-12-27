@@ -158,6 +158,12 @@ jobs:
       - name: Test job-osv-scan's lockfile split
         run: tools/test-osv-scan-split
 
+      # The canary below proves that an image that runs passes. An image that
+      # does not run has to fail, and one that needs a service or its
+      # migrations has to get them. Only this test holds those.
+      - name: Test job-image-starts
+        run: tools/test-image-starts
+
       # The catalog runs check-ci-conformance on itself, which has no
       # upstream_workflows, so the forks' exemption is tested here.
       - name: Test the fork exemption in check-ci-conformance

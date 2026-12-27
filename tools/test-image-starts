@@ -44,9 +44,12 @@ image() { # image <name> <command> [extra Dockerfile line]
     "${3:-}" "$2" | docker build -q -t "${tag}:$1" - >/dev/null
   images+=("${tag}:$1")
 }
-image listens 'exec httpd -f -p $PORT -h /www'
-image exits   'sleep 2; echo cannot start; exit 1'
-image healthy 'exec sleep 60' 'HEALTHCHECK --interval=1s CMD true'
+image listens  'exec httpd -f -p $PORT -h /www'
+image slow     'sleep 3; exec httpd -f -p $PORT -h /www'
+image silent   'echo no listener here; exec sleep 60'
+image loopback 'exec httpd -f -p 127.0.0.1:$PORT -h /www'
+image exits    'sleep 2; echo cannot start; exit 1'
+image healthy  'exec sleep 60' 'HEALTHCHECK --interval=1s CMD true'
 # An app that gives up when its database is not there, a database that takes
 # seconds to listen, and one that never does.
 image needs   'nc -z db 5432 || { echo no database; exit 1; }; exec httpd -f -p $PORT -h /www'
@@ -69,9 +72,12 @@ start() {
   ) &
 }
 start tcp listens tcp
+start slow slow tcp
+start silent silent tcp
+start loopback loopback tcp
 start http listens http
 start health healthy health
-start exits exits http
+start exits exits tcp
 start service needs http START_SERVICES="db=${tag}:db"
 start stuck needs http START_SERVICES="db=${tag}:dead-db"
 start first listens http START_ENV="MARK=from-start-env" START_FIRST="printenv MARK"
@@ -89,7 +95,11 @@ expect() { # expect <case> <rc> <text in the log> <what it proves>
   fi
 }
 expect tcp           0 "Listening on" "an image that listens passes the tcp probe"
-expect http          0 "Served / with 200" "and the http probe"
+expect slow          0 "Listening on" "so does one that takes seconds to listen"
+expect silent        1 "never came up on probe 'tcp'" "an image that stays up and never listens fails it"
+expect silent        1 "no listener here" "and its log is printed"
+expect loopback      1 "never came up on probe 'tcp'" "an image that listens on loopback alone fails it"
+expect http          0 "Served / with 200" "an image that serves its root passes the http probe"
 expect health        0 "Healthy after" "an image that reports healthy passes the health probe"
 expect exits         1 "Container exited before it came up" "an image that exits fails"
 expect exits         1 "cannot start" "and its log is printed"

@@ -156,8 +156,14 @@ jobs:
 
           # workflow_dispatch is the retry path: a publish that failed after the
           # merge must be repeatable without inventing a new version number.
+          # From main only: on any other branch it rehearses, as a pull request
+          # does, because the mint below also asks for main.
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             release=true
+            if [ "${GITHUB_REF}" != "refs/heads/main" ]; then
+              echo "::notice::A manual run off main verifies the release and" \
+                   "publishes nothing. To retry a release, run it on main."
+            fi
           else
             release="${VERSION_CHANGED}"
           fi
@@ -259,7 +265,7 @@ jobs:
       - name: gh, which the portfolio runner image does not carry
         if: >-
           steps.decide.outputs.release == 'true'
-          && (github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch')
+          && github.ref == 'refs/heads/main'
           && github.event_name != 'pull_request'
         run: |
           set -euo pipefail
@@ -282,7 +288,7 @@ jobs:
       - name: Mint the release
         if: >-
           steps.decide.outputs.release == 'true'
-          && (github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch')
+          && github.ref == 'refs/heads/main'
           && github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}

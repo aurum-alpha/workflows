@@ -91,13 +91,13 @@
         },
         "treatment": {
           "enum": ["delete", "anonymise", "retain", "none"],
-          "description": "DR5. delete: the rows are removed (025 SD12). anonymise: the rows are reduced to their structural columns plus retained_columns, every other value tombstoned, so the residue identifies nobody once every entry is treated. retain: the rows are reduced the same way but keep their subject linkage under legal_basis until retain_for expires. none: the store holds no personal data, and reason says why - present so a reader can tell considered from forgotten."
+          "description": "DR5. delete: the rows are removed (025 SD12). anonymise: the rows are reduced to their structural columns plus retained_columns, every other value tombstoned, so the residue identifies nobody once every entry is treated. retain: the rows keep their subject linkage under legal_basis until retain_for expires, reduced the same way or kept whole as retained_columns says. none: the store holds no personal data, and reason says why - present so a reader can tell considered from forgotten."
         },
         "retained_columns": {
           "type": "array",
           "uniqueItems": true,
           "items": { "$ref": "#/$defs/identifier" },
-          "description": "DR5. The ALLOWLIST of non-structural columns that survive reduction. Every column not named here and not structural is tombstoned - a free-text notes field included, because free text is where personal data hides. There is deliberately no denylist form: a list of columns to scrub is complete only until the next migration adds a column."
+          "description": "DR5. The ALLOWLIST of non-structural columns that survive reduction. Every column not named here and not structural is tombstoned - a free-text notes field included, because free text is where personal data hides. There is deliberately no denylist form: a list of columns to scrub is complete only until the next migration adds a column. On retain, a list that names every column keeps the row whole."
         },
         "legal_basis": {
           "$ref": "#/$defs/legalBasis"

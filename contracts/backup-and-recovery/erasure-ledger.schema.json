@@ -37,7 +37,7 @@
     "entities": {
       "type": "array",
       "minItems": 1,
-      "description": "BR6: what the erasure touched and how, so that a replay and a verification know what to expect absent, transformed or redacted.",
+      "description": "BR6: what the erasure touched and how, so that a replay and a verification know what to expect absent, transformed, reduced or redacted.",
       "items": {
         "type": "object",
         "properties": {
@@ -47,8 +47,8 @@
             "description": "The table, collection or bucket prefix, in 025 SD10's snake_case."
           },
           "treatment": {
-            "enum": ["delete", "anonymise", "redact"],
-            "description": "delete: the subject's rows or objects were removed (025 SD12). anonymise: rows were kept and the subject's fields transformed by the declared transformation. redact: audit events were kept and their identification replaced with a tombstone where the product built redaction (080 AE11). A retained row under a legal basis does not appear here, because nothing was done to it."
+            "enum": ["delete", "anonymise", "reduce", "redact"],
+            "description": "delete: the subject's rows or objects were removed (025 SD12). anonymise: rows were kept and the subject's fields transformed by the declared transformation. redact: audit events were kept and their identification replaced with a tombstone where the product built redaction (080 AE11). reduce: rows were kept under a legal basis and every column the basis does not need was tombstoned (082 DR5). A row kept whole under a legal basis does not appear here, because nothing was done to it."
           },
           "count": {
             "type": "integer",

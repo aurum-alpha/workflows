@@ -275,14 +275,20 @@ defines the form of an entry. An entry contains these values:
 - The entities that the erasure changed, with the treatment that each one
   received.
 
-The three treatments are these:
+The four treatments are these:
 
 - `delete` is for rows that were removed.
 - `anonymise` is for rows that were kept, with the subject's fields
   transformed.
+- `reduce` is for rows that were kept under a legal basis, with every column
+  removed that the basis does not need
+  ([`082-data-subject-rights.md`](082-data-subject-rights.md) DR5).
 - `redact` is for audit events that were kept, with their identification
   removed. It applies only where a product built redaction
   ([`080-audit.md`](080-audit.md) AE11).
+
+A row that was kept whole under a legal basis is not in the entry, because the
+erasure did not change it.
 
 The ledger contains identifiers and never personal data, because it is kept
 after the erasure for the whole retention window.

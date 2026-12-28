@@ -251,10 +251,22 @@ the longest default that leaves time for a failed run and a retry.
 sets it as a policy under [`025-structured-data.md`](025-structured-data.md)
 SD12. It never lengthens the grace period.
 
-After the grace period ends, the request can no longer be cancelled (`409
-erasure-not-cancellable`). The job is then changing the data in batches. A
-cancellation at that point would leave the data in a state that nobody
-declared.
+**The product decides until when the subject can cancel.** The *cut-off* is the
+moment after which a request is final. It depends on whether a contract or an
+instruction makes the request final on a stated date.
+
+| Cut-off | Use it when | What it costs |
+|---|---|---|
+| **The start of the job**, the default | Nothing makes the request final on a stated date. The subject can cancel while the status is `pending` or `held`, also after the grace period, because no data has changed. | Nobody can state in advance when the request becomes final. A legal hold (DR6) can postpone that moment by months. |
+| **The end of the grace period** | A contract or an instruction makes the request final on a stated date. An example is a product that erases on the instruction of a customer, when that customer has told the subject the date. | A subject who changes their mind during a hold still loses the data after the release. |
+
+A product that uses the second cut-off states it in its **Conventions**, with
+the reason.
+
+A cancellation after the cut-off answers `409 erasure-not-cancellable`. **No
+product permits a cancellation while the status is `running`.** The job is then
+changing the data in batches. A cancellation at that point would leave the data
+in a state that nobody declared.
 
 **A periodic job dispatches the erasures, and a per-event job performs each
 one.** 057 divides `digest.schedule` and `digest.send` in the same way.
@@ -322,7 +334,7 @@ the person, or it is kept with the person because of an obligation. A
 |---|---|---|
 | `delete` | The rows are removed. This is the default under 025 SD12. | Nothing further. |
 | `anonymise` | The rows are reduced to their structural columns plus `retained_columns`. Every other value is replaced by a tombstone, which is a fixed value that contains no data. The row remains, because other rows reference it. It identifies nobody after every entry is treated. | `retained_columns`, which is an allowlist and is declared even when it is empty. A `stamp` is optional. |
-| `retain` | The rows are reduced in the same way, but they keep their link to the subject. The retention job deletes them when the legal basis expires. | `retained_columns` and `legal_basis`. The basis has a `kind` from a closed set, a `reference` that names the obligation, a period `retain_for`, and the column from which that period is counted, `from`. |
+| `retain` | The rows keep their link to the subject. They are reduced in the same way or kept whole, as the declaration states. The retention job deletes them when the legal basis expires. | `retained_columns` and `legal_basis`. The basis has a `kind` from a closed set, a `reference` that names the obligation, a period `retain_for`, and the column from which that period is counted, `from`. |
 
 **Every reduction keeps the structural columns.** These are the internal key,
 the public id, the isolation columns (025 SD5), `created_at` and `updated_at`.
@@ -368,10 +380,47 @@ are the legal-basis concepts of the W3C Data Privacy Vocabulary. A retention
 declaration therefore corresponds directly to a record of processing, without
 translation.
 
-The `reference` names the statute, the contract clause or the legal claim. A
-retained row is reduced at the time of the erasure, and not when the basis
-expires. For example, an invoice keeps its amount, currency, issue date and tax
-id for seven years. It loses the billing email immediately.
+The `reference` names the statute, the contract clause or the legal claim.
+
+**The product decides how much of a retained row it keeps.** The law that
+applies to the row determines which choice is right. Each entry declares its
+own choice in `retained_columns`. One product can therefore reduce its invoices
+and keep its signed records whole.
+
+| Choice | Use it when | What it costs |
+|---|---|---|
+| **Reduce the row** at the time of the erasure. `retained_columns` names only the columns that the obligation needs. | An erasure law applies to the row, and the obligation needs only a part of it. | The removed values cannot be recovered. The list must therefore be right before the first erasure. |
+| **Keep the row whole** until the basis expires. `retained_columns` names every column. | One of these is true. The obligation covers the whole record. A law forbids a change to the record. The whole row is evidence for a legal claim. No erasure law applies to the row. | Personal data is kept longer, and a breach exposes more of it. A migration that adds a column also adds it to the list, or the next erasure removes its values. |
+
+For example, an invoice that is reduced keeps its amount, currency, issue date
+and tax id for seven years. It loses the billing email at the time of the
+erasure, and not when the basis expires.
+
+**Neither choice is the default.** The stricter choice is not always the safer
+one. A product that reduces a record can break a law that protects the record from
+changes. A product that keeps a record whole can break an erasure law that
+exempts only a part of it. These laws show how the answer differs:
+
+- **The [GDPR, Article 17(3)](https://gdpr-info.eu/art-17-gdpr/)**, in the
+  European Union, exempts data from erasure only "to the extent that
+  processing is necessary". A legal obligation is one such exemption. A column
+  that the obligation does not need is outside it.
+- **[11 CCR § 7022(f)](https://www.law.cornell.edu/regulations/california/11-CCR-7022)**,
+  in California, applies when an exception lets a business refuse a part of a
+  deletion request. The business still deletes the personal information that
+  the exception does not cover.
+- **[21 CFR § 11.10(e)](https://www.law.cornell.edu/cfr/text/21/11.10)**, in the
+  United States, applies to electronic records under the rules of the Food and
+  Drug Administration. A change to a record must not obscure what was recorded
+  before.
+- **[17 CFR § 240.17a-4(f)](https://www.law.cornell.edu/cfr/text/17/240.17a-4)**,
+  in the United States, applies to the electronic records of securities
+  brokers and dealers. The original record must be recoverable after a change,
+  or the storage must prevent changes.
+
+The list contains examples, and it is not legal advice. Legal counsel decides
+which laws apply to the product. When two of them conflict for one row, counsel
+resolves the conflict before the product is released.
 
 When the basis expires, `retention.purge` deletes the row. 057 uses the same
 job as its example of a periodic job. The schema refuses a basis without
@@ -401,9 +450,10 @@ While a hold exists, no deletion for that subject runs:
 - `retention.purge` does not delete the subject's expired rows.
 
 A hold does not suspend an export. It preserves evidence, and it does not
-remove the person's right to see that evidence. A hold also does not suspend
-cancellation. The subject can still cancel while no part of the erasure has
-run.
+remove the person's right to see that evidence. A hold also does not change the
+cut-off of DR4. When the cut-off is the start of the job, the subject can cancel
+a held request. When it is the end of the grace period, a held request is
+already final.
 
 **A release resumes the erasure, but does not complete it.** A released request
 returns to `pending`, and the next dispatch runs it. It needs no new request
@@ -441,13 +491,17 @@ receives traffic again. A backup from before the erasure therefore cannot
 restore the data that the erasure removed.
 
 028 states how long the erasure ledger is kept, and it also defines the names
-of the treatments there. They are `delete`, `anonymise` and `redact`. `redact`
-is for an append-only store that has the stamp of AE11. When a product built
-redaction, `redact` is the name in the erasure ledger for this standard's
+of the treatments there. They are `delete`, `anonymise`, `reduce` and `redact`.
+`redact` is for an append-only store that has the stamp of AE11. When a product
+built redaction, `redact` is the name in the erasure ledger for this standard's
 `anonymise` on the audit store.
 
-An entry with the treatment `retain` writes nothing to the erasure ledger,
-because nothing was done to the row. The longest time that any copy of an
+**The erasure ledger records a `retain` entry only when the erasure changed its
+rows.** An entry that reduces its rows (DR5) is recorded as `reduce`. A check
+after a restore can then find that the removed values are absent. An entry that
+keeps its rows whole is not recorded, because the erasure did not change them.
+
+The longest time that any copy of an
 erased subject's data can exist is the service's `erasure_horizon` (028 BR5).
 The service states that number to its subjects.
 
@@ -495,6 +549,7 @@ of the tenant's *subjects*.
 | the person row | `anonymise`, `retained_columns: []`, global, `export_excludes: [password_hash]` | The row loses its identifying values, and every other row can still reference it. The hash is a credential, so no export contains it. |
 | tenant memberships | `delete`, `membership: true` | This row states that the subject belongs to a tenant. When no tenant has such a row, the global rows can be treated. |
 | invoices | `retain` under `legal_obligation`, seven years from `issued_at`, keeping amount, currency, issue date and tax id | The obligation names the columns to keep. The billing email is not one of them, so the erasure removes it immediately. |
+| records that a law protects from changes | `retain` under `legal_obligation`, for the period that the law states, every column retained | The law requires the record as it was made. The erasure therefore changes nothing in it, and `retention.purge` deletes it when the period ends. |
 | audit events | two `retain` entries, by actor and by target, every column retained, `legal_claims` under 080 AE4 for the retention period, third-party columns excluded from export | The events record who did what, and a person's departure changes none of them (080 AE4). |
 | messages | two `anonymise` entries, by sender and by recipient, keeping body and time | The other party still holds the message (025 SD12). The identity of the subject is removed from it. |
 | notification provider | `external`, `delete`, `export: false` | The service placed this copy with the provider, so the service removes it through the provider's interface. |

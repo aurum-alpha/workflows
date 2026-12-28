@@ -404,8 +404,8 @@ own. When a standard states the rules for a term, the entry links to it.
   and a test restore proves that it works
   ([`028-backup-and-recovery.md`](028-backup-and-recovery.md)). A replica is
   not a backup.
-- **Erasure ledger.** A record of what each erasure removed, transformed or
-  redacted. It has an entry for each person and each request
+- **Erasure ledger.** A record of what each erasure removed, transformed,
+  reduced or redacted. It has an entry for each person and each request
   ([`028-backup-and-recovery.md`](028-backup-and-recovery.md) BR6).
 - **Subject.** A person about whom a service holds data. The service identifies
   the person by the application's own public user id

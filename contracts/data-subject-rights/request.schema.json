@@ -45,7 +45,7 @@
     },
     "status": {
       "enum": ["pending", "running", "completed", "failed", "expired", "cancelled", "held"],
-      "description": "DR2's vocabulary. pending: created and, for an erasure, inside its grace period. running: the job holds it. completed: the terminal success. failed: the job exhausted its retries; failure says why. expired (export only): the package's availability window closed and the package was deleted. cancelled (erasure only): withdrawn during grace. held (erasure only): a legal hold suspended it after grace; a release returns it to pending."
+      "description": "DR2's vocabulary. pending: created and, for an erasure, inside its grace period. running: the job holds it. completed: the terminal success. failed: the job exhausted its retries; failure says why. expired (export only): the package's availability window closed and the package was deleted. cancelled (erasure only): withdrawn before the product's cut-off (DR4). held (erasure only): a legal hold suspended it after grace; a release returns it to pending."
     },
     "created_at": { "$ref": "https://contracts.aurumalpha.dev/identifiers/primitives.schema.json#/$defs/timestamp" },
     "updated_at": { "$ref": "https://contracts.aurumalpha.dev/identifiers/primitives.schema.json#/$defs/timestamp" },
@@ -57,7 +57,7 @@
     "cancelled_at": { "$ref": "https://contracts.aurumalpha.dev/identifiers/primitives.schema.json#/$defs/timestamp" },
     "grace_ends_at": {
       "$ref": "https://contracts.aurumalpha.dev/identifiers/primitives.schema.json#/$defs/timestamp",
-      "description": "DR4, erasure only. created_at plus the product's declared grace period, fourteen days by default. Until it passes the request is cancellable and no data moves."
+      "description": "DR4, erasure only. created_at plus the product's declared grace period, fourteen days by default. Until it passes no data moves and the request is cancellable. After it, the product's cut-off decides whether a request that has not started is still cancellable."
     },
     "hold": {
       "type": "object",

@@ -2,7 +2,7 @@
   "contract": "data-subject-rights",
   "standard": "082",
   "schemaVersion": 1,
-  "description": "The conformance corpus for standards/082-data-subject-rights.md. Seven parts. 'inventory' is judged by inventory.schema.json alone. 'coverage' is judged by comparing a catalog to an inventory: each case starts from the shared fixture, applies its mutations, and expects exactly the listed findings (DR1). 'requests' is judged by request.schema.json alone. 'erasure' is judged by running an erasure implementation over the fixture: given a subject, a tenant and an instant, the rows that must remain in the named tables afterwards, byte for byte, and the order entries were treated in (DR4, DR5); a case may instead run the retention purge at an instant. Two erasure cases are detectors: 'anonymise-is-an-allowlist-not-a-denylist' fails an implementation that scrubs the columns it recognises as identifying by name and leaves the rest, and 'audit-rows-survive-and-only-the-target-is-redacted' fails an implementation that deletes every dependent row and reduces only the subject's own. 'export' is judged two ways: manifest cases by manifest.schema.json, and package cases by building the package from the fixture and comparing the file list, row counts and column sets (DR3). 'hold' is judged by running the request lifecycle with a legal hold placed and released at stated instants (DR6). 'transitions' is judged by a pure function from a request's state and an action to the status or problem type that results (DR2). The fixture models a subject's id as their public id wherever a row references them; an implementation with integer foreign keys resolves through the root row and is judged on the same expectations.",
+  "description": "The conformance corpus for standards/082-data-subject-rights.md. Seven parts. 'inventory' is judged by inventory.schema.json alone. 'coverage' is judged by comparing a catalog to an inventory: each case starts from the shared fixture, applies its mutations, and expects exactly the listed findings (DR1). 'requests' is judged by request.schema.json alone. 'erasure' is judged by running an erasure implementation over the fixture: given a subject, a tenant and an instant, the rows that must remain in the named tables afterwards, byte for byte, and the order entries were treated in (DR4, DR5); a case may instead run the retention purge at an instant. Two erasure cases are detectors: 'anonymise-is-an-allowlist-not-a-denylist' fails an implementation that scrubs the columns it recognises as identifying by name and leaves the rest, and 'audit-rows-survive-and-only-the-target-is-redacted' fails an implementation that deletes every dependent row and reduces only the subject's own. 'export' is judged two ways: manifest cases by manifest.schema.json, and package cases by building the package from the fixture and comparing the file list, row counts and column sets (DR3). 'hold' is judged by running the request lifecycle with a legal hold placed and released at stated instants (DR6). 'transitions' is judged by a pure function from a request's state and an action to the status or problem type that results (DR2); given.cancel_cut_off is the product's cut-off for a cancellation (DR4), job_start or grace_end, and a product runs the cases of the one it declares. The fixture models a subject's id as their public id wherever a row references them; an implementation with integer foreign keys resolves through the root row and is judged on the same expectations.",
   "judged_by": {
     "description": "What judges each part below, as data, so one runner can read it: the case key holding the instance, the schema (or the case key naming one and the table that resolves it), and the runner checks the schema cannot express. A part absent here is judged by running an implementation and is a product suite's. A case flagged schemaCannotCatch documents a verdict the schema alone does not reach.",
     "inventory": {
@@ -471,7 +471,7 @@
     },
     {
       "case": "retained-rows-keep-only-the-basis-columns-and-their-subject",
-      "why": "DR5 retain: the invoice survives under its named obligation, reduced at erasure time to the columns the basis needs - amount, currency, issue date, tax id - plus its subject linkage and structural columns. The billing email is tombstoned now, not in seven years.",
+      "why": "DR5 retain, where the declaration reduces the row: the invoice survives under its named obligation, reduced at erasure time to the columns the basis needs - amount, currency, issue date, tax id - plus its subject linkage and structural columns. The billing email is tombstoned now, not in seven years.",
       "subject": "01923e01-2222-7000-8000-000000000002",
       "tenant": "01923e01-9999-7000-8000-00000000000f",
       "at": "2026-09-16T11:00:00.000Z",
@@ -743,10 +743,24 @@
     },
     {
       "case": "a-held-erasure-can-still-be-cancelled",
-      "why": "DR6: the hold suspends the erasure, not the subject's control of their own request. Withdrawing it is always theirs while nothing has run.",
-      "given": { "kind": "erasure", "status": "held" },
+      "why": "DR4 and DR6: where the cut-off is the start of the job, a hold suspends the erasure and not the subject's control of their own request. Nothing has run, so withdrawing it is theirs.",
+      "given": { "kind": "erasure", "status": "held", "grace_ended": true, "cancel_cut_off": "job_start" },
       "action": "cancel",
       "expect": { "http": 200, "status": "cancelled" }
+    },
+    {
+      "case": "a-released-erasure-can-still-be-cancelled-before-the-job-starts",
+      "why": "DR4 and DR6: a release returns the request to pending after its grace has ended. Where the cut-off is the start of the job, it stays cancellable until the dispatcher takes it. An implementation that compares the clock to grace_ends_at refuses it.",
+      "given": { "kind": "erasure", "status": "pending", "grace_ended": true, "cancel_cut_off": "job_start" },
+      "action": "cancel",
+      "expect": { "http": 200, "status": "cancelled" }
+    },
+    {
+      "case": "a-held-erasure-is-final-where-the-cut-off-is-the-end-of-grace",
+      "why": "DR4 and DR6: a product whose contract makes the request final on a stated date declares the end of grace as its cut-off. The hold postpones the erasure and does not reopen the decision.",
+      "given": { "kind": "erasure", "status": "held", "grace_ended": true, "cancel_cut_off": "grace_end" },
+      "action": "cancel",
+      "expect": { "http": 409, "problem": "erasure-not-cancellable" }
     },
     {
       "case": "a-completed-export-is-streamed-through-the-service",

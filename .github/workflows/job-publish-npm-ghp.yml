@@ -197,9 +197,14 @@ jobs:
           # workflow_dispatch is the retry path: a publish that failed after the
           # merge has to be repeatable without inventing a new version number.
           # Safe because the publish below skips a version the registry already
-          # has rather than failing on it.
+          # has rather than failing on it. From main only: on any other branch
+          # it rehearses, because the publish below also asks for main.
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             release=true
+            if [ "${GITHUB_REF}" != "refs/heads/main" ]; then
+              echo "::notice::A manual run off main rehearses the publish and" \
+                   "publishes nothing. To retry a publish, run it on main."
+            fi
           else
             release="${VERSION_CHANGED}"
           fi
@@ -609,7 +614,7 @@ jobs:
         # as its negation so the two cannot drift into a run that does neither.
         if: >-
           ${{ !(steps.decide.outputs.release == 'true'
-                && (github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch')
+                && github.ref == 'refs/heads/main'
                 && github.event_name != 'pull_request') }}
         env:
           NODE_AUTH_TOKEN: ${{ github.token }}
@@ -654,7 +659,7 @@ jobs:
       - name: Publish to GitHub Packages
         if: >-
           steps.decide.outputs.release == 'true'
-          && (github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch')
+          && github.ref == 'refs/heads/main'
           && github.event_name != 'pull_request'
         env:
           NODE_AUTH_TOKEN: ${{ github.token }}

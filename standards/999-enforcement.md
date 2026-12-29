@@ -442,6 +442,7 @@ These rules are from [`065-mcp.md`](065-mcp.md).
 | MC6 | The Endpoint Is Off Until Configuration Turns It On | requirement | A product test verifies two conditions. When the endpoint is disabled, the service does not mount it. When no identity provider is configured, the service never mounts it. Both need a live harness (proposed). | **review only** |
 | MC7 | Every Route Is a Tool or a Named Exclusion, and a Test Checks the List | convention | The product's coverage test reads every route that the router registers. A shared check can verify that this test exists and runs (proposed). | **review only** |
 | MC8 | Every Tool States Its Effect, and Outside Text Is Data | requirement | A product test over the table of tools verifies the annotations. Whether the instructions state that outside text is data is a review question. It resists a checker, because only a person can judge whether prose states it. | **review only** |
+| MC9 | A Connection Acts in One Grant, and the Endpoint's Address Names Its Scope | requirement | The tests of the platform module verify that the scope is read from the path, that a grant at another scope does not authorize a call, and that each path has its own metadata document. A product test verifies that the bare path refuses a person with more than one grant. A shared set of test cases for the path and the refusals would make this a gate (proposed). Whether the console lists the addresses is a review question. | **review only** |
 
 ## Authorization Standard
 

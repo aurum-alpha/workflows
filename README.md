@@ -554,7 +554,7 @@ A row id never changes and is never reused.
 | `057` | JB | [`057-jobs.md`](standards/057-jobs.md) | Jobs: the unit of work, its key, three policies for duplicates, the declaration, the record of each run |
 | `058` | NF | [`058-notifications.md`](standards/058-notifications.md) | Notifications: the record of each message, a pipeline of three jobs, consent for each category and channel, security messages that ignore preferences |
 | `060` | AU | [`060-auth.md`](standards/060-auth.md) | Authentication: the login proxy in front of the application, the verified access token, how a user is matched to an identity, provisioning, sessions, deployment topologies, which system owns each identity field |
-| `065` | MC | [`065-mcp.md`](standards/065-mcp.md) | MCP endpoints: each tool is an existing route, the person's own token, RFC 9728 discovery, disabled until configured, every route either a tool or a named exclusion |
+| `065` | MC | [`065-mcp.md`](standards/065-mcp.md) | MCP endpoints: each tool is an existing route, the person's own token, RFC 9728 discovery, disabled until configured, every route either a tool or a named exclusion, one grant for each connection, named by its address |
 | `070` | RB | [`070-rbac.md`](standards/070-rbac.md) | Authorization: permissions and roles, scopes, the check operation, the route guard, the conformance test cases |
 | `075` | BL | [`075-billing.md`](standards/075-billing.md) | Billing: the product catalog as a file, the subscription derived from a ledger, four kinds of entitlement, the entitlement check |
 | `080` | AE | [`080-audit.md`](standards/080-audit.md) | Audit events: the fields of an event, the actions that must record one, immutable storage, retention, redaction as a rare exception |

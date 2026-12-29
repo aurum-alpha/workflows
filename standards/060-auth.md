@@ -728,6 +728,10 @@ tenant.
   permit it, the session's first choice remains, and acting in another grant
   requires a new login. In both cases the scope comes from the binding, and
   never from the request.
+- **For an MCP connection, the address of the endpoint is the binding.** An
+  agent has no login session in which to activate a grant. The path of the
+  endpoint names the scope, under [`065-mcp.md`](065-mcp.md) MC9. The person
+  chooses that address when they add the connector, and no call changes it.
 - **This rule applies to every topology.** Under AU7's topology A, a product
   can serve every tenant from one host. It still binds each session to one
   tenant. A product can also give tenants their own hostnames, under the

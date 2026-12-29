@@ -225,6 +225,29 @@ reference. Link the issue in the body of the pull request. A *closing keyword*
 makes GitHub close the issue when the pull request merges. Use one only when
 the pull request completes the work.
 
+**The title of every pull request starts with the issue identifier.** One short
+sentence follows, and it states what the change does. The tracker decides the
+form of the identifier:
+
+| Tracker | Title |
+|---|---|
+| Linear | `XXX-NN Show the reason beside each failed import` |
+| GitHub Issues in the same repository | `#NN Show the reason beside each failed import` |
+| GitHub Issues in another repository | `owner/repository#NN Show the reason beside each failed import` |
+
+The identifier comes first, with no brackets around it and no colon after it.
+It is never at the end. A list of pull requests is then readable as a list of
+issues. The sentence is brief, because the body has room for the detail. In
+the last form, a bare `#NN` would link to a different issue.
+
+A release pull request follows the same rule. A pull request that a bot or a
+workflow opens has no issue, and it keeps the title that the tool gives it.
+
+**The subject of the commit is the title of the pull request.** A pull
+request can have one commit only. GitHub then uses its subject for the
+squashed commit. Give the subject with `git commit -m`. In an editor, git reads
+a line that starts with `#` as a comment and removes it.
+
 **The code and the documents name no issue.** The branch, the commit message
 and the pull request carry the issue reference. `git blame` leads from a line
 to its commit, and the commit leads to its pull request and its issue. Code,

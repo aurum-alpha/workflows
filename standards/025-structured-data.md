@@ -268,6 +268,10 @@ the service reports `fail` on `/readyz` and receives no traffic
 service expects and the version that it found. This check is only a second
 safeguard. The migrate step is the mechanism that keeps the schema current.
 
+A schema that is ahead of the service is not a failure. It is the state after a
+rollback, and the service serves in it ([`029-rollback.md`](029-rollback.md)
+RK5).
+
 **The migration credential is not the runtime credential.** The database role
 enforces this separation, so it does not depend on anybody's memory. The
 service connects as a role that has no DDL privileges and cannot change the
@@ -292,8 +296,9 @@ Kind: **requirement**
 
 To *expand* a schema is to add to it. To *contract* a schema is to remove or
 retype something in it. When a release fails, the usual correction is a
-*rollback*, which deploys the previous image again. The previous image then
-runs against a schema that the current release has already changed.
+*rollback*, which deploys the previous image again
+([`029-rollback.md`](029-rollback.md) RK1). The previous image then runs
+against a schema that the current release has already changed.
 
 **A migration is permitted to add. It is not permitted to drop or retype
 anything that the previous release reads.** The removal of a column therefore

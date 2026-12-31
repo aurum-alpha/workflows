@@ -24,6 +24,7 @@ evaluation API that FF1 requires.
 | FF9 | The service that FF9 requires. | Name the service in **Conventions**. Attach to it with the service's own credential. |
 | FF10 | A percentage rollout. It is **admitted only if assignment is a hash of the flag name and the targeting key**. Check which input the vendor uses for assignment. When a provider assigns at random again for each evaluation, the results cannot be analysed. The OpenFeature tracking API is the call that records an exposure. | Send the exposure event through the outbox, once for each subject. Make the decision when the experiment expires. |
 | FF11 | Nothing. A vendor's dashboard of stale flags is a second inventory. It is not the sweep. | Write the `flags.sweep` job and the CI check over the declaration. Remove a flag in one change. |
+| FF12 | A flag service that keeps a history of changes supplies the record of who changed a flag and when. Verify that the history exists, and how long the service keeps it. | Write the tests that run every path of each flag. Keep the state of a removed flag for one more release. Never declare a removed name again. |
 
 ## The Two Ways to Satisfy FF1, and Why One Is Preferred
 

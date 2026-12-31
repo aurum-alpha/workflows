@@ -5,13 +5,14 @@
 A feature flag separates the deployment of code from its release to users, and
 most products adopt flags early. A simple implementation records only the
 current value of a flag. It does not record an owner, a type, an expiry date or
-a history of evaluations. Four problems follow:
+a history of evaluations. Five problems follow:
 
 - Old flags accumulate, because nothing states when a flag must be removed.
 - Flags are used to decide what a person is permitted to do, which is the
   purpose of authorization.
 - Personal data is sent to the flag provider.
 - A flag can enable a function by mistake when the provider is unavailable.
+- A flag change is trusted as if a previous release ran again.
 
 This standard specifies how a flag is evaluated, declared and removed, and what
 its default value is. It also specifies what information an evaluation can use,
@@ -436,6 +437,43 @@ file. An overdue flag therefore fails a change that could have removed it.
 Neither the sweep nor the CI check removes a flag. Without them, old flags
 accumulate and nobody notices. With them, each overdue flag becomes a named
 task for its owner.
+
+### FF12. A Flag Change Is Not a Rollback, and Every Path of a Flag Is Tested
+
+Kind: **requirement**; the record of state changes: **convention**
+
+**A flag change does not run a previous release.** The current release
+continues to run, and the flag selects another path in it.
+[`029-rollback.md`](029-rollback.md) RK1 keeps the word *rollback* for a
+deployment of the previous release. The difference is what has been proven. The
+previous release ran in production with real data. The path that a flag selects
+is code in the current release, and it has perhaps never run.
+
+**While a flag is declared, the product's tests run every path that it
+selects.** A boolean flag has two paths. A flag with variants has one path for
+each variant. The tests are part of the product's own suite, so they run
+against the current code and the current schema at every build.
+
+An operational flag is the most important case. The emergency path of a kill
+switch runs only during a failure. When no test runs that path, its first run
+is in production, during an incident, on data that it has never processed.
+
+**The provider keeps the state of a removed flag for one more release.** FF11
+removes a flag from the repository in one change. The rollback target of that
+release still evaluates the flag (029 RK2). Suppose that the provider deleted
+the flag at the same time. The target then receives the default, `false`, and
+it runs the path that the product had stopped using. The state is deleted from
+the provider after the next release is deployed.
+
+**A flag name is declared once.** After a flag is removed, its name is never
+declared again with another purpose. A process that was built from an older
+release would evaluate the new flag with the meaning of the old one.
+
+**The provider records each flag change, with its author and its time.** An
+operator reads this record beside the record of deployments (029 RK6). A flag
+change takes effect in every instance within the provider's propagation
+interval, and no pull request shows it. The provider's record is then the only
+evidence that the change happened.
 
 ## Classifying a Flag
 

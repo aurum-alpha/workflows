@@ -311,6 +311,9 @@ own. When a standard states the rules for a term, the entry links to it.
 - **Deployment.** The action of running a release's artifacts in one
   environment. The migrate step runs first, then the servers and workers start.
   *Deployment* is also the name of the trigger that this action creates.
+- **Rollback.** The deployment of the release that an environment ran
+  immediately before the current one, with the configuration that ran with it.
+  It reverses no data ([`029-rollback.md`](029-rollback.md) RK1).
 - **Environment.** A place where a release is deployed, such as development,
   staging or production. Environments differ only in their configuration
   ([factor X](https://12factor.net/dev-prod-parity)).
@@ -476,6 +479,7 @@ document.
 | Structured data | SQL adopted whole; internal contract for migrations and isolation | [`025-structured-data.md`](025-structured-data.md) |
 | JSON document storage | JSON Schema 2020-12 profile; internal contract for admission | [`027-json-document-storage.md`](027-json-document-storage.md) |
 | Backup and recovery | Internal contract: a recovery declaration | [`028-backup-and-recovery.md`](028-backup-and-recovery.md) |
+| Rollback | [Factor V](https://12factor.net/build-release-run) profile | [`029-rollback.md`](029-rollback.md) |
 | Async messaging | CloudEvents 1.0 profile | [`055-messaging.md`](055-messaging.md) |
 | Jobs | Interface specification | [`057-jobs.md`](057-jobs.md) |
 | Workers | [Factor XII](https://12factor.net/admin-processes) profile | [`035-workers.md`](035-workers.md) |

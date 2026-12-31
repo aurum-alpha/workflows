@@ -543,6 +543,7 @@ A row id never changes and is never reused.
 | `026` | BS | [`026-blob-storage.md`](standards/026-blob-storage.md) | Blob storage: the S3 API behind one module, the database reference as the authority, reads served by the service |
 | `027` | DS | [`027-json-document-storage.md`](standards/027-json-document-storage.md) | JSON document storage: a JSON column in a relational database by default, a document database when a declaration justifies it |
 | `028` | BR | [`028-backup-and-recovery.md`](standards/028-backup-and-recovery.md) | Backup and recovery: a recovery declaration for each store, three separate credentials, tested restores, erasures that survive a restore |
+| `029` | RK | [`029-rollback.md`](standards/029-rollback.md) | Rollback: the previous release deployed again, one step back, what that release must still read, the test of the way back |
 | `030` | SC | [`030-service.md`](standards/030-service.md) | How a running service behaves: health and readiness, structured logs, configuration, graceful shutdown, build information |
 | `032` | SE | [`032-secrets.md`](standards/032-secrets.md) | Secrets: delivered as environment variables or files, declared with an owner and an age, never stored in the repository |
 | `035` | WK | [`035-workers.md`](standards/035-workers.md) | Workers: the pool and the one-shot, how images are divided, the seven operations of a runner |
